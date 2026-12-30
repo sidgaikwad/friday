@@ -65,16 +65,18 @@ public final class Waker: PhoneWaker {
 
     public func ready() async { await print.ready() }
 
-    public func isSame(_ sound: [Float], as mine: [Float]) async -> Bool {
+    public func isSame(_ sound: [Float], as mine: [Float], isAnswer: Bool) async -> Bool {
         do {
             let likeness = VoicePrint.likeness(try await print.numbers(of: sound), mine)
             tell("voice: \(likeness)")
-            return likeness >= VoicePrint.same
+            return likeness >= (isAnswer ? VoicePrint.same(answer: sound) : VoicePrint.same)
         } catch { tell("voice: \(error)"); return false }
     }
 
     /// The microphone's format can change on the way, with headphones.
-    private nonisolated static func samples(_ feed: AsyncStream<[Float]>.Continuation) -> PhoneMic.Hear {
+    nonisolated static func samples(_ feed: AsyncStream<[Float]>.Continuation) -> PhoneMic.Hear { samples { feed.yield($0) } }
+    /// Any sound as 16,000 numbers for each second, the way the small models want it.
+    nonisolated static func samples(_ take: @escaping @Sendable ([Float]) -> Void) -> PhoneMic.Hear {
         final class Now: Sendable { let one = Mutex<(rate: Double, channels: UInt32, convert: Converter)?>(nil) }
         let now = Now()
         return { buffer in
@@ -87,7 +89,7 @@ public final class Waker: PhoneWaker {
                 }
                 return one!.convert(buffer)
             }
-            if !samples.isEmpty { feed.yield(samples) }
+            if !samples.isEmpty { take(samples) }
         }
     }
 }

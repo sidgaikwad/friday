@@ -27,6 +27,8 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
     /// In a small floating window over other apps, that you can push to the bottom.
     public var starFromBottom = false
     public var onlyMyVoice = false
+    /// While a yes or no waits, you can say it, even if you typed the wish.
+    public var hearsAnswers = true
     public var sounds = true
     public var sparks = true
     /// Listens again after each answer.
@@ -47,7 +49,7 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
         func read<T: Decodable>(_ key: CodingKeys, _ into: inout T) { if let value = try? box.decodeIfPresent(T.self, forKey: key) { into = value } }
         read(.palette, &palette); read(.look, &look); read(.weather, &weather); read(.brain, &brain); read(.models, &models); read(.messenger, &messenger); read(.speaks, &speaks); read(.alwaysSpeaks, &alwaysSpeaks)
         read(.goesOn, &goesOn); read(.voice, &voice); read(.speed, &speed); read(.language, &language); read(.haptics, &haptics); read(.keepsHistory, &keepsHistory); read(.welcomed, &welcomed)
-        read(.heyFriday, &heyFriday); read(.heyFridayAway, &heyFridayAway); read(.onlyMyVoice, &onlyMyVoice); read(.sounds, &sounds); read(.sparks, &sparks); read(.lockStar, &lockStar); read(.starFromBottom, &starFromBottom)
+        read(.heyFriday, &heyFriday); read(.heyFridayAway, &heyFridayAway); read(.onlyMyVoice, &onlyMyVoice); read(.hearsAnswers, &hearsAnswers); read(.sounds, &sounds); read(.sparks, &sparks); read(.lockStar, &lockStar); read(.starFromBottom, &starFromBottom)
     }
 }
 

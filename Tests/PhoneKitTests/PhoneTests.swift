@@ -28,7 +28,8 @@ import Testing
     var says: [String] = [], waits = false
     private var open: AsyncThrowingStream<Heard, any Error>.Continuation?
     private(set) var listened = 0
-    func listen(_ language: String) -> AsyncThrowingStream<Heard, any Error> { listened += 1; return AsyncThrowingStream { go in open = go; if waits { return }; if !says.isEmpty { go.yield(.words(says.removeFirst())) }; go.finish() } }
+    var isAllowed = false
+    func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error> { listened += 1; return AsyncThrowingStream { go in open = go; if waits { return }; if !says.isEmpty { go.yield(.words(says.removeFirst())) }; go.finish() } }
     func stop() { open?.finish() }
 }
 @MainActor private final class FakeMouth: PhoneMouth {
@@ -49,7 +50,7 @@ import Testing
     func close() { room?.finish(); room = nil }
     func learn(_ sentences: [[Float]]) async throws -> [Float] { [Float(sentences.count)] }
     func ready() async {}
-    func isSame(_ sound: [Float], as mine: [Float]) async -> Bool { isMine }
+    func isSame(_ sound: [Float], as mine: [Float], isAnswer: Bool) async -> Bool { isMine }
     func hears(_ words: String) { room?.yield(Overheard(words, sound: Array(repeating: 0, count: 20000))) }
 }
 private struct FakeBrain: Brain {
@@ -68,8 +69,9 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
 @MainActor private struct Stage {
     let hands = FakeHands(), ears = FakeEars(), mouth = FakeMouth(), waker = FakeWaker(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString), safe = Safe()
     let phone: Phone
-    init(brain: Bool = true, plans: PlanBrain? = nil) {
+    init(brain: Bool = true, plans: PlanBrain? = nil, voice: Bool = false) {
         let safe = safe
+        if voice { PhoneStore(folder).write([Float(1)], "voice.json") }
         phone = Phone(hands: hands, ears: ears, mouth: mouth, waker: waker, store: PhoneStore(folder), vault: .init(read: { safe.all[$0] }, save: { safe.all[$1] = $0 }, forget: { safe.all[$0] = nil }), brain: brain ? { @Sendable in $0 == "mac" ? nil : plans.map { $0 as any Brain } ?? FakeBrain() } : nil)
         if plans != nil { safe.all["claude"] = "x"; phone.settings.brain = "claude" }
     }
@@ -761,4 +763,87 @@ private let trip = """
     let old = #"[{"id":"6F0C1B1E-0000-4000-8000-000000000001","date":0,"said":"hi","answer":"Hello","ending":"answered","by":"iPhone","steps":[]}]"#
     let turns = try JSONDecoder().decode([Turn].self, from: Data(old.utf8))
     #expect(turns.count == 1 && turns[0].list == nil)
+}
+
+// MARK: Saying yes to the Mac
+
+/// A Mac that asks this once, and what came back.
+@MainActor private final class AskingMac {
+    let host: LinkHost
+    private(set) var answer: Bool?
+    init(_ pairing: Pairing, _ question: @escaping @Sendable (Int) -> ToPhone) async throws {
+        let (open, opened) = AsyncStream.makeStream(of: Bool.self), (heard, feed) = AsyncStream.makeStream(of: Bool.self)
+        host = try LinkHost(pairing, isOpen: { opened.yield($0) }) { line in
+            Task {
+                line.send(.hello(version: 2, mac: "Mac", brain: "Claude"))
+                for await one in line.incoming {
+                    switch one {
+                    case .ask(let id, _): line.send(question(id))
+                    case .yes(let id, _, let yes): feed.yield(yes); line.send(.ended(id: id, words: yes ? "Sent" : "Not sent", went: yes))
+                    default: break
+                    }
+                }
+            }
+        }
+        for await isOpen in open where isOpen { break }
+        Task { for await yes in heard { answer = yes } }
+    }
+}
+
+/// `says`: what is heard, one after another. `spoken`: whether the wish was spoken, too.
+@MainActor private func answers(_ says: [String], spoken: Bool = true, isMine: Bool = true, onlyMe: Bool = false, yes: String = "Send", byHand: Bool? = false, _ then: (Stage, AskingMac) async -> Void) async throws {
+    let pairing = Pairing(mac: "Mac"), mac = try await AskingMac(pairing) { .agree(id: $0, question: 4, title: yes == "Send" ? "Send to Sam?" : "May I delete?", message: "Hi", yes: yes, byHand: byHand) }
+    defer { mac.host.close() }
+    let one = Stage(voice: true)
+    (one.phone.macPort, one.phone.moment, one.phone.settings.onlyMyVoice, one.waker.isMine, one.ears.isAllowed) = (mac.host.port, 0.15, onlyMe, isMine, true)
+    try one.phone.pair(pairing.code)
+    one.ears.says = says
+    one.phone.say("on my Mac, WhatsApp Sam hi", bySpeech: spoken)
+    // A quick answer may be there before anybody looks.
+    await one.until { one.phone.agreeing != nil || mac.answer != nil }
+    await then(one, mac)
+    one.phone.stop()
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func youSaySendOnTheIPhone() async throws {
+    try await answers(["Send"]) { one, mac in
+        await one.until { mac.answer == true }
+        #expect(one.mouth.said.first == "Send to Sam? It says: Hi")
+    }
+    // Typed, it asks without a sound and still hears you.
+    try await answers(["Yes, send it"], spoken: false) { one, mac in
+        await one.until { mac.answer == true }
+        #expect(one.mouth.said.isEmpty)
+    }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func stopStillStopsIt() async throws {
+    try await answers(["Send", "Stop"]) { one, mac in await one.until { mac.answer == false } }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func anotherVoiceCantSendFromTheIPhone() async throws {
+    try await answers(["Send it", "Send it"], isMine: false, onlyMe: true) { one, mac in
+        await one.until { one.mouth.said.count >= 2 && !one.phone.isListening }
+        #expect(mac.answer == nil && one.phone.agreeing != nil && one.mouth.said[1].hasPrefix("I'm not sure that was you."))
+        // Your finger always can.
+        one.phone.agree(true)
+        await one.until { mac.answer == true }
+    }
+    try await answers(["No"], isMine: false, onlyMe: true) { one, mac in await one.until { mac.answer == false } }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func deletingNeedsYourHand() async throws {
+    // The second one is an older Mac, which doesn't say how risky it is.
+    for byHand in [true, nil] as [Bool?] {
+        try await answers(["Yes"], yes: byHand == nil ? "Yes" : "Delete", byHand: byHand) { one, mac in
+            #expect(one.phone.agreeing?.ears == .byHand)
+            one.phone.say("yes", bySpeech: true)
+            try? await Task.sleep(for: .milliseconds(200))
+            #expect(mac.answer == nil && one.ears.listened == 0 && one.phone.agreeing != nil)
+            one.phone.agree(true, to: 3)
+            #expect(one.phone.agreeing != nil, "a late press was for the question before")
+            one.phone.agree(true, to: 4)
+            await one.until { mac.answer == true }
+        }
+    }
 }

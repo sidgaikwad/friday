@@ -2,6 +2,7 @@ import AVFoundation
 import FridayCore
 import PhoneKit
 import Speech
+import Synchronization
 import Voice
 #if os(iOS)
 import UIKit
@@ -16,15 +17,20 @@ public final class Hearing: PhoneEars {
     private var out: AsyncThrowingStream<Heard, any Error>.Continuation?
     private var quiet: Task<Void, Never>?
     private var heard = ""
+    /// What it hears, only while somebody wants to know whose voice it is.
+    private var kept: Kept?
 
     public init() {}
+
+    public var isAllowed: Bool { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized && SFSpeechRecognizer.authorizationStatus() == .authorized }
 
     public static func languages() -> [(id: String, name: String)] {
         SFSpeechRecognizer.supportedLocales().filter { SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition == true }.map { ($0.identifier, Locale.current.localizedString(forIdentifier: $0.identifier) ?? $0.identifier) }.sorted { $0.1 < $1.1 }
     }
 
-    public func listen(_ language: String) -> AsyncThrowingStream<Heard, any Error> {
+    public func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error> {
         close()
+        kept = withSound ? Kept() : nil
         let (stream, out) = AsyncThrowingStream.makeStream(of: Heard.self)
         self.out = out
         heard = ""
@@ -52,7 +58,7 @@ public final class Hearing: PhoneEars {
         request.contextualStrings = ["Friday", "Hey Friday", "WhatsApp", "on my Mac"]
         request.addsPunctuation = true
         guard let out else { return }
-        try PhoneMic.shared.open(.ears, tap(request, out))
+        try PhoneMic.shared.open(.ears, tap(request, out, kept))
         (isOpen, self.request) = (true, request)
         out.yield(.ready)
         task = recognizer.recognitionTask(with: request, resultHandler: result { [weak self] words, isFinal, error in self?.got(words, isFinal, error) })
@@ -77,8 +83,9 @@ public final class Hearing: PhoneEars {
     }
 
     private func end(_ error: (any Error)?) {
-        let out = out
+        let out = out, kept = kept
         close()
+        if let kept, error == nil { out?.yield(.sound(kept.voice)) }
         if let error { out?.finish(throwing: error) } else { out?.finish() }
     }
 
@@ -87,17 +94,34 @@ public final class Hearing: PhoneEars {
         let old = task
         (task, out) = (nil, nil)
         old?.cancel()
+        kept = nil
         if isOpen { PhoneMic.shared.close(.ears) }
         (isOpen, request) = (false, nil)
     }
 }
 
+/// The last 8 seconds of sound, in memory only.
+final class Kept: Sendable {
+    private let all = Mutex<[Float]>([])
+    func add(_ new: [Float]) { all.withLock { $0 = Array(($0 + new).suffix(8 * 16000)) } }
+
+    /// Without the silence around it: that would only blur whose voice it is.
+    var voice: [Float] {
+        let all = all.withLock { $0 }, step = 800
+        let loud = stride(from: 0, to: all.count, by: step).map { start in (all[start..<min(all.count, start + step)].reduce(0) { $0 + $1 * $1 } / Float(step)).squareRoot() }
+        guard let most = loud.max(), most > 0, let first = loud.firstIndex(where: { $0 > most * 0.12 }), let last = loud.lastIndex(where: { $0 > most * 0.12 }) else { return all }
+        return Array(all[max(0, (first - 4) * step)..<min(all.count, (last + 5) * step)])
+    }
+}
+
 // Made outside of the main actor, because the phone calls them on its own threads.
 private func answer(_ go: CheckedContinuation<Bool, Never>) -> @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void { { go.resume(returning: $0 == .authorized) } }
-private func tap(_ request: SFSpeechAudioBufferRecognitionRequest, _ out: AsyncThrowingStream<Heard, any Error>.Continuation) -> PhoneMic.Hear {
+private func tap(_ request: SFSpeechAudioBufferRecognitionRequest, _ out: AsyncThrowingStream<Heard, any Error>.Continuation, _ kept: Kept?) -> PhoneMic.Hear {
     nonisolated(unsafe) let request = request
+    let keep = kept.map { kept in Waker.samples { kept.add($0) } }
     return { buffer in
         request.append(buffer)
+        keep?(buffer)
         guard let data = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
         let sum = UnsafeBufferPointer(start: data, count: Int(buffer.frameLength)).reduce(0) { $0 + $1 * $1 }
         out.yield(.loud(min(1, Double((sum / Float(buffer.frameLength)).squareRoot()) * 9)))

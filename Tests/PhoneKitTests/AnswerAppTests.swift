@@ -14,7 +14,8 @@ import Testing
     func agenda(_ day: Order.Day) async throws -> String { "" }
     func number(of who: String) async -> (name: String, number: String)? { nil }
     func open(_ url: URL) async -> Bool { opened.append(url); return opens }
-    func listen(_ language: String) -> AsyncThrowingStream<Heard, any Error> { AsyncThrowingStream { $0.finish() } }
+    var isAllowed: Bool { false }
+    func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error> { AsyncThrowingStream { $0.finish() } }
     func stop() {}
     func say(_ words: String, voice: String, speed: Double) async {}
     func hush() {}
