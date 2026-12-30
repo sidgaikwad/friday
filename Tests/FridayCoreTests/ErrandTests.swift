@@ -109,3 +109,23 @@ private let trip = """
     let again = known.learn("Hey Friday start my work day", Errand([morning.jobs[0]]))
     #expect(again && known.list.count == 1)
 }
+
+@Test func aLineHasAShortNameAndItsDetails() {
+    func parts(_ place: String, _ words: String) -> [String?] { let line = Errand.Line(id: 1, place: place, words: words); return [line.title, line.detail] }
+    #expect(parts("Calendar", "Add an event: Flight to Rome, 5 May 2027 at 09:40") == ["Flight to Rome", "5 May 2027 at 09:40"])
+    #expect(parts("Reminders", "Pack for Paris, 2 Mar at 18:00") == ["Pack for Paris", "2 Mar at 18:00"])
+    #expect(parts("WhatsApp", "Tell Nora: I'm flying, and you?") == ["To Nora", "I'm flying, and you?"])
+    #expect(parts("WhatsApp", "Send it") == ["Send it", nil])
+    #expect(parts("You", "Which flight, and when?") == ["Which flight, and when?", nil])
+    // A colon in the middle of a time or a title cuts nothing off.
+    #expect(parts("Notes", "Paris: what to see") == ["Paris: what to see", nil] && parts("Alarm", "06:40") == ["06:40", nil])
+}
+
+@Test func whatYouMustFinishIsNotCountedAsDone() {
+    var lines = (1...3).map { Errand.Line(id: $0, place: "Notes", words: "x", state: .done) }
+    #expect(Errand.count(lines) == "All 3 done")
+    lines[2].yours = "You press send"
+    #expect(Errand.count(lines) == "2 of 3 done, 1 for you" && lines[2].isYours)
+    lines[1].state = .failed
+    #expect(Errand.count(lines) == "1 of 3 done, 1 for you")
+}

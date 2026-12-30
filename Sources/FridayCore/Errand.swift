@@ -125,6 +125,32 @@ extension Errand {
             (self.id, self.place, self.words, self.state, self.proof, self.yours) = (id, place, words, state, proof, yours)
         }
         public var isOver: Bool { state != .waiting && state != .going }
+
+        /// Friday has done its part, and the rest is yours.
+        public var isYours: Bool { state == .done && yours != nil }
+
+        /// The short name: "Flight to Rome", "To Nora". What comes after it, such as the day or the message, is the detail.
+        public var title: String { parts.title }
+        public var detail: String? { parts.detail }
+
+        private var parts: (title: String, detail: String?) {
+            var rest = words[...]
+            if let colon = words.range(of: ": ") {
+                let head = words[..<colon.lowerBound].split(separator: " "), after = words[colon.upperBound...]
+                if let first = head.first, head.count > 1, head.count < 6, ["To", "Tell", "Message", "Text", "Ask", "Write"].contains(first) {
+                    return ("To " + head.dropFirst().drop { $0 == "to" }.joined(separator: " "), String(after))
+                }
+                if let first = head.first, ["Add", "Create", "Make", "New", "Set", "Put", "Remind", "Write", "Take"].contains(first) { rest = after }
+            }
+            guard place != "You", let comma = rest.range(of: ", ") else { return (rest.prefix(1).uppercased() + rest.dropFirst(), nil) }
+            return (rest[..<comma.lowerBound].prefix(1).uppercased() + rest[..<comma.lowerBound].dropFirst(), String(rest[comma.upperBound...]))
+        }
+    }
+
+    /// "8 of 9 done, 1 for you", in as few words as it takes. What you must finish isn't done yet.
+    public static func count(_ lines: [Line]) -> String {
+        let yours = lines.count { $0.isYours }, done = lines.count { $0.state == .done } - yours
+        return (done == lines.count ? "All \(done) done" : "\(done) of \(lines.count) done") + (yours == 0 ? "" : ", \(yours) for you")
     }
 
     public enum Came: Equatable, Sendable {
