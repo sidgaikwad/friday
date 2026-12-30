@@ -64,9 +64,13 @@ After an answer you can go on for 10 seconds without saying its name.
 
 **When something is missing, it asks you.** "Plan a trip to France" gets "Where are you flying from?", out loud. The pill shows the question, and "I'm listening" when it is your turn. Just say the answer: there is nothing to press, and Friday's window stays closed. If it hears nothing it asks once more, and then leaves it. "Never mind" ends it. Later you can still say "Hey Friday, from Mumbai".
 
-If you typed, the pill has an **Answer** button, and you can also type the answer in the menu bar. Only without a microphone does the window open.
+If you typed, it listens too, without a sound: moving bars show it. If you say nothing, an **Answer** button waits, and you can type the answer in the menu bar. To keep the microphone closed after typing, turn off **Voice > Hear my answers**. If you named the answers yourself ("Monday or Tuesday, ask me which"), each has its own button.
 
-**Before it sends, deletes, pays or signs in,** the pill has two buttons, and "yes" or "no" out loud works too.
+**Before it sends,** the pill shows who gets it and what it says, with ✕ and **Send**. You can also say "send" or "no". After a spoken "send" you have two seconds to say "stop".
+
+**Before it deletes, pays or signs in,** you have to press the button. Your voice can't do it.
+
+An unclear answer is asked again, and no answer means no.
 
 ## The voice
 
@@ -663,7 +667,7 @@ In WhatsApp it opens chats and sends messages, and nothing else. In an app it wa
 
 - **It knows risky buttons by their words,** in 12 languages. In another language, or with an unusual word, it may not notice one. Stay close when money is involved.
 - **Opening somebody's chat can mark their messages as read,** and typing can show "typing..." to them.
-- **"Hey Friday" and "only my voice" aren't locks.** Somebody else in the room could ask it for something. It still asks before it sends.
+- **"Hey Friday" and "only my voice" aren't locks.** Somebody else in the room could ask it for something. It still asks before it sends, but unless "only my voice" is on, anybody in the room can say "send". With it on, Friday compares each spoken yes with your voice; one short word is little to go by, so "yes, send it" works best. A good recording of you could pass. Anybody may say no, and deleting, paying and signing in always need a press.
 - **It is early.** It was tested on one Mac. Start with things you can undo.
 
 How the rules were tested: [Tested](tested.md). Found a hole? See [Security](../SECURITY.md).
@@ -865,6 +869,8 @@ The gaps were then fixed, so there is no unseen number for the rules as they are
 ## Voice
 
 With sound made by a computer, not by a person: 7 of 7 sentences were heard right with Parakeet, and 12 of 12 could be understood from the newer models. **No microphone has been used.**
+
+**Whose "send" was it?** On 31 December 2026, with seven computer voices, each taught to Friday once. Of 7 owners, it knew 7 by "Yes, send it", 6 by "Yes" and 4 by "Send". Of 126 tries by another voice, 1 passed, with "Yes". Not yet with real people.
 
 **Ru,** our own voice, on 30 December 2026, on an M5 Mac that was busy with other work. Parakeet wrote down what it heard:
 

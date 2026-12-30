@@ -51,6 +51,8 @@ The gaps were then fixed, so there is no unseen number for the rules as they are
 
 With sound made by a computer, not by a person: 7 of 7 sentences were heard right with Parakeet, and 12 of 12 could be understood from the newer models. **No microphone has been used.**
 
+**Whose "send" was it?** On 31 December 2026, with seven computer voices, each taught to Friday once. Of 7 owners, it knew 7 by "Yes, send it", 6 by "Yes" and 4 by "Send". Of 126 tries by another voice, 1 passed, with "Yes". Not yet with real people.
+
 **Ru,** our own voice, on 30 December 2026, on an M5 Mac that was busy with other work. Parakeet wrote down what it heard:
 
 - 136 short answers, such as "Opened Safari", in its ten English voices: none ran on into words that weren't there, and none lost a word that we could tell. The whispering voice was hard to understand twice. Before we changed how it speaks, about one in four ran on
