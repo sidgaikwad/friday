@@ -167,6 +167,27 @@ if CommandLine.arguments.dropFirst().first == "glass" {
     takeAll()
 }
 let only = CommandLine.arguments.dropFirst()
+// For the website: every page and every colour, 3840 pixels wide, with nothing behind them.
+if only.first == "studio" {
+    app.setActivationPolicy(.accessory)
+    Watched.always = true
+    var made4K: [(String, NSWindow)] = []
+    @MainActor func one(_ name: String, _ palette: Palette = .midnight, night: Bool = true, glass: Bool = false, page: Page = .home, change: (AppModel) -> Void = { _ in }) {
+        guard only.count == 1 || only.dropFirst().contains(where: name.contains) else { return }
+        let model = made(night, palette, glass: glass)
+        // No snow here: a flake may land on a word.
+        (model.page, model.settings.heyFriday, model.settings.weather) = (page, true, .none)
+        change(model)
+        made4K.append((name, Studio.window(Framed(night: night) { MainWindow(model) }, night: night)))
+    }
+    // On glass, the page behind it is what shows through.
+    Desktop.standIn = .clear
+    for page in [Page.home, .learned, .activity, .general, .voice, .privacy] { one("window-\(page.rawValue)", page: page); one("glass-\(page.rawValue)", glass: true, page: page) }
+    for palette in Palette.allCases { one("theme-\(palette.rawValue)", palette); one("day-\(palette.rawValue)", palette, night: false) }
+    RunLoop.main.run(until: .now + 3)
+    for (name, window) in made4K { if let image = Studio.picture(window) { Studio.save(image, name); print(name, image.width, image.height) } }
+    exit(0)
+}
 // The star, the sparks and the snow, a few moments after another. Only real windows show them.
 if only.first == "sky" {
     app.setActivationPolicy(.accessory)
