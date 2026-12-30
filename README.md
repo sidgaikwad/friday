@@ -31,7 +31,7 @@ You say what you want. An AI writes the whole plan once, plain code on your Mac 
 ## Quickstart
 
 1. **Install.** Download `Friday-macOS.dmg` from the [releases page](https://github.com/sidgaikwad/friday/releases) and drag Friday to Applications. The Mac blocks it the first time, because Apple hasn't checked it: open **System Settings > Privacy & Security** and click **Open Anyway**.
-2. **Set it up.** Friday asks for one permission (Accessibility), offers to download its voice (about 1 GB), and takes your own API key.
+2. **Set it up.** Friday asks for one permission (Accessibility), offers to download its voice (about 1 GB), and takes your own API key, or a plan you already pay for.
 3. **Try it.** Hold the right ⌘ key and talk, or type in the window: *"make a note: buy milk"*. Press **Esc twice** to stop it at any moment.
 
 > **A plan you already pay for can be the brain,** instead of an API key: Claude, through the Claude Code on your Mac or the Claude app on your iPhone, and ChatGPT, through the ChatGPT app on your Mac. Friday has no login of its own and never sees your password. What your plan may be used for is in that company's terms. The downloads so far (0.1.0 and 0.2.0) don't have this yet.

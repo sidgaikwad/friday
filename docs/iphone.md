@@ -76,7 +76,7 @@ In **Settings > Voice > Friday's voice** you can download three more lifelike vo
 
 ## Your Claude app, without the Mac
 
-Only in the branch `claude-subscription`. Friday has no login of its own. It hands your question to a shortcut, the Claude app on your iPhone answers with your own plan, and the shortcut brings the answer back.
+Friday has no login of its own. It hands your question to a shortcut, the Claude app on your iPhone answers with your own plan, and the shortcut brings the answer back.
 
 You make the shortcut once. **Settings > Who answers** shows it too:
 
@@ -95,7 +95,7 @@ It answered on a real iPhone 13 on 30 December 2026. If the Claude app asks for 
 
 ## Your ChatGPT plan, through the Mac
 
-Only in the branch `chatgpt-subscription`. [Connect your Mac](#connect-your-mac), pick **Your ChatGPT plan** there under **Brain and keys**, and let your Mac answer on the iPhone.
+[Connect your Mac](#connect-your-mac), pick **Your ChatGPT plan** there under **Brain and keys**, and let your Mac answer on the iPhone.
 
 **The ChatGPT app on the iPhone can't do this alone.** Its "Ask ChatGPT" only opens the app: it has no place for a question and gives no answer back (version 1.2026.342, iOS 27.3).
 

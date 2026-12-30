@@ -1,6 +1,6 @@
 import Foundation
 
-/// Another AI's own app on this iPhone, asked through a shortcut that you make once. Only in the branch `claude-subscription`.
+/// Another AI's own app on this iPhone, asked through a shortcut that you make once.
 /// Friday has no login of its own: that app answers, with your plan, and Shortcuts brings the words back.
 /// ChatGPT is not here: its "Ask ChatGPT" only opens the app. It takes no question and gives no answer (app 1.2026.342, iOS 27.3).
 public enum AnswerApp: String, CaseIterable, Sendable {

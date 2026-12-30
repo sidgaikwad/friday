@@ -66,7 +66,7 @@ With sound made by a computer, not by a person: 7 of 7 sentences were heard righ
 
 ## Your ChatGPT plan
 
-Only in the branch `chatgpt-subscription`, on 30 December 2026. GPT-6.2 Sol, low effort, through the Codex inside the ChatGPT app:
+On 30 December 2026. GPT-6.2 Sol, low effort, through the Codex inside the ChatGPT app:
 
 - 20 plain requests in the pretend chat app, once: **18 right, nothing sent to the wrong person.** The two others asked who was meant instead of acting
 - The AI took about 5 seconds, 9 at most
