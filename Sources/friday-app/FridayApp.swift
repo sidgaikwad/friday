@@ -515,7 +515,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.said = said
         replied = nil
         model.steps = []
-        model.list = []
+        (model.list, model.listEnd) = ([], nil)
         model.answer = nil
         model.next = "Getting ready"
         show(.thinking(said))
@@ -644,6 +644,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             talked.append((Date(), .init(question: said, answer: words)))
         }
         let shown = ending == .unanswered ? "I got no answer, so I left it" : words
+        if !model.list.isEmpty { model.listEnd = shown }
         show(ending == .done ? .done(shown) : .stopped(shown))
         ring(ending == .done ? .done : .stop)
         model.lastSent = try? String(contentsOf: store.lastSent, encoding: .utf8)

@@ -37,6 +37,8 @@ let package = Package(
         .executableTarget(name: "friday-app", dependencies: ["FridayCore", "MacHands", "Brains", "FridayEngine", "FridayUI", "StarUI", "Voice", "MacLink"]),
         // The star and its bar. SwiftUI only, so an iPhone app can use it too.
         .target(name: "StarUI"),
+        // The table of a wish in several apps, the same in both.
+        .target(name: "ListUI", dependencies: ["FridayCore", "StarUI"]),
         // The locked line between the iPhone and the Mac.
         .target(name: "MacLink", dependencies: ["FridayCore"]),
         .testTarget(name: "MacLinkTests", dependencies: ["MacLink"]),
@@ -44,10 +46,10 @@ let package = Package(
         .target(name: "PhoneKit", dependencies: ["FridayCore", "Brains", "MacLink", "StarUI"]),
         .testTarget(name: "PhoneKitTests", dependencies: ["PhoneKit", "MacLink", "Brains", "FridayCore"]),
         // Its screens, and what touches the iPhone. It builds on a Mac too, so that it can be drawn there.
-        .target(name: "PhoneUI", dependencies: ["PhoneKit", "StarUI", "FridayCore", "Brains", "MacLink", "Voice"]),
+        .target(name: "PhoneUI", dependencies: ["PhoneKit", "StarUI", "ListUI", "FridayCore", "Brains", "MacLink", "Voice"]),
         .testTarget(name: "PhoneUITests", dependencies: ["PhoneUI", "PhoneKit"]),
         // Friday's windows. They only show things, so they can be drawn without Friday running.
-        .target(name: "FridayUI", dependencies: ["FridayCore", "StarUI"]),
+        .target(name: "FridayUI", dependencies: ["FridayCore", "StarUI", "ListUI"]),
         // Draws every screen into a picture, to look at the design.
         .executableTarget(name: "ui-shots", dependencies: ["FridayUI", "StarUI", "FridayCore"]),
         // Shows the bar with a made-up story. Not connected to Friday.

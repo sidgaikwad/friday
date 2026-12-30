@@ -1,3 +1,4 @@
+import ListUI
 import PhoneKit
 import PhotosUI
 import StarUI
@@ -201,7 +202,10 @@ struct TurnView: View {
                     .background(theme.soft(), in: .rect(cornerRadius: 20, style: .continuous))
                     .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 44)
             }
-            if !turn.steps.isEmpty {
+            if let list = turn.list {
+                JobTable(list, now: turn.steps.last, isNarrow: true).background(theme.card, in: .rect(cornerRadius: 22, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(theme.line, lineWidth: 1) }
+            } else if !turn.steps.isEmpty {
                 VStack(alignment: .leading, spacing: 7) {
                     ForEach(Array(turn.steps.enumerated()), id: \.offset) { _, step in Label(step, systemImage: "checkmark").font(.subheadline).foregroundStyle(theme.quiet).labelStyle(Step()) }
                 }

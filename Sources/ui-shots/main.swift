@@ -64,6 +64,21 @@ app.setActivationPolicy(.prohibited)
     return model
 }
 
+/// A made-up trip, up to the line that is going.
+func trip(_ going: Int) -> [Errand.Line] {
+    let all = [
+        ("Web", "Flights to Paris on 3 March", "google.com is open"), ("You", "Which flight do you want, and when does it leave?", "You said the 9:40 with Air France"), ("Calendar", "Flight to Paris, 3 March at 9:40", "Added"),
+        ("Calendar", "Check in at the hotel, 3 March at 15:00", "Added"), ("Notes", "Make a note: Paris, 3 to 7 March", "The note is written"), ("Calendar", "Flight home, 7 March at 18:20", "Added"),
+        ("Reminders", "Pack for Paris, 2 March at 18:00", "Added"), ("Reminders", "Print the tickets, 2 March at 19:00", "I couldn't find the button Add"), ("WhatsApp", "Tell Maya: I land in Paris on 3 March at 11:55", "Sent"),
+    ]
+    return all.enumerated().map { place, one in
+        let number = place + 1
+        var line = Errand.Line(id: number, place: one.0, words: one.1, state: number < going ? .done : number == going ? .going : .waiting, proof: number < going ? one.2 : nil)
+        if going == 99, number == 8 { line.state = .failed }
+        return line
+    }
+}
+
 @MainActor func shoot(_ view: some View, _ name: String, _ size: CGSize, night: Bool) {
     let host = NSHostingView(rootView: view)
     host.frame = CGRect(origin: .zero, size: size)
@@ -259,6 +274,28 @@ for night in [true, false] {
         (question.who, question.what) = ("Maya", "I'll be ten minutes late")
         model.question = question
         shoot(MainWindow(model), "asking", size, night: night)
+    }
+    if only.isEmpty || only.contains("list") {
+        for (name, going) in [("list-start", 2), ("list", 6), ("list-send", 9), ("list-end", 99)] {
+            let model = made(night)
+            model.apps = [("com.apple.iCal", "Calendar"), ("com.apple.reminders", "Reminders"), ("com.apple.Notes", "Notes"), ("net.whatsapp.WhatsApp", "WhatsApp")]
+            model.said = "Plan my trip to Paris from 3 to 7 March, and tell Maya on WhatsApp"
+            model.list = trip(going)
+            if going < 99 {
+                model.bar = .working("Calendar: Typed the time", proven: going - 1, of: 9)
+                model.next = "Next step"
+                if going == 9 {
+                    var question = Question(risk: .send, description: "")
+                    (question.who, question.what) = ("Maya", "I land in Paris on 3 March at 11:55")
+                    (model.question, model.bar) = (question, .asking("Send this to Maya?", message: question.what!, yes: "Send"))
+                }
+                if going == 6 { model.steps = [.init(id: 0, words: "Typed 09:40 as the start", seconds: 1)] }
+            } else {
+                model.listEnd = "8 of 9 steps are done. In Reminders, print the tickets didn't work: I couldn't find the button Add"
+                model.bar = .stopped(model.listEnd!)
+            }
+            shoot(MainWindow(model), name, size, night: night)
+        }
     }
     if only.isEmpty || only.contains("welcome") {
         let model = made(night)

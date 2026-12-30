@@ -713,6 +713,7 @@ public final class Phone {
                 let order = try await filled(step.order, list.known, list.said)
                 let (place, words) = order.line
                 list.mark(step.number, .going, words: words)
+                change(id) { $0.steps = [] }
                 line = (step.number, place, list.lines.count(where: \.isOver), list.lines.count)
                 update()
                 if list.isLong { show(.working("\(place): \(words)", proven: line!.over, of: line!.all)) }
@@ -1067,7 +1068,8 @@ public final class Phone {
         case .list(let id, let lines) where id == onMac.id:
             // Inside a list of the iPhone's own it is only one line of that.
             guard gathered == nil else { return }
-            change(onMac.turn) { $0.list = lines }
+            let old = macList?.first { $0.state == .going }?.id
+            change(onMac.turn) { $0.list = lines; if lines.first(where: { $0.state == .going })?.id != old { $0.steps = [] } }
             if let now = lines.first(where: { $0.state == .going }) { show(.working("\(now.place): \(now.words)", proven: lines.count(where: \.isOver), of: lines.count)) }
         case .locked(let id) where id == onMac.id:
             if let think = onMac.think, let call { call.send(.think(id: id, system: think.system, prompt: think.prompt, png: nil)) } else { end(onMac.turn, "Your Mac is locked, so I can't use its apps", .failed); letGo() }
@@ -1083,8 +1085,8 @@ public final class Phone {
         case .ended(let id, let words, let went) where id == onMac.id:
             (agreeing, missing) = (nil, nil)
             if macPlan?.id == id { macPlan = (id, words, went); return letGo() }
-            let steps = turns.first { $0.id == onMac.turn }?.steps ?? []
-            end(onMac.turn, went ? words : words.sentence, went ? (steps.isEmpty ? .answered : .done) : .failed)
+            let turn = turns.first { $0.id == onMac.turn }
+            end(onMac.turn, went ? words : words.sentence, went ? (turn?.steps.isEmpty != false && turn?.list == nil ? .answered : .done) : .failed)
             letGo()
         default: break
         }

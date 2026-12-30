@@ -1,4 +1,5 @@
 import FridayCore
+import ListUI
 import StarUI
 import SwiftUI
 
@@ -12,9 +13,9 @@ struct Home: View {
     @State private var draft = ""
     @FocusState private var typing: Bool
 
-    private var isAtRest: Bool { !model.isBusy && model.missing == nil && model.steps.isEmpty && model.answer == nil }
+    private var isAtRest: Bool { !model.isBusy && model.missing == nil && model.steps.isEmpty && model.list.isEmpty && model.answer == nil }
 
-    private var starSize: Double { isWide ? (isAtRest ? 360 : 180) : isAtRest ? 246 : 132 }
+    private var starSize: Double { isWide ? (isAtRest ? 360 : model.list.isEmpty ? 180 : 150) : isAtRest ? 246 : model.list.isEmpty ? 132 : 96 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,10 +41,10 @@ struct Home: View {
             }
             VStack(spacing: 18) {
                 if let question = model.question { Asking(question: question, seconds: model.settings.answerSeconds, answer: model.act.answer) }
-                if !model.steps.isEmpty || model.next != nil { Steps(done: model.steps, next: model.isBusy && model.question == nil ? model.next : nil) }
+                if !model.list.isEmpty { list } else if !model.steps.isEmpty || model.next != nil { Steps(done: model.steps, next: model.isBusy && model.question == nil ? model.next : nil) }
             }
-            .frame(maxWidth: isWide ? 580 : 460)
-            .padding(.top, 18)
+            .frame(maxWidth: isWide ? (model.list.isEmpty ? 580 : 680) : model.list.isEmpty ? 460 : 540)
+            .padding(.top, model.list.isEmpty ? 18 : 14)
             if let next = model.waiting.first {
                 Label("Then: \(next)" + (model.waiting.count > 1 ? ", and \(model.waiting.count - 1) more" : ""), systemImage: "text.line.last.and.arrowtriangle.forward")
                     .font(.system(size: 12.5)).foregroundStyle(theme.quiet).lineLimit(1).frame(maxWidth: 420).padding(.top, 12)
@@ -56,6 +57,7 @@ struct Home: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(calm ? nil : .spring(duration: 0.42, bounce: 0), value: isAtRest)
         .animation(calm ? nil : .spring(duration: 0.34, bounce: 0), value: model.steps)
+        .animation(calm ? nil : .spring(duration: 0.34, bounce: 0), value: model.list.map(\.state))
         .animation(calm ? nil : .spring(duration: 0.34, bounce: 0), value: model.question)
         .onAppear { typing = true }
         .onDisappear { model.starPlace = nil }
@@ -78,7 +80,7 @@ struct Home: View {
         case .thinking, .working: return model.said
         case .asking(let words, _, _), .needing(let words, _): return words
         case .done(let words), .stopped(let words): return words
-        case .hidden: break
+        case .hidden: if !model.list.isEmpty { return model.listEnd ?? model.said }
         }
         let hour = Calendar.current.component(.hour, from: .now)
         return "Good \(hour < 5 ? "evening" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening")"
@@ -87,11 +89,21 @@ struct Home: View {
     private var note: String? {
         if model.missing != nil { return "Type it below, or say it." }
         switch model.bar {
-        case .hidden: return "What can I do for you?"
+        case .hidden: return model.list.isEmpty ? "What can I do for you?" : nil
         case .thinking: return "Thinking"
         case .working: return "Move the mouse or press Esc twice to stop me."
         default: return nil
         }
+    }
+
+    // MARK: Several apps
+
+    /// "Next step" says nothing in a table of steps.
+    private var doing: String? { model.next.flatMap { ["Next step", "Checking", "Getting ready"].contains($0) ? nil : $0 } ?? model.steps.last?.words }
+
+    private var list: some View {
+        JobTable(model.list, now: model.isBusy ? doing : nil, height: isWide ? 560 : model.question == nil ? 306 : 150, icon: { model.icon(of: $0) }, close: model.isBusy ? nil : { (model.list, model.listEnd) = ([], nil) })
+            .sheet(theme, 16)
     }
 
     // MARK: The box
@@ -221,7 +233,7 @@ private struct Steps: View {
                         .id(step.id)
                     }
                     if let next {
-                        line(isLast: true) { Turning() } words: { Text(next).foregroundStyle(theme.quiet) }.id(-1)
+                        line(isLast: true) { TurningStar() } words: { Text(next).foregroundStyle(theme.quiet) }.id(-1)
                     }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 11)
@@ -244,23 +256,6 @@ private struct Steps: View {
         }
         .padding(.bottom, isLast ? 0 : 3)
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// The star looks around in quarter turns while something is going on.
-private struct Turning: View {
-    @Environment(\.theme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var calm
-    @State private var turns = 0.0
-
-    var body: some View {
-        Star().fill(theme.glow).frame(width: 13, height: 13).rotationEffect(.degrees(turns * 90)).frame(width: 20, height: 20)
-            .task {
-                while !Task.isCancelled, !calm {
-                    try? await Task.sleep(for: .seconds(0.75))
-                    withAnimation(.spring(duration: 0.55, bounce: 0)) { turns += 1 }
-                }
-            }
     }
 }
 
