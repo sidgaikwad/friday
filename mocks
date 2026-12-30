@@ -56,6 +56,7 @@ films() {
     [ $# -gt 0 ] || set -- pill-trip pill-message phone-trip phone-island mac-open star colors weather
     # One after the other: a film whose sparks fly by themselves needs the Mac for itself.
     for one in "$@"; do "$it" film "$one"; done
+    rm -f "$out"/films/*.mov.sb-*
 }
 
 web() {
@@ -64,8 +65,8 @@ web() {
         name=$(basename "$film" .mov)
         case $name in *-safari) continue ;; esac
         if [ -f "$out/films/$name-safari.mov" ]; then
-            # See-through: this one for Chrome and Firefox, and the other as it is for Safari.
-            ffmpeg -v error -y -i "$out/films/$name-safari.mov" -c copy -tag:v hvc1 -movflags +faststart "$out/web/$name.mov"
+            # See-through: this one for Chrome and Firefox, and the other as it is for Safari. (ffmpeg would lose what is see-through.)
+            cp "$out/films/$name-safari.mov" "$out/web/$name.mov"
             ffmpeg -v error -y -i "$film" -vf "scale='min(1920,iw)':-2:flags=lanczos" -c:v libvpx-vp9 -pix_fmt yuva420p -crf 24 -b:v 0 -row-mt 1 -tile-columns 2 -cpu-used 3 -auto-alt-ref 0 $colors "$out/web/$name.webm"
         else
             ffmpeg -v error -y -i "$film" -c:v libsvtav1 -preset 7 -crf 27 -pix_fmt yuv420p10le -g 120 $colors -movflags +faststart "$out/web/$name-4k.mp4"
