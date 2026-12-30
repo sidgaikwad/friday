@@ -188,6 +188,17 @@ if only.first == "studio" {
     for (name, window) in made4K { if let image = Studio.picture(window) { Studio.save(image, name); print(name, image.width, image.height) } }
     exit(0)
 }
+// Pictures and films of whole devices, for the website.
+if only.first == "shoot" {
+    app.setActivationPolicy(.accessory)
+    Shoot.pictures(Array(only.dropFirst()))
+    exit(0)
+}
+if only.first == "film" {
+    app.setActivationPolicy(.accessory)
+    Shoot.films(Array(only.dropFirst()))
+    exit(0)
+}
 // The star, the sparks and the snow, a few moments after another. Only real windows show them.
 if only.first == "sky" {
     app.setActivationPolicy(.accessory)

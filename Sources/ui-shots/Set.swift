@@ -55,8 +55,11 @@ import SwiftUI
         work.waitUntilCompleted()
         let raw = CIImage(mtlTexture: target!.color, options: [.colorSpace: Self.linear])!.transformed(by: CGAffineTransform(scaleX: 1, y: -1).translatedBy(x: 0, y: -Double(h)))
         guard finer > 1 else { return raw }
-        return raw.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: 1 / Double(finer)]).cropped(to: CGRect(x: 0, y: 0, width: width, height: height))
+        // First no brighter than white: one far too bright dot would otherwise make a jagged edge.
+        return (Self.white.apply(extent: raw.extent, arguments: [raw]) ?? raw).clampedToExtent().applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: 1 / Double(finer)]).cropped(to: CGRect(x: 0, y: 0, width: width, height: height))
     }
+
+    private static let white = CIColorKernel(source: "kernel vec4 white(__sample s) { return vec4(min(s.rgb, vec3(1.0)), s.a); }")!
 
     func save(_ image: CIImage, _ size: CGSize, _ name: String) {
         let box = CGRect(origin: .zero, size: size)
@@ -74,8 +77,8 @@ struct Lamps {
         var dots = [Float](repeating: 1, count: w * h * 4)
         /// A lamp with soft edges. The middle in degrees around and up, half its width and height, and how bright.
         let all: [(SIMD2<Double>, SIMD2<Double>, Double, SIMD3<Double>, Double)] = [
-            (SIMD2(-62, 28), SIMD2(16, 34), 9, key, 6), (SIMD2(58, 12), SIMD2(5, 46), 11, key, 3), (SIMD2(-112, 0), SIMD2(9, 60), 5, fill, 9),
-            (SIMD2(118, 8), SIMD2(12, 50), 5, key, 8), (SIMD2(0, 76), SIMD2(70, 9), 6, key, 8), (SIMD2(180, 20), SIMD2(40, 20), 1.6, fill, 14), (SIMD2(0, -70), SIMD2(90, 8), 0.8, fill, 12),
+            (SIMD2(-62, 28), SIMD2(16, 34), 9, key, 6), (SIMD2(58, 12), SIMD2(5, 46), 11, key, 3), (SIMD2(-112, 0), SIMD2(9, 60), 2.6, fill, 16),
+            (SIMD2(118, 8), SIMD2(12, 50), 2.4, key, 16), (SIMD2(0, 76), SIMD2(70, 9), 6, key, 8), (SIMD2(180, 20), SIMD2(40, 20), 0.5, fill, 20), (SIMD2(0, -70), SIMD2(90, 8), 0.8, fill, 12),
         ]
         for y in 0..<h {
             let up = 90 - (Double(y) + 0.5) / Double(h) * 180
@@ -177,6 +180,8 @@ struct Lamps {
         let one = SCNMaterial()
         one.lightingModel = .physicallyBased
         (one.diffuse.contents, one.metalness.contents, one.roughness.contents) = (color, 1.0, rough)
+        // Seen very flat, metal mirrors everything behind it: a white thread around each shape. A little less of that.
+        one.shaderModifiers = [.fragment: "_output.color.rgb *= 0.22 + 0.78 * smoothstep(0.0, 0.30, abs(dot(_surface.normal, _surface.view)));"]
         return one
     }
     static func glass(_ color: NSColor = .black, rough: Double = 0.04) -> SCNMaterial {
@@ -184,11 +189,20 @@ struct Lamps {
         one.metalness.contents = 0.0
         return one
     }
+    /// Without see-through parts, which a screen doesn't have, and in the colours that SceneKit expects.
+    static func flat(_ picture: Any?) -> Any? {
+        guard let picture, CFGetTypeID(picture as CFTypeRef) == CGImage.typeID else { return picture }
+        let one = picture as! CGImage
+        guard let page = CGContext(data: nil, width: one.width, height: one.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return picture }
+        page.draw(one, in: CGRect(x: 0, y: 0, width: one.width, height: one.height))
+        return page.makeImage()
+    }
+
     /// A screen: it shines by itself, whatever the lamps do.
     static func screen(_ picture: Any?) -> SCNMaterial {
         let one = SCNMaterial()
         one.lightingModel = .constant
-        one.diffuse.contents = picture
+        one.diffuse.contents = flat(picture)
         (one.diffuse.minificationFilter, one.diffuse.magnificationFilter, one.diffuse.mipFilter, one.diffuse.maxAnisotropy) = (.linear, .linear, .linear, 16)
         return one
     }
@@ -201,6 +215,8 @@ struct Lamps {
         one.lightingModel = .constant
         one.diffuse.contents = gleam
         (one.diffuse.wrapS, one.diffuse.wrapT, one.blendMode, one.writesToDepthBuffer) = (.clamp, .clamp, .add, false)
+        // Light alone: it covers nothing.
+        one.shaderModifiers = [.fragment: "_output.color.a = 0.0;"]
         return one
     }
     private static let gleam: CGImage = {
@@ -287,9 +303,9 @@ struct Lamps {
     static let w = 31.26, deep = 22.12, r = 1.15
 
     /// `open`: how far, in degrees.
-    init(_ picture: Any?, keys: Any?, open: Double = 108, metal color: NSColor = NSColor(srgbRed: 0.21, green: 0.23, blue: 0.29, alpha: 1)) {
+    init(_ picture: Any?, keys: Any?, open: Double = 108, metal color: NSColor = NSColor(srgbRed: 0.115, green: 0.132, blue: 0.185, alpha: 1)) {
         let (w, d, r) = (Self.w, Self.deep, Self.r)
-        let body = Stuff.metal(color, rough: 0.34)
+        let body = Stuff.metal(color, rough: 0.38)
         // The lower half lies flat; its front edge looks at you.
         let base = SCNNode()
         let block = slab(w, d, r, deep: 1.02, bevel: 0.12, body)
@@ -298,7 +314,7 @@ struct Lamps {
         top.position.z = 0.512
         base.addChildNode(top)
         // The place for your finger, to open it.
-        let dent = slab(4.4, 0.5, 0.24, deep: 0.3, bevel: 0.05, Stuff.metal(NSColor(srgbRed: 0.10, green: 0.11, blue: 0.14, alpha: 1), rough: 0.5))
+        let dent = slab(4.4, 0.5, 0.24, deep: 0.3, bevel: 0.05, Stuff.metal(NSColor(srgbRed: 0.05, green: 0.055, blue: 0.075, alpha: 1), rough: 0.5))
         dent.position = SCNVector3(0, -d / 2 + 0.14, 0.38)
         base.addChildNode(dent)
         base.eulerAngles.x = -.pi / 2
