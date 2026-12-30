@@ -121,7 +121,7 @@ public struct BarView<Behind: View>: View {
         return Text(lit(line))
             .font(.system(size: BarModel.textSize, weight: .medium))
             .lineLimit(line.isPage ? BarModel.mostLines : 1)
-            .truncationMode(line.isPage ? .tail : .head)
+            .truncationMode(line.isYours && !line.isPage ? .head : .tail)
             .frame(width: room, height: high, alignment: line.isPage ? .topLeading : .leading)
             .blur(radius: model.calm ? 0 : ((1 - come) + go) * 4)
             .opacity(come * (1 - go) * model.glass.value)

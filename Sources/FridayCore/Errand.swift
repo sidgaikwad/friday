@@ -118,9 +118,11 @@ extension Errand {
         public var state = State.waiting
         /// What came of it.
         public var proof: String?
+        /// What is left for you when it is done: "You press send".
+        public var yours: String?
 
-        public init(id: Int, place: String, words: String, state: State = .waiting, proof: String? = nil) {
-            (self.id, self.place, self.words, self.state, self.proof) = (id, place, words, state, proof)
+        public init(id: Int, place: String, words: String, state: State = .waiting, proof: String? = nil, yours: String? = nil) {
+            (self.id, self.place, self.words, self.state, self.proof, self.yours) = (id, place, words, state, proof, yours)
         }
         public var isOver: Bool { state != .waiting && state != .going }
     }

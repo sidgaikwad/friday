@@ -716,6 +716,8 @@ private let trip = """
     let last = try #require(one.phone.turns.last)
     #expect(one.hands.did.last == "event Flight to Paris 600" && one.hands.opened.last?.contains("text=I%20fly%20to%20Paris%20with%20the%209%3A40%20with%20Air%20France") == true)
     #expect(last.list?.allSatisfy { $0.state == .done } == true && last.list?[1].proof == "You said the 9:40 with Air France")
+    // The message is only written, and its line says so.
+    #expect(last.list?.compactMap(\.yours) == ["You press send"] && last.list?.last?.yours != nil)
     // It never says that the message is sent.
     #expect(last.answer == "All 6 steps are done. Your message to Mum is written in WhatsApp. You press send." && last.ending == .done)
     #expect(one.phone.history.count == 1 && one.phone.history[0] == last)

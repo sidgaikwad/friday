@@ -61,6 +61,12 @@ import Testing
     #expect(long.size.width < 480, "a long sentence doesn't run off the space it has")
 }
 
+@Test @MainActor func aLongLineKeepsWhatMatters() {
+    // Of what you say, the newest words. Of what Friday does, the app's name in front.
+    #expect(after(1, .listening("and then this")).lines.last?.isYours == true)
+    #expect(after(1, .working("Calendar: Hotel check-in, 3 March at 15:00", proven: 1, of: 9)).lines.last?.isYours == false)
+}
+
 @Test @MainActor func aLongAnswerIsShownWhole() {
     let answer = "A black hole is a place where gravity is so strong that nothing gets out, not even light. Most form when a very big star runs out of fuel and falls in on itself."
     let model = after(1, .thinking("what is a black hole"), .done(answer))

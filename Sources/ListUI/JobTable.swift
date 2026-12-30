@@ -82,14 +82,15 @@ private struct Row: View {
     let isNarrow: Bool
     let icon: Image?
 
-    /// Under the words: what it does now, what you said, or why it isn't done. A line that went well needs none.
+    /// Under the words: what it does now, what you said, what is left for you, or why it isn't done. A line that went well needs none.
     private var note: String? {
         switch line.state {
         case .going: now == line.words ? nil : now
         case .failed, .left: line.proof
         case .done where line.place == "You": line.proof
         case .waiting where line.proof != nil: line.proof
-        case .done, .waiting: nil
+        case .done: line.yours
+        case .waiting: nil
         }
     }
 

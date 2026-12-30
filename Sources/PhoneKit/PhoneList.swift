@@ -23,7 +23,7 @@ struct PhoneList {
     init(_ orders: [Order], numbers: [Int] = [], first: String? = nil, lost: Int = 0, said: String, turn: UUID) {
         (self.turn, self.said, self.lost) = (turn, said, lost)
         waiting = orders.enumerated().map { Step(number: numbers.isEmpty ? $0 + 1 : numbers[$0], order: $1) }
-        lines = waiting.map { let (place, words) = $0.order.line; return Errand.Line(id: $0.number, place: place, words: words) }
+        lines = waiting.map { let (place, words) = $0.order.line; return Errand.Line(id: $0.number, place: place, words: words, yours: $0.order.isYoursToSend ? "You press send" : nil) }
         isLong = orders.count > 3 || orders.contains { if case .choose = $0 { true } else { false } }
         if let first { came = [(first, .answered)]; notes = [first] }
     }
@@ -112,7 +112,17 @@ extension Order {
             case .several, .clock, .sum, .no, .missing, .ask: ("iPhone", "Answer")
             }
         }
-        return line(self, .full)
+        let (place, words) = line(self, .full)
+        return (place, words.prefix(1).uppercased() + words.dropFirst())
+    }
+
+    /// Friday only writes it. An iPhone lets no app send for you.
+    var isYoursToSend: Bool {
+        switch self {
+        case .message, .words: true
+        case .fill(_, let like, _): like.isYoursToSend
+        default: false
+        }
     }
 
     /// It is only written, or only an answer: you should hear that.

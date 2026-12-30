@@ -67,6 +67,8 @@ public final class BarModel {
         /// Seconds since it began to leave.
         var gone: Double?
         var isPage = false
+        /// Your own words: the newest ones matter. Of Friday's words, the first ones do.
+        var isYours = false
     }
 
     private(set) var lines: [Line] = []
@@ -173,7 +175,7 @@ public final class BarModel {
         for i in lines.indices where lines[i].gone == nil { lines[i].gone = 0 }
         guard !words.isEmpty else { return }
         count += 1
-        lines.append(Line(id: count, words: words, heard: Array(repeating: 0, count: words.split(separator: " ").count), isPage: isPage))
+        lines.append(Line(id: count, words: words, heard: Array(repeating: 0, count: words.split(separator: " ").count), isPage: isPage, isYours: state.kind <= 2))
     }
 
     /// Where everything should end up.
