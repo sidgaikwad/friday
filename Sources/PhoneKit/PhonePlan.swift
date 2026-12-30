@@ -8,6 +8,8 @@ public struct PhonePlan: Equatable, Sendable {
     /// What it still needs to know.
     public var ask: String?
     public var steps: [Order]
+    /// The place of each step in what the AI wrote, if some were left out.
+    public var numbers: [Int] = []
     /// Steps that weren't what the iPhone knows, or had no real time in them.
     public var lost = 0
 
@@ -33,10 +35,13 @@ public struct PhonePlan: Equatable, Sendable {
             {"act":"light","on":true}   {"act":"battery"}
             {"act":"settings","page":"\(Order.SettingsPage.allCases.map(\.rawValue).joined(separator: "|"))"}   no app may switch these, so this only shows the page
             {"act":"shortcut","name":"Good Night"}   only if the user names a shortcut
+            {"act":"choose","ask":"Which flight do you want, and when does it leave?"}   asks the user in the middle of the list. In the text or time of a later step, {2} stands for what they answered to step 2, such as "at":"2027-05-05T{2}"
             \(hasMac ? #"{"act":"mac","text":"make a note: buy milk"}   for things in apps or files on the user's Mac, or if they say so"# : "")
 
             Rules:
             - Do what the user means, with as many steps as it takes, in order. Leave "say" empty then: the phone itself says what was done. Never claim in "say" that something was done.
+            - A bigger wish, such as a trip or a party, is one list: everything they asked for and what plainly belongs to it, and no more. At most 15 steps. An event or a reminder for each thing, and a message to somebody last. Never make up a time, a price, a name or a place that you don't know.
+            - "choose" only right after a step that shows them something to pick from, and only if a later step needs it. At most two. Nothing here can book, buy or pay: show the page, and leave that to the user.
             - A question, or just talk: "do" is empty, and "say" is the answer. It is read out loud: one to three short, plain sentences, more only if they ask you to write or explain. No lists, no Markdown, no links. If you aren't sure of a fact, say so.
             - Anything that changes by the hour (weather, news, scores, prices): a "find" step on the Web.
             - If you can't do it with these steps, take the step that helps most, and say in one short sentence what is left to the user. Nothing here can switch settings, change the volume, press buttons in other apps, or read messages.
@@ -54,8 +59,70 @@ public struct PhonePlan: Equatable, Sendable {
         guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start < end,
               let all = try? JSONSerialization.jsonObject(with: Data(text[start...end].utf8)) as? [String: Any], all["do"] != nil || all["say"] != nil || all["ask"] != nil else { return nil }
         func words(_ value: Any?) -> String? { (value as? String).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 } }
-        let wanted = all["do"] as? [[String: Any]] ?? [], steps = wanted.prefix(20).compactMap { step($0, said, now, calendar, hasMac, words) }
-        return PhonePlan(say: words(all["say"]), ask: words(all["ask"]), steps: steps, lost: wanted.count - steps.count)
+        let wanted = all["do"] as? [[String: Any]] ?? []
+        var steps: [Order] = [], numbers: [Int] = [], questions: Set<Int> = []
+        for (place, one) in wanted.prefix(20).enumerated() {
+            let order: Order?
+            if let open = open(one) {
+                // Only an answer that is there by then.
+                order = open.needs.allSatisfy(questions.contains) ? step(open.like, said, now, calendar, hasMac, words).map { .fill(open.text, like: $0, open.clock) } : nil
+            } else { order = step(one, said, now, calendar, hasMac, words) }
+            guard let order else { continue }
+            if case .choose = order { questions.insert(place + 1) }
+            steps.append(order)
+            numbers.append(place + 1)
+        }
+        return PhonePlan(say: words(all["say"]), ask: words(all["ask"]), steps: steps, numbers: numbers == Array(1...max(1, steps.count)) ? [] : numbers, lost: wanted.count - steps.count)
+    }
+
+    // MARK: Your answers in later steps
+
+    static func needs(_ text: String) -> [Int] { text.matches(of: /\{(\d{1,2})\}/).compactMap { Int($0.output.1) } }
+
+    /// A step with a gap in it. `like` has something in each gap, so that it can be read like any other.
+    private static func open(_ one: [String: Any]) -> (text: String, like: [String: Any], needs: [Int], clock: Order.Clock)? {
+        let gaps = one.values.compactMap { $0 as? String }.flatMap(needs)
+        guard !gaps.isEmpty, one["act"] as? String != "choose", let data = try? JSONSerialization.data(withJSONObject: one, options: .sortedKeys) else { return nil }
+        var clock = Order.Clock.full
+        let like = one.reduce(into: [String: Any]()) { new, part in
+            guard let text = part.value as? String, !needs(text).isEmpty else { return new[part.key] = part.value }
+            guard part.key == "at" else { return new[part.key] = text.replacing(/\{\d{1,2}\}/, with: "…") }
+            clock = text.contains("T") ? .day : .none
+            new["at"] = clock == .day ? String(text.prefix { $0 != "T" }) + "T23:59" : "2999-01-01T12:00"
+        }
+        return (String(decoding: data, as: UTF8.self), like, gaps, clock)
+    }
+
+    enum Filled: Equatable { case order(Order), noTime, wrong }
+
+    /// The step with your answers in it. What you said is only ever text or a time: it can't make another step of it.
+    static func fill(_ text: String, _ known: [Int: String], said: String, now: Date = .now, calendar: Calendar = .current, hasMac: Bool) -> Filled {
+        guard var one = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { return .wrong }
+        for (key, value) in one {
+            guard let words = value as? String, let first = needs(words).first else { continue }
+            guard key == "at" else {
+                one[key] = words.replacing(/\{(\d{1,2})\}/) { Int($0.output.1).flatMap { known[$0] } ?? "" }
+                continue
+            }
+            let answer = known[first] ?? ""
+            if words.contains("T") {
+                guard let time = clock(answer) else { return .noTime }
+                one[key] = String(words.prefix { $0 != "T" }) + String(format: "T%02d:%02d", time.hour, time.minute)
+            } else {
+                guard let when = When.read(answer, now: now, calendar: calendar), when.hasTime else { return .noTime }
+                let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: when.date)
+                one[key] = String(format: "%04d-%02d-%02dT%02d:%02d", parts.year!, parts.month!, parts.day!, parts.hour!, parts.minute!)
+            }
+        }
+        return step(one, said, now, calendar, hasMac) { ($0 as? String).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 } }.map(Filled.order) ?? .wrong
+    }
+
+    /// The time in "the 9:40 one", as a timetable means it: without am, pm or evening it is taken as it is said.
+    static func clock(_ answer: String) -> (hour: Int, minute: Int)? {
+        var text = answer
+        guard let time = When.time(&text) ?? { text = "at " + answer; return When.time(&text) }() else { return nil }
+        let isLate = answer.first(#"\b(afternoon|evening|tonight|night)\b"#) != nil
+        return (!time.isSure && isLate && time.hour < 12 ? time.hour + 12 : time.hour, time.minute)
     }
 
     /// Whatever isn't exactly one of the steps is left out.
@@ -88,6 +155,7 @@ public struct PhonePlan: Equatable, Sendable {
         case "map": return text("to").map { .map($0) }
         case "light": return (one["on"] as? Bool).map { .light($0) }
         case "battery": return .battery
+        case "choose": return text("ask").map { .choose($0) }
         case "settings": return Order.SettingsPage(rawValue: text("page") ?? "").map { .settings($0) }
         // A shortcut can do anything, so you must have named it yourself.
         case "shortcut": return text("name").flatMap { said.localizedCaseInsensitiveContains($0) ? .shortcut($0) : nil }

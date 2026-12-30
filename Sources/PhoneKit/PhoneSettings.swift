@@ -1,4 +1,5 @@
 import Foundation
+import FridayCore
 import StarUI
 
 /// What you chose on the iPhone. A choice that a later version adds keeps its usual value.
@@ -61,6 +62,8 @@ public struct Turn: Codable, Equatable, Identifiable, Sendable {
     /// Who did it: "iPhone", "Mac" or the name of an AI.
     public var by = "iPhone"
     public var steps: [String] = []
+    /// Several things from one wish: each of them, and how far it is. `nil` in what an older Friday kept.
+    public var list: [Errand.Line]?
     /// Something to open from here, such as a search.
     public var link: URL?
     public var linkName: String?

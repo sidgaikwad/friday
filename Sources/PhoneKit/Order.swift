@@ -37,12 +37,18 @@ public enum Order: Equatable, Sendable {
     case settings(SettingsPage)
     /// Something no iPhone app may do, and what to do instead.
     case no(String)
+    /// Asks you in the middle of a list, because a later step needs your answer.
+    case choose(String)
+    /// A step with {2} in it, where your answer to the second step goes. `like`: how it will look, for the list.
+    indirect case fill(String, like: Order, Clock)
     /// It is clear what you want, but something is missing.
     case missing(String, whole: String)
     /// Everything else is for the AI.
     case ask(String)
 
     public enum Messenger: String, Sendable, CaseIterable { case messages = "Messages", whatsApp = "WhatsApp", mail = "Mail", telegram = "Telegram" }
+    /// How much of its time is known already.
+    public enum Clock: Sendable { case full, day, none }
     public enum Day: String, Sendable { case today, tomorrow, week }
     public enum Kind: String, Sendable, CaseIterable { case timer, alarm, reminder, event }
     public enum SettingsPage: String, Sendable, CaseIterable { case wifi = "Wi-Fi", bluetooth = "Bluetooth", mobile = "Mobile Data", focus = "Focus", display = "Display", battery = "Battery", sounds = "Sounds"
@@ -78,7 +84,7 @@ public enum Order: Equatable, Sendable {
     var leaves: Bool {
         switch self {
         case .message, .words, .chat, .call, .site, .map, .open, .shortcut, .find, .settings: true
-        case .instead(_, let order): order.leaves
+        case .instead(_, let order), .fill(_, let order, _): order.leaves
         default: false
         }
     }

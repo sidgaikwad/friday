@@ -136,7 +136,7 @@ public final class Phone {
     /// You only said its name: what you say next, until then, belongs to it.
     @ObservationIgnored private var called: (since: Date, until: Date)?
     /// Another app to open, once you are back.
-    @ObservationIgnored private var later: (link: String, app: String, date: Date)?
+    @ObservationIgnored private var later: (link: String, app: String, date: Date, line: Int?)?
     @ObservationIgnored private var lastMessage: (who: String?, what: String, date: Date)?
     /// Whom "him" and "her" mean.
     @ObservationIgnored private var lastPerson: (name: String, number: String)?
@@ -151,7 +151,13 @@ public final class Phone {
     /// What each of several steps came to, until all are done.
     @ObservationIgnored private var gathered: (turn: UUID, all: [(words: String, ending: Turn.Ending)])?
     /// Only one other app can come up at a time. The rest goes on when you are back.
-    @ObservationIgnored private var rest: (orders: [Order], said: String, date: Date)?
+    @ObservationIgnored private var rest: PhoneList?
+    /// The line of a list it is on now, for the star.
+    @ObservationIgnored private var line: (id: Int, place: String, over: Int, all: Int)?
+    /// A list waits for this answer of yours.
+    @ObservationIgnored private var choosing: CheckedContinuation<String?, Never>?
+    /// Siri asked for it, and nobody can answer a question.
+    @ObservationIgnored private var isQuiet = false
     /// The Mac's words, when they are a plan for the iPhone and not yet an answer.
     @ObservationIgnored private var macPlan: (id: Int, words: String?, went: Bool)?
     /// A question for the Claude app, once you are back.
@@ -301,6 +307,7 @@ public final class Phone {
         // No answer means no.
         if agreeing != nil { return agree(false) }
         (missing, whole) = (nil, nil)
+        if choosing != nil { return chose(nil) }
         if let onMac, let call { call.send(.words(id: onMac.id, question: asked, nil)); return show(.working("Leaving it", proven: 0, of: 1)) }
         guard let last = turns.last else { return }
         left = (last.id, question)
@@ -430,10 +437,17 @@ public final class Phone {
         }
         if let one = later {
             later = nil
-            if one.date.timeIntervalSinceNow > -300, let url = URL(string: one.link) { Task { if await !hands.open(url) { tell("I couldn't open \(one.app). Is it on this iPhone?") } } }
+            if one.date.timeIntervalSinceNow > -300, let url = URL(string: one.link) {
+                let turn = turns.last?.id
+                Task {
+                    let isOpen = await hands.open(url)
+                    if let number = one.line, let turn { tick(turn, number, isOpen ? .done : .failed, isOpen ? "Opened" : "I couldn't open it") }
+                    if !isOpen { tell("I couldn't open \(one.app). Is it on this iPhone?") }
+                }
+            }
         } else if let one = rest, work == nil {
-            rest = nil
-            if one.date.timeIntervalSinceNow > -300 { start(said: one.said, order: one.orders.count == 1 ? one.orders[0] : .several(one.orders)) }
+            // Looking for a flight takes longer than opening an app.
+            if one.date.timeIntervalSinceNow > (one.isLong ? -1800 : -300) { goOn(one) } else { leaveRest() }
         }
     }
 
@@ -490,6 +504,7 @@ public final class Phone {
         }
         if missing != nil {
             if WakeWord.isNeverMind(said) || ["stop", "cancel"].contains(plain) { return stop() }
+            if choosing != nil { missing = nil; show(.thinking(said)); return chose(said) }
             // The Mac asked.
             if let onMac, let call { missing = nil; call.send(.words(id: onMac.id, question: asked, said)); return show(.thinking(said)) }
             if let whole {
@@ -512,7 +527,8 @@ public final class Phone {
 
     private func start(said: String, order: Order? = nil, picture: (png: Data, words: @Sendable () async -> String)? = nil) {
         // What waited for a tap belongs to the request before.
-        (offered, comes, later, laterSaid, rest) = (nil, nil, nil, nil, nil)
+        leaveRest()
+        (offered, comes, later, laterSaid) = (nil, nil, nil, nil)
         called = nil
         turns.append(Turn(said: said))
         let id = turns[turns.count - 1].id
@@ -521,8 +537,9 @@ public final class Phone {
             do {
                 if let picture { try await look(said, picture.png, words: picture.words, id) } else { try await perform(order ?? elsewhere(said) ?? Order.read(said, usual: usual), said, id) }
             } catch is CancellationError {} catch { end(id, Self.plain(error), .failed) }
-            gathered = nil
-            work = nil
+            // Stopped: what is here now may belong to what you said next.
+            guard !Task.isCancelled else { return }
+            (gathered, line, work) = (nil, nil, nil)
         }
     }
 
@@ -554,6 +571,8 @@ public final class Phone {
             if case .missing(let question, _) = order { return "\(question) Please say it all in one go" }
         default: return "Open me for that, because it needs another app"
         }
+        isQuiet = true
+        defer { isQuiet = false }
         start(said: said)
         await work?.value
         return turns.last?.answer ?? "That didn't work"
@@ -586,7 +605,7 @@ public final class Phone {
         }
         func open(_ link: String, _ words: String, or trouble: String, in app: String) async {
             guard hands.isInFront else {
-                later = (link, app, .now)
+                later = (link, app, .now, line?.id)
                 return end(id, await offer("Tap to open \(app)", note: "Tap to go on in \(app)", "go on in \(app)", or: "\(app) only opens from the front. Open me, and I'll go on."), .answered)
             }
             if let url = URL(string: link), await hands.open(url) { end(id, words, .done) } else { end(id, trouble, .failed) }
@@ -641,7 +660,9 @@ public final class Phone {
             link.queryItems = [.init(name: "name", value: name)]
             await open(link.string ?? "", "Started the shortcut \(name)", or: "I couldn't open Shortcuts", in: "Shortcuts")
         case .mac(let said): try await onMac(id) { .ask(id: $0, said: said) }
-        case .several(let all): try await performAll(all, first: nil, said, id)
+        case .several(let all): try await perform(PhoneList(all, said: said, turn: id))
+        case .choose(let question): try await perform(.missing(question, whole: said + ". "), said, id)
+        case .fill: throw PhoneTrouble("I don't know how to do that part")
         case .instead(let kind, let order):
             // Without an old one this is simply a new one.
             _ = try? await hands.drop(kind, nil)
@@ -671,20 +692,114 @@ public final class Phone {
         }
     }
 
-    /// One after the other. What needs another app comes last, because Friday can't go on behind it.
-    private func performAll(_ all: [Order], first: String?, lost: Int = 0, _ said: String, _ id: UUID) async throws {
-        let away = all.filter(\.leaves)
-        gathered = (id, first.map { [($0, .answered)] } ?? [])
-        for order in all.filter({ !$0.leaves }) + away.prefix(1) {
-            do { try await perform(order, said, id) } catch is CancellationError { gathered = nil; throw CancellationError() } catch { gathered?.all.append((Self.plain(error), .failed)) }
+    // MARK: Several things
+
+    /// One after the other. What needs another app comes last, and the rest of it when you are back.
+    private func perform(_ list: PhoneList) async throws {
+        var list = list, hasLeft = false
+        let id = list.turn
+        /// Shows how far it is.
+        func update() { if list.isLong { change(id) { $0.list = list.lines } } }
+        gathered = (id, [])
+        update()
+        while let step = list.next(hasLeft: hasLeft) {
+            if let gone = step.order.needs.first(where: { list.known[$0] == nil }) {
+                list.mark(step.number, .left, "It needs step \((list.lines.firstIndex { $0.id == gone } ?? 0) + 1)")
+                update()
+                continue
+            }
+            gathered?.all = []
+            do {
+                let order = try await filled(step.order, list.known, list.said)
+                let (place, words) = order.line
+                list.mark(step.number, .going, words: words)
+                line = (step.number, place, list.lines.count(where: \.isOver), list.lines.count)
+                update()
+                if list.isLong { show(.working("\(place): \(words)", proven: line!.over, of: line!.all)) }
+                if case .choose(let question) = order {
+                    list.known[step.number] = await choose(question)
+                    try Task.checkCancellation()
+                    list.mark(step.number, list.known[step.number] == nil ? .left : .done, list.known[step.number].map { "You said \($0)" } ?? "No answer")
+                    update()
+                    continue
+                }
+                try await perform(order, list.said, id)
+            } catch is CancellationError { throw CancellationError() } catch { gathered?.all.append((Self.plain(error), .failed)) }
             try Task.checkCancellation()
+            let came = gathered?.all ?? [], isWrong = came.contains { $0.ending == .failed }, words = came.map(\.words).joined(separator: " ")
+            list.came += came
+            // Behind another app nothing opens, so it waits for your tap.
+            let isWaiting = !isWrong && later?.line == step.number
+            list.mark(step.number, isWrong ? .failed : isWaiting ? .waiting : .done, words)
+            if isWaiting || !isWrong && step.order.isWorthSaying { list.notes.append(words) }
+            if step.order.leaves, !isWrong { hasLeft = true }
+            update()
         }
-        if lost > 0 { gathered?.all.append((lost == 1 ? "One part of it I can't do" : "\(lost) parts of it I can't do", .failed)) }
-        let came = gathered?.all ?? []
-        gathered = nil
-        rest = away.count > 1 ? (Array(away.dropFirst()), said, .now) : nil
-        let words = came.map { $0.words.trimmingCharacters(in: CharacterSet(charactersIn: " .")).sentence + ($0.words.hasSuffix("?") ? "" : ".") }.joined(separator: " ")
-        end(id, words + (rest == nil ? "" : " Come back to me for the rest."), came.contains { $0.ending == .failed } ? .failed : came.contains { $0.ending == .done } ? .done : .answered)
+        (gathered, line) = (nil, nil)
+        let (words, ending) = list.ending()
+        if !list.isOver { (list.date, list.notes) = (.now, []); rest = list }
+        end(id, words, ending)
+    }
+
+    /// You are back from the other app.
+    private func goOn(_ list: PhoneList) {
+        rest = nil
+        guard turns.contains(where: { $0.id == list.turn }) else { return }
+        change(list.turn) { ($0.ending, $0.answer) = (.going, "") }
+        show(.thinking(list.said))
+        work = Task {
+            do { try await perform(list) } catch is CancellationError {} catch { end(list.turn, Self.plain(error), .failed) }
+            // Stopped: what is here now may belong to what you said next.
+            guard !Task.isCancelled else { return }
+            (gathered, line, work) = (nil, nil, nil)
+        }
+    }
+
+    /// You went on to something else, or came back too late.
+    private func leaveRest() {
+        guard let list = rest else { return }
+        rest = nil
+        for step in list.waiting { tick(list.turn, step.number, .left, "Not done") }
+    }
+
+    /// One line of a list that has ended already.
+    private func tick(_ turn: UUID, _ number: Int, _ state: Errand.Line.State, _ proof: String) {
+        func mark(_ one: inout Turn) { if let place = one.list?.firstIndex(where: { $0.id == number }) { (one.list![place].state, one.list![place].proof) = (state, proof) } }
+        rest?.mark(number, state, proof)
+        change(turn, mark)
+        if let place = history.firstIndex(where: { $0.id == turn }) { mark(&history[place]); store.write(history, "history.json") }
+    }
+
+    /// Your answers in place of the gaps. If a time is missing, it asks for that once.
+    private func filled(_ order: Order, _ known: [Int: String], _ said: String) async throws -> Order {
+        guard case .fill(let text, let like, _) = order else { return order }
+        var known = known
+        for isAgain in [false, true] {
+            switch PhonePlan.fill(text, known, said: said, hasMac: pairing != nil) {
+            case .order(let order): return order
+            case .wrong: throw PhoneTrouble("That doesn't fit with your answer")
+            case .noTime:
+                guard !isAgain, let time = await choose("At what time? It's for \(like.line.words.split(separator: ",").first ?? "this").") else { throw PhoneTrouble("I didn't get a time for it") }
+                try Task.checkCancellation()
+                for number in PhonePlan.needs(text) { known[number] = [known[number] ?? "", time].joined(separator: " ") }
+            }
+        }
+        throw PhoneTrouble("I didn't get a time for it")
+    }
+
+    /// `nil`: no answer.
+    private func choose(_ question: String) async -> String? {
+        guard !isQuiet, !hands.isLocked else { return nil }
+        missing = question
+        show(waiting)
+        ask(question)
+        return await withCheckedContinuation { choosing = $0 }
+    }
+
+    private func chose(_ answer: String?) {
+        let go = choosing
+        choosing = nil
+        go?.resume(returning: answer)
     }
 
     static func chat(_ app: Order.Messenger, _ number: String) -> URL {
@@ -766,7 +881,9 @@ public final class Phone {
     /// An answer, or a plan that the iPhone carries out.
     private func take(_ text: String, _ isPlan: Bool, _ question: String, _ id: UUID) async throws {
         guard isPlan, let plan = PhonePlan.read(text, said: question, hasMac: pairing != nil) else { return end(id, PhoneTalk.read(text), .answered) }
-        if !plan.steps.isEmpty { return try await performAll(plan.steps, first: plan.say.map(PhoneTalk.read), lost: plan.lost, question, id) }
+        // Nothing but a question.
+        if plan.steps.count == 1, case .choose(let ask) = plan.steps[0] { return try await perform(.choose(ask), question, id) }
+        if !plan.steps.isEmpty { return try await perform(PhoneList(plan.steps, numbers: plan.numbers, first: plan.say.map(PhoneTalk.read), lost: plan.lost, said: question, turn: id)) }
         if let ask = plan.ask { return try await perform(.missing(ask, whole: question + ". "), question, id) }
         end(id, plan.say.map(PhoneTalk.read) ?? "I don't know how to do that on an iPhone yet.", plan.say == nil ? .failed : .answered)
     }
@@ -903,7 +1020,7 @@ public final class Phone {
     /// `orOnly`: what a locked Mac can still answer.
     private func onMac(_ id: UUID, orOnly think: Planner.Sent? = nil, isPlan: Bool = false, _ message: (Int) -> ToMac) async throws {
         change(id) { $0.by = "Mac" }
-        show(.working("Asking your Mac", proven: 0, of: 1))
+        show(busy("Asking your Mac"))
         let line = try await macLine()
         try Task.checkCancellation()
         count += 1
@@ -921,6 +1038,12 @@ public final class Phone {
         }
     }
 
+    /// The Mac's own list, while it works on one.
+    private var macList: [Errand.Line]? { gathered == nil ? turns.first { $0.id == onMac?.turn }?.list : nil }
+
+    /// What the star says while something goes on: in a list, with the place in it.
+    private func busy(_ words: String) -> BarState { line.map { .working("\($0.place): \(words)", proven: $0.over, of: $0.all) } ?? .working(words, proven: 0, of: 1) }
+
     private func letGo() {
         (agreeing, missing) = (nil, nil)
         let one = onMac
@@ -937,8 +1060,15 @@ public final class Phone {
         case .doing(let id, let words) where id == onMac.id:
             // Answered on the Mac itself, or too late.
             (agreeing, missing) = (nil, nil)
-            show(.working(words, proven: 0, of: 1))
-        case .step(let id, let words) where id == onMac.id: change(onMac.turn) { $0.steps.append(words) }; show(.working(words, proven: 0, of: 1))
+            if macList == nil { show(busy(words)) }
+        case .step(let id, let words) where id == onMac.id:
+            change(onMac.turn) { $0.steps.append(words) }
+            if macList == nil { show(busy(words)) }
+        case .list(let id, let lines) where id == onMac.id:
+            // Inside a list of the iPhone's own it is only one line of that.
+            guard gathered == nil else { return }
+            change(onMac.turn) { $0.list = lines }
+            if let now = lines.first(where: { $0.state == .going }) { show(.working("\(now.place): \(now.words)", proven: lines.count(where: \.isOver), of: lines.count)) }
         case .locked(let id) where id == onMac.id:
             if let think = onMac.think, let call { call.send(.think(id: id, system: think.system, prompt: think.prompt, png: nil)) } else { end(onMac.turn, "Your Mac is locked, so I can't use its apps", .failed); letGo() }
         case .agree(let id, let question, let title, let words, let yes) where id == onMac.id:
@@ -987,8 +1117,14 @@ public final class Phone {
         (missing, whole, agreeing) = (nil, nil, nil)
         work?.cancel()
         if let onApp { appIsBack(onApp.number, .cancelled) }
-        (laterSaid, rest, gathered) = (nil, nil, nil)
-        if let last = turns.last, last.ending == .going { end(last.id, "Stopped", .failed, aloud: false) }
+        chose(nil)
+        leaveRest()
+        (laterSaid, gathered, line) = (nil, nil, nil)
+        if let last = turns.last, last.ending == .going {
+            change(last.id) { turn in for place in (turn.list ?? []).indices where !turn.list![place].isOver { (turn.list![place].state, turn.list![place].proof) = (.left, "Stopped") } }
+            let list = turns.last?.list ?? []
+            end(last.id, list.isEmpty ? "Stopped" : "Stopped. \(list.count { $0.state == .done }) of \(list.count) steps are done.", .failed, aloud: false)
+        }
         letGo()
         work = nil
         show(.hidden)
@@ -1018,7 +1154,8 @@ public final class Phone {
         change(id) { ($0.answer, $0.ending) = (words, ending) }
         if ending == .failed { failed += 1 } else { finished += 1 }
         if settings.keepsHistory, let turn = turns.first(where: { $0.id == id }) {
-            history = Array((history + [turn]).suffix(200))
+            // A list that went on is still one thing.
+            history = Array((history.filter { $0.id != id } + [turn]).suffix(200))
             store.write(history, "history.json")
         }
         show(ending == .failed ? .stopped(words) : .done(words))
