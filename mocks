@@ -13,7 +13,8 @@ out=${MEDIA:-media}; mkdir -p "$out/pictures" "$out/films" "$out/screens" "$out/
 out=$(cd "$out" && pwd)
 export FRIDAY_SCREENS="$out/screens"
 job=${1:-all}; [ $# = 0 ] || shift
-tool() { swift build -q -c release --product ui-shots; echo .build/release/ui-shots; }
+# What the build says goes to the screen: only the tool's place is the answer.
+tool() { swift build -q -c release --product ui-shots >&2 && echo .build/release/ui-shots; }
 
 iphone() {
     phone=${SIMULATOR:-iPhone 17 Pro}
