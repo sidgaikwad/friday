@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Friday for Mac</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Friday is a free, open-source Mac assistant. An AI writes the plan once, plain code does the work and checks every step, and what worked is remembered.">
+<meta name="theme-color" content="#080b13">
+<link rel="icon" href="assets/star.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="assets/lid/000.webp">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.className = matchMedia("(prefers-reduced-motion: reduce)").matches ? "js still" : "js moves"</script>
+</head>
+<body>
+<a class="skip" href="#download">Skip to the download</a>
+<canvas id="night" aria-hidden="true"></canvas>
+
+<header class="nav glass">
+  <a class="logo" href="#top" aria-label="Friday, to the top"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M0 17Q15.4 15.6 17 1Q18.6 15.6 34 17Q18.6 18.4 17 33Q15.4 18.4 0 17Z"/></svg>Friday</a>
+  <nav aria-label="On this page"><a href="#remembers">Memory</a><a href="#asks">Safety</a><a href="#colours">Colours</a><a href="#iphone">iPhone</a><a href="#privacy">Privacy</a></nav>
+  <a class="button small" href="#download">Download</a>
+</header>
+
+<main id="top">
+
+<section class="track" data-scene="mac">
+  <div class="stage">
+    <div class="hero">
+      <h1>Meet Friday.</h1>
+      <p class="lead">The Mac assistant that thinks once, proves every&nbsp;step, and remembers.</p>
+      <p class="actions"><a class="button" href="#download">Download for Mac</a><a class="button quiet" href="https://github.com/sidgaikwad/friday">See the code</a></p>
+      <p class="fine">Free and open source. An early version, for Macs with Apple silicon.</p>
+    </div>
+    <div class="mac" role="img" aria-label="A MacBook opens. Friday's window is on its screen, with a glowing star and the words Good evening.">
+      <canvas width="1720" height="1261"></canvas>
+      <img alt="" src="assets/lid-open-s.webp" srcset="assets/lid-open-s.webp 1920w, assets/lid-open.webp 3840w" sizes="(max-width: 700px) 100vw, 1900px" width="3840" height="2816" decoding="async">
+    </div>
+    <div class="talk">
+      <h2>Just say it.</h2>
+      <p class="lead">Hold the right ⌘ key and talk. The answer comes back in a small piece of glass, above whatever you are doing.</p>
+    </div>
+    <figure class="pill">
+      <video muted loop playsinline preload="metadata" aria-label="Friday's pill hears: plan a trip to France in January. It asks: where are you flying from? It hears: from Mumbai. Then it answers with a short plan.">
+        <source src="assets/film/pill.mov" type='video/quicktime; codecs="hvc1"'>
+        <source src="assets/film/pill.webm" type="video/webm">
+      </video>
+      <figcaption>The real pill at its real speed, with a made-up trip.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="track" data-scene="once">
+  <i class="mark" id="remembers"></i>
+  <div class="stage">
+    <div class="words">
+      <h2>It thinks once.</h2>
+      <div class="turns">
+        <div class="turn"><h3>First, an AI writes the plan.</h3><p>One question, for the whole task. The AI gets your words and the names of buttons, and all it can do is suggest.</p></div>
+        <div class="turn"><h3>Then plain code does the work.</h3><p>It presses, types and checks. A step only counts when your Mac shows that it worked.</p></div>
+        <div class="turn"><h3>Next time, no AI at all.</h3><p>What worked is saved with the names left out. So it works for Ben too, with nobody to ask and nothing to wait for.</p></div>
+      </div>
+    </div>
+    <div class="bars" role="img" aria-label="Until Friday starts to act: 3.3 to 4.2 seconds the first time, 1.2 to 1.5 seconds from memory.">
+      <p>Until it starts to act</p>
+      <div class="bar"><span>With the AI</span><i style="--much:1"></i><b>3.3 to 4.2 s</b></div>
+      <div class="bar lit"><span>From memory</span><i style="--much:.36"></i><b>1.2 to 1.5 s</b></div>
+      <small>Measured in a practice window, three tries.</small>
+    </div>
+    <div class="deep">
+      <div class="plan glass">
+        <header><span class="seat"></span><p class="said"><span>tell Maya I’ll be late</span><span>tell <mark>who</mark> <mark>what</mark></span><span>tell Ben lunch is at one</span></p><em class="tag"><span>New</span><span>Saved</span><span>No AI</span></em></header>
+        <ol>
+          <li><b>Open WhatsApp</b><span>WhatsApp is in front</span></li>
+          <li><b>Open <u>Maya</u>’s chat</b><span>The open chat is the right one</span></li>
+          <li><b>Type the message</b><span>The box says exactly that</span></li>
+          <li class="you"><b>Ask you</b><span>You said yes</span></li>
+          <li><b>Send it, once</b><span>The message is in the chat</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="track" data-scene="asks">
+  <i class="mark" id="asks"></i>
+  <div class="stage">
+    <img class="side" alt="A MacBook from the side with Friday's window on it." src="assets/side-s.webp" srcset="assets/side-s.webp 1400w, assets/side.webp 2800w" sizes="(max-width: 700px) 170vw, 1500px" width="2800" height="1575" loading="lazy" decoding="async">
+    <div class="words">
+      <h2>It asks before it matters.</h2>
+      <p class="lead">Before anything that sends, deletes, pays or signs in, Friday stops. You see who it goes to and the exact words. You can’t turn this off.</p>
+    </div>
+    <div class="lift">
+      <div class="ask" data-now="asking">
+        <span class="seat"></span>
+        <div class="says" aria-live="polite">
+          <div class="face asking"><b>Send this to Maya?</b><p>I’ll be late</p></div>
+          <div class="face done"><b>Sent to Maya</b></div>
+          <div class="face not"><b>Not sent</b></div>
+        </div>
+        <div class="answers"><button type="button" data-say="not">Cancel</button><button type="button" data-say="done">Send</button></div>
+      </div>
+      <p class="hint">Go on, answer it.</p>
+    </div>
+    <ul class="facts">
+      <li><h3>No answer means no.</h3><p>It waits 30 seconds, and then it lets go.</p></li>
+      <li><h3>Esc twice stops it.</h3><p>In every app, at any moment. So does moving the mouse.</p></li>
+      <li><h3>It never picks a person.</h3><p>Two chats called Alex? It stops and tells you.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="track" data-scene="colours">
+  <i class="mark" id="colours"></i>
+  <div class="stage">
+    <div class="words">
+      <h2>Eight colours of night.</h2>
+      <p class="lead">Pick one and everything follows: the window, the pill, the star. There is a day for each of them too, in solid colour or in glass.</p>
+    </div>
+    <div class="windows"></div>
+    <div class="swatches" role="group" aria-label="Friday's colours"></div>
+  </div>
+</section>
+
+<section class="track" data-scene="iphone">
+  <i class="mark" id="iphone"></i>
+  <div class="stage">
+    <div class="words">
+      <h2>In your pocket, too.</h2>
+      <p class="lead">Reminders, timers and questions, just by asking. The same star, on your iPhone.</p>
+      <p class="fine">It is new and hardly tried on real iPhones. For now you build it yourself with Xcode, which is free. <a href="https://github.com/sidgaikwad/friday/blob/main/docs/iphone.md">How to build it</a></p>
+    </div>
+    <div class="phones">
+      <img class="far one" alt="Friday on an iPhone, listening." src="assets/listen-s.webp" srcset="assets/listen-s.webp 650w, assets/listen.webp 1300w" sizes="(max-width: 700px) 80vw, 700px" width="1300" height="1625" loading="lazy" decoding="async">
+      <img class="far two" alt="Friday on an iPhone, with an answer." src="assets/done-s.webp" srcset="assets/done-s.webp 650w, assets/done.webp 1300w" sizes="(max-width: 700px) 80vw, 700px" width="1300" height="1625" loading="lazy" decoding="async">
+      <div class="phone">
+        <video muted loop playsinline preload="metadata" src="assets/film/phone.mp4" aria-label="The iPhone app hears a question about a trip to France, asks where from, and answers."></video>
+        <img alt="" src="assets/phone.webp" width="900" height="1824" loading="lazy" decoding="async">
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="flow" id="privacy" data-scene="privacy">
+  <div class="top">
+    <h2 data-rise>There is no server of ours.</h2>
+    <p class="lead" data-rise>No account either. Friday talks straight to the AI you choose, and only when it has to.</p>
+  </div>
+  <div class="split">
+    <div class="stays glass" data-rise>
+      <span class="rest" data-star aria-hidden="true"></span>
+      <h3>Stays on your Mac</h3>
+      <ul><li>Your voice</li><li>What is typed in boxes</li><li>Names you didn’t say</li><li>Passwords</li><li>Your keys, in the Keychain</li><li>Everything it remembers</li></ul>
+    </div>
+    <div class="goes" data-rise>
+      <h3>Goes to the AI you choose</h3>
+      <ul><li>Your words, as text</li><li>The names of buttons</li><li>Today’s date</li><li>The last ten minutes of your talk</li><li>A picture of one window, if you ask about your screen</li></ul>
+      <p class="fine">Live talk is the exception. If you turn it on, your voice goes to the service you picked. <a href="https://github.com/sidgaikwad/friday/blob/main/docs/privacy.md">All of it, in detail</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="flow" id="measured" data-scene="measured">
+  <div class="top">
+    <h2 data-rise>Measured. Misses&nbsp;too.</h2>
+    <p class="lead" data-rise>On one Mac, in December 2026. A star for each try, and an empty one for each miss.</p>
+  </div>
+  <span class="rest corner" data-star aria-hidden="true"></span>
+  <ul class="tries"></ul>
+  <p class="fine" data-rise>It is early, and each real app was only tried a few times. The first three test the hands and the checks, with plans written beforehand. <a href="https://github.com/sidgaikwad/friday/blob/main/docs/tested.md">Every number, and what it doesn’t prove</a></p>
+</section>
+
+<section class="flow end" id="download" data-scene="end">
+  <span class="rest big" data-star aria-hidden="true"></span>
+  <h2 data-rise>Say hello to Friday.</h2>
+  <p class="actions" data-rise><a class="button large" href="https://github.com/sidgaikwad/friday/releases">Download for Mac</a></p>
+  <p class="fine" data-rise>Version 0.2.0. Free, with the MIT licence.</p>
+  <ul class="needs">
+    <li data-rise><h3>Your Mac</h3><p>Apple silicon, and macOS 15 or later.</p></li>
+    <li data-rise><h3>A brain</h3><p>Your own API key. The next version can also use the Claude or ChatGPT plan you already pay for.</p></li>
+    <li data-rise><h3>The first time</h3><p>Your Mac will stop it, because Apple hasn’t checked it. Open System Settings, then Privacy &amp; Security, and click Open Anyway.</p></li>
+  </ul>
+</section>
+</main>
+
+<footer>
+  <p><a href="https://github.com/sidgaikwad/friday">Code</a><a href="https://github.com/sidgaikwad/friday/blob/main/docs/start.md">Start</a><a href="https://github.com/sidgaikwad/friday/blob/main/docs/how-it-works.md">How it works</a><a href="https://github.com/sidgaikwad/friday/blob/main/docs/safety.md">Safety</a><a href="https://github.com/sidgaikwad/friday/blob/main/docs/privacy.md">Privacy</a><a href="https://github.com/sidgaikwad/friday/blob/main/docs/help.md">Help</a></p>
+  <p class="fine">The devices on this page are drawn, and the talks on them are made up. Friday is not connected to Apple, WhatsApp, Anthropic or OpenAI. <button type="button" class="pause" aria-pressed="false">Pause the films</button></p>
+</footer>
+
+<canvas id="star" aria-hidden="true"></canvas>
+<script type="module" src="main.js"></script>
+</body>
+</html>
