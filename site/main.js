@@ -88,7 +88,7 @@ function macScene(stage) {
   return {
     layout() {
       top = view.h * (view.narrow ? 0.31 : 0.345);
-      W = view.narrow ? view.w * 1.22 : Math.min(view.w * 0.95, view.h * 1.17); H = W * 0.7333;
+      W = view.narrow ? view.w * 1.06 : Math.min(view.w * 0.95, view.h * 1.17); H = W * 0.7333;
       mac.style.width = W + "px"; mac.style.height = H + "px";
       start = Math.max(view.h * 0.81, top + hero.offsetHeight + (view.narrow ? 34 : 44)) - 0.761 * H;
       wide = view.narrow ? view.w * 1.02 : Math.min(view.w * 0.9, 960, view.h * 1.12); tall = wide * 866 / 1600;
@@ -98,7 +98,8 @@ function macScene(stage) {
       const rise = part(p, 0, 0.31), open = lin(p, 0.03, 0.37), near = part(p, 0.47, 0.68), big = mix(1, view.narrow ? 1.7 : 2.15, near);
       put(hero, 0, top - p * view.h * 1.5, 1, 1 - part(p, 0.025, 0.12));
       lid.show(Math.round(open * 71));
-      fine.style.visibility = open >= 1 ? "visible" : "hidden";
+      // Almost unseen a little earlier, so that it is unpacked by the time it is needed.
+      fine.style.visibility = open > 0.5 ? "visible" : "hidden"; fine.style.opacity = open >= 1 ? 1 : 0.01;
       // The camera goes to where the pill stands on the screen.
       const y = mix(start, view.h * 0.535 - 0.4965 * H, rise), spot = [view.w / 2, mix(y + 0.69 * H, view.h * 0.66, near)];
       this.corner = [spot[0] - 0.5 * W * big, spot[1] - 0.69 * H * big]; this.big = big; this.p = p;
@@ -130,7 +131,7 @@ function onceScene(stage) {
       w = view.narrow ? view.w - 32 : Math.min(640, view.w * 0.455);
       deep.style.width = w + "px"; h = plan.offsetHeight;
       words.style.width = (view.narrow ? view.w - 2 * view.side : view.w - w - 3 * view.side) + "px";
-      bars.style.width = view.narrow ? view.w - 2 * view.side + "px" : "";
+      bars.style.width = view.narrow ? view.w - 2 * view.side + "px" : Math.min(460, words.offsetWidth) + "px";
       x = view.narrow ? 16 : view.w - w - view.side; y = view.narrow ? Math.max(82 + words.offsetHeight + 12, view.h * 0.33) : (view.h - h) / 2 + 20;
       this.top = view.narrow ? 82 : Math.max(96, (view.h - words.offsetHeight - bars.offsetHeight - 30) / 2 + 14);
     },
@@ -163,7 +164,7 @@ function onceScene(stage) {
       const from = middle(seat), i = Math.floor(on), here = blend(stop(i), stop(Math.min(4, i + 1)), on - i);
       const down = this.again ? part(p, 0.785, 0.80) * (1 - part(p, 0.90, 0.93)) : part(p, 0.32, 0.345) * (1 - part(p, 0.595, 0.63));
       const [x, y] = blend(from, here, down), step = this.t * 5, asks = down > 0.6 && step > 2.95 && step < 3.42, done = this.again ? p > 0.895 : p > 0.585 && p < 0.70;
-      return { ...idle, x, y, unit: mix(2.1, 1.35, down), energy: 0.42, thinks: p > 0.03 && p < 0.31, light: asks ? lights.amber : done ? lights.mint : lights.ice, flare: done, strong: done ? 0.5 : 0.72 };
+      return { ...idle, x, y, unit: mix(2.1, 1.35, down), energy: 0.42, thinks: p > 0.03 && p < 0.31, light: asks ? lights.amber : done ? lights.mint : lights.ice, flare: done, strong: done ? 0.4 : 0.72 };
     },
   };
 }
@@ -188,7 +189,7 @@ function askScene(stage) {
       const come = part(p, 0, 0.55), up = part(p, 0.10, 0.44), late = part(p, 0.48, 0.66);
       const x = view.w * (view.narrow ? 0.53 : 0.725) - 0.545 * W + view.w * 0.07 * (1 - come) - view.lean[0] * 8, y = view.h * (view.narrow ? 0.60 : 0.45) - 0.475 * H - 40 * come - view.lean[1] * 5;
       put(side, x, y, 1, 1 - 0.68 * late);
-      put(words, view.side, view.narrow ? 84 : view.h * 0.155 - 44 * p);
+      put(words, view.side, view.narrow ? 84 : Math.max(118, view.h * 0.155 + 14) - 30 * p);
       // Out of the screen, towards you.
       const w = lift.offsetWidth, h = ask.offsetHeight, end = [view.w * (view.narrow ? 0.5 : 0.71), view.h * (view.narrow ? 0.535 : 0.47)], big = mix(W * 0.00031 / 1, view.narrow ? 0.94 : 1.16, up);
       const at = blend([x + 0.443 * W, y + 0.585 * H], end, up);
@@ -269,7 +270,7 @@ function colourScene(stage, section) {
 }
 
 function phoneScene(stage) {
-  const words = $(".words", stage), phones = $(".phones", stage), phone = $(".phone", stage), video = $("video", phone), [one, two] = all(".far", stage);
+  const words = $(".words", stage), phones = $(".phones", stage), phone = $(".phone", stage), video = $("video", phone), sleep = $(".sleep", phone), [one, two] = all(".far", stage);
   let W, H, far;
   return {
     layout() {
@@ -290,6 +291,8 @@ function phoneScene(stage) {
       const out = W * (view.narrow ? 0.66 : 0.83) * fan;
       put(one, cx - far * 0.4 - out - view.lean[0] * 7, cy - far / 2 + rise * 1.7 + 74 * drift, 0.9, part(p, 0.12, 0.26), `rotateZ(${-5 * fan}deg)`);
       put(two, cx - far * 0.4 + out - view.lean[0] * 7, cy - far / 2 + rise * 1.9 + 108 * drift, 0.9, part(p, 0.12, 0.26), `rotateZ(${5 * fan}deg)`);
+      const wake = part(p, 0.015, 0.17);
+      sleep.style.visibility = wake < 1 ? "visible" : "hidden"; sleep.style.setProperty("--wake", mix(-90, H * 0.72, wake) + "px");
       film(video, p > 0.20);
     },
     star() {
@@ -413,4 +416,8 @@ const again = () => { cancelAnimationFrame(waiting); waiting = requestAnimationF
 addEventListener("resize", again);
 document.fonts?.ready.then(again);
 if (moves) requestAnimationFrame(frame);
-else { for (const video of all("video")) video.controls = true; addEventListener("scroll", () => requestAnimationFrame(calm), { passive: true }); calm(); }
+else { for (const video of all("video")) {
+  video.controls = true;
+  // The pill's film starts with an almost empty picture, so its answer stands there until it plays.
+  if (video.closest(".pill")) video.poster = "assets/film/pill.webp";
+}  addEventListener("scroll", () => requestAnimationFrame(calm), { passive: true }); calm(); }
