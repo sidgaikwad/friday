@@ -57,7 +57,7 @@ public struct Router: Sendable {
 
     /// Your words, the date, and what you and Friday said in the last minutes. Not your list of apps, and nothing from the screen.
     public func request(_ said: String, exchanges: [Planner.Exchange] = [], before: [Planner.Exchange] = [], now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
-        var prompt = Self.opening(before, now: now, zone: zone) + Planner.Wish(said, exchanges).told
+        let prompt = Self.opening(before, now: now, zone: zone) + Planner.Wish(said, exchanges).told
         return Planner.Sent(system: Self.instructions, prompt: prompt)
     }
 
