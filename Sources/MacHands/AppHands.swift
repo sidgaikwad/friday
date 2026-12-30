@@ -93,6 +93,27 @@ public final class AppHands {
     // MARK: Opening
 
     public func open(_ name: String) async throws {
+        try await bringUp(name)
+        if isStrict { try await showChats() }
+    }
+
+    /// WhatsApp opens on the page you left. People are found only from the chats, so Friday goes there first.
+    private func showChats() async throws {
+        for round in 0..<40 {
+            try stop.check()
+            var left = 3000
+            if let now = try? window().node(&left) {
+                if WhatsAppWindow.showsChats(now) { return }
+                // It may still be loading. Then the button isn't needed.
+                if [3, 20].contains(round) { try? WhatsAppWindow.chatsButton(now)?.press() }
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw NothingDone("WhatsApp shows another page, and I couldn't get to your chats. Click Chats there and ask me again")
+    }
+
+    /// Only opens it, and leaves it on the page it shows.
+    public func bringUp(_ name: String) async throws {
         try stop.check()
         guard case .app(let app, let url) = home else { return }
         guard name == app.name else { throw NothingDone("my hands can't reach \(name)") }
@@ -317,6 +338,8 @@ public final class AppHands {
         let (field, item) = try stillThere(id)
         guard item.kind == .field else { throw NothingDone("it isn't a box to type in") }
         if isStrict, item.name == "Search" {
+            var left = 3000
+            guard WhatsAppWindow.showsChats(try window().node(&left)) else { throw NothingDone("WhatsApp doesn't show your chats any more") }
             // WhatsApp's search opens when it is pressed.
             do { try field.press() } catch { throw NothingDone("I couldn't open the search: \(error)") }
         } else {
@@ -345,7 +368,7 @@ public final class AppHands {
         return try Element.app(pid).element("AXFocusedUIElement") == field
     }
 
-    /// Besides Send in the chat with yourself, the only button Friday presses in WhatsApp. It empties the search and shows the whole list again.
+    /// Besides Send and Chats, the only button Friday presses in WhatsApp. It empties the search and shows the whole list again.
     private func closeSearch() throws {
         try stop.check()
         func look(_ element: Element, _ depth: Int) throws -> Element? {

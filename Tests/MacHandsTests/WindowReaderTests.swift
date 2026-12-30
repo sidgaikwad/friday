@@ -122,6 +122,37 @@ private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceM
     #expect(shown(whatsApp(bar: [])) == rest + [Item(.field, "Message", value: nil)])
 }
 
+/// "Updates" has a search box too, but it finds channels. Typing a name there found nobody, and Friday couldn't close it.
+@Test func whatsAppMustShowTheChatsBeforeSomebodyIsLookedFor() {
+    func thing(_ role: String, _ label: String, id: String = "", _ children: [Node<Int>] = []) -> Node<Int> {
+        var it = node(role, children)
+        (it.label, it.identifier) = (label, id)
+        return it
+    }
+    func search(_ words: String = "") -> Node<Int> {
+        var it = thing("AXStaticText", "Search")
+        (it.subrole, it.value) = ("AXSearchField", words)
+        return it
+    }
+    var button = thing("AXStaticText", "Chats, 14", id: "SidebarButton_Chats")
+    button.handle = 7
+    let side = thing("AXGroup", "", [button, thing("AXStaticText", "Updates", id: "SidebarButton_Updates"), thing("AXHeading", "More"), thing("AXHeading", "Communities")])
+    let chats = thing("AXGroup", "List of chats", id: "ChatListView_TableView")
+    func window(_ parts: Node<Int>...) -> Node<Int> { node("AXWindow", "WhatsApp", [side] + parts) }
+
+    #expect(WhatsAppWindow.showsChats(whatsApp()) && WhatsAppWindow.showsChats(whatsApp(search: "ma", found: [("ChatResult", "Maya")])))
+    #expect(WhatsAppWindow.showsChats(window(thing("AXGroup", "", [thing("AXHeading", "\u{200E}Chats"), search()]), chats)))
+    // The list may still be behind another page.
+    #expect(!WhatsAppWindow.showsChats(window(thing("AXGroup", "", [thing("AXHeading", "Updates"), search("My Notes")]), chats)))
+    #expect(!WhatsAppWindow.showsChats(window(thing("AXHeading", "Updates"), thing("AXGroup", "", [search()]), chats)))
+    #expect(!WhatsAppWindow.showsChats(window(thing("AXHeading", "Communities"))) && !WhatsAppWindow.showsChats(window(thing("AXHeading", "Calls"), chats)))
+    // While something is searched for, the name of the page may be gone.
+    #expect(WhatsAppWindow.showsChats(window(search("ma"), thing("AXButton", "Maya", id: "ChatListSearchView_ChatResult"))))
+    // Somebody can write such a word in a message.
+    #expect(WhatsAppWindow.showsChats(window(chats, thing("AXGroup", "", id: "ChatMessagesTableView", [thing("AXHeading", "Updates")]))))
+    #expect(WhatsAppWindow.chatsButton(window(chats)) == 7 && WhatsAppWindow.chatsButton(whatsApp()) == nil)
+}
+
 @Test func onlyWhatWhatsAppAddsIsTakenOffAName() {
     #expect(WhatsAppWindow.name("Maya, muted, 12 unread messages") == "Maya")
     #expect(WhatsAppWindow.name("Class of 2009, 2010") == "Class of 2009, 2010")

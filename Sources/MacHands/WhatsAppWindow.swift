@@ -81,6 +81,24 @@ enum WhatsAppWindow {
 
     private static func everything<Handle>(in node: Node<Handle>) -> [Node<Handle>] { [node] + node.children.flatMap(everything) }
 
+    /// Whether the list of chats is on the left. "Updates" has a search box too, but that one finds channels.
+    static func showsChats<Handle>(_ window: Node<Handle>) -> Bool {
+        // What a page is called stands next to its search box.
+        func page(_ node: Node<Handle>) -> String? {
+            if node.identifier == messages { return nil }
+            if node.children.contains(where: isSearch), let name = node.children.first(where: { $0.role == "AXHeading" }) { return plain(name.label) }
+            return node.children.lazy.compactMap(page).first
+        }
+        if let page = page(window) { return page == "Chats" }
+        func isOther(_ node: Node<Handle>) -> Bool {
+            node.identifier != messages && (node.role == "AXHeading" && ["Updates", "Calls", "Media", "Starred"].contains(plain(node.label)) || node.children.contains(where: isOther))
+        }
+        return !isOther(window) && everything(in: window).contains { $0.identifier == list || $0.identifier.hasPrefix("ChatListSearchView_") }
+    }
+
+    /// The button on the left that shows the chats.
+    static func chatsButton<Handle>(_ window: Node<Handle>) -> Handle? { everything(in: window).first { $0.identifier == "SidebarButton_Chats" }?.handle }
+
     static func isSearch<Handle>(_ node: Node<Handle>) -> Bool { node.subrole == "AXSearchField" }
 
     /// The words in the search box. With none, it shows its own name.
