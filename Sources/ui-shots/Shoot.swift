@@ -38,7 +38,7 @@ import SwiftUI
     /// The things on the set over a night sky, with their light on a dark floor.
     static func photo(_ set: PhotoSet, over night: CIImage, _ size: CGSize = wide, floor: Double? = nil, mirror: Double = 0.16, glow: Double = 0.10, seed: Double = 0, finer: Int = 2) -> CIImage {
         var all = night
-        if let floor {
+        if let floor, mirror > 0.004 {
             // The same things once more, upside down under the floor.
             let under = SCNNode()
             under.position.y = CGFloat(2 * floor)
@@ -75,40 +75,114 @@ import SwiftUI
     static func look(_ set: PhotoSet, from: SCNVector3, at: SCNVector3, wide: Double = 22) {
         set.camera.position = from
         set.camera.camera?.fieldOfView = wide
-        set.camera.look(at: at)
+        // Said each time, or a little of every earlier tilt stays.
+        set.camera.look(at: at, up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
     }
 
     // MARK: Pictures
 
     static func pictures(_ only: [String]) {
-        func wants(_ name: String) -> Bool { only.isEmpty || only.contains { name.contains($0) } }
+        func wants(_ name: String) -> Bool { only.isEmpty || only.contains { name.hasPrefix($0) } }
         let screens = ProcessInfo.processInfo.environment["FRIDAY_SCREENS"] ?? ""
         func phoneScreen(_ name: String) -> CGImage? { NSImage(contentsOfFile: "\(screens)/\(name).png")?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
-
-        if wants("hero-mac") {
-            let set = PhotoSet(), (window, _) = desk(bar: bar([.listening(""), .listening("plan a trip to France")], voice: 0.7))
-            wait(3)
-            let book = BookModel(Studio.picture(window), keys: keys, open: 104)
-            set.stage.addChildNode(book.node)
-            book.node.position = SCNVector3(0, 0, -10)
-            Stuff.move(book.shine, turn: 0.32, much: 0.028)
-            look(set, from: SCNVector3(0, 24, 168), at: SCNVector3(0, 8.6, 0), wide: 10.6)
-            let night = Night.behind(0.07)
-            save(set, photo(set, over: night.picture(wide.width, wide.height), floor: -1.02, finer: 3), "hero-mac")
+        let night = { (it: Night) in it.picture(wide.width, wide.height) }
+        /// The same photo twice: over the night, and with nothing behind it.
+        func both(_ name: String, _ set: PhotoSet, _ sky: Night, floor: Double? = nil) {
+            save(set, photo(set, over: night(sky), floor: floor, finer: 3), name)
+            save(set, set.shot(3840, 2160, finer: 3), name + "-clear")
         }
-        if wants("hero-phone") {
+
+        if wants("mac") || wants("both") || wants("side") {
+            let (window, _) = desk(bar: bar([.listening(""), .listening("plan a trip to France")], voice: 0.7))
+            let (asking, _) = desk(bar: bar([.thinking("tell Maya I'll be late"), .asking("Send this to Maya?", message: "I'll be late", yes: "Send")], seconds: 2))
+            wait(3)
+            if wants("mac") {
+                let set = PhotoSet(), book = BookModel(Studio.picture(window), keys: keys, open: 104)
+                set.stage.addChildNode(book.node)
+                book.node.position = SCNVector3(0, 0, -10)
+                Stuff.move(book.shine, turn: 0.32, much: 0.028)
+                look(set, from: SCNVector3(0, 24, 168), at: SCNVector3(0, 8.6, 0), wide: 10.6)
+                both("mac-front", set, .behind(0.07), floor: -1.02)
+            }
+            if wants("side") {
+                let set = PhotoSet(), book = BookModel(Studio.picture(asking), keys: keys, open: 106)
+                set.stage.addChildNode(book.node)
+                (book.node.position, book.node.eulerAngles.y) = (SCNVector3(-1.5, 0, -8), 0.62)
+                Stuff.move(book.shine, turn: 0.02, much: 0.035)
+                look(set, from: SCNVector3(0, 30, 150), at: SCNVector3(0.6, 7.6, 0), wide: 11.4)
+                both("mac-side", set, .behind(0.06), floor: -1.02)
+            }
+            if wants("both") {
+                let set = PhotoSet(), book = BookModel(Studio.picture(window), keys: keys, open: 104), phone = PhoneModel(phoneScreen("done"))
+                for one in [book.node, phone.node] { set.stage.addChildNode(one) }
+                (book.node.position, book.node.eulerAngles.y) = (SCNVector3(-4.2, 0, -12), 0.16)
+                (phone.node.position, phone.node.eulerAngles) = (SCNVector3(14.2, 6.75, 11), SCNVector3(-0.05, -0.34, 0))
+                Stuff.move(book.shine, turn: 0.32, much: 0.026)
+                Stuff.move(phone.shine, turn: -0.12, much: 0.035)
+                look(set, from: SCNVector3(0, 22, 168), at: SCNVector3(0.4, 8.4, 0), wide: 10.9)
+                both("both", set, .behind(0.05), floor: -1.02)
+            }
+        }
+        if wants("phones") {
             let set = PhotoSet()
-            let all = [("listen", -0.50, -9.4, -4.0), ("rest", 0.0, 0.0, 0.0), ("done", 0.50, 9.4, -4.0)]
-            for (name, turn, x, z) in all {
+            for (name, turn, x, z) in [("listen", -0.50, -9.4, -4.0), ("rest", 0.0, 0.0, 0.0), ("done", 0.50, 9.4, -4.0)] {
                 let phone = PhoneModel(phoneScreen(name))
-                phone.node.eulerAngles = SCNVector3(0, -turn, 0)
-                phone.node.position = SCNVector3(x, 0, z)
+                (phone.node.position, phone.node.eulerAngles) = (SCNVector3(x, 0, z), SCNVector3(0, -turn, 0))
                 Stuff.move(phone.shine, turn: 0.05 - turn * 0.25, much: 0.035)
                 set.stage.addChildNode(phone.node)
             }
             look(set, from: SCNVector3(0, 0, 50), at: SCNVector3(0, 0, 0))
-            let night = Night.behind(0.03, wide: 0.95)
-            save(set, photo(set, over: night.picture(wide.width, wide.height), finer: 3), "hero-phone")
+            both("phones", set, .behind(0.03, wide: 0.95))
+        }
+        // One iPhone from three sides, as big as the picture.
+        for (at, name) in ["listen", "rest", "ask", "done", "island-listen", "island-ask", "island-done"].enumerated() where wants("phone-") {
+            let set = PhotoSet(), phone = PhoneModel(phoneScreen(name)), turn = [0.46, -0.40, 0.0, -0.52, 0.42, -0.34, 0.3][at]
+            phone.node.eulerAngles = SCNVector3([-0.12, 0.10, 0, 0.16, 0.08, -0.10, 0.12][at], turn, [0.05, -0.04, 0, -0.07, -0.03, 0.04, 0.03][at])
+            Stuff.move(phone.shine, turn: 0.08 + turn * 0.4, much: 0.04)
+            set.stage.addChildNode(phone.node)
+            look(set, from: SCNVector3(0, 0, 60), at: SCNVector3(0, 0, 0), wide: 16)
+            save(set, set.shot(2400, 3000, finer: 3), "phone-\(name)-clear", CGSize(width: 2400, height: 3000))
+        }
+        // All the colours, one behind the other.
+        if wants("fan") {
+            let set = PhotoSet()
+            let windows = Palette.allCases.map { palette -> NSWindow in
+                let model = made(true, palette)
+                (model.settings.heyFriday, model.settings.weather) = (true, .none)
+                return Studio.window(Framed { MainWindow(model) }, night: true)
+            }
+            wait(3)
+            for (at, window) in windows.enumerated() {
+                let pane = sheet(21.5, 14.5, 0.6, Stuff.pane(Studio.picture(window))), back = Double(at)
+                pane.renderingOrder = 100 - at
+                // The last one is drawn first.
+                pane.position = SCNVector3(-9.6 + back * 4.1, -1.2 + back * 0.42, 9 - back * 5.4)
+                set.stage.addChildNode(pane)
+            }
+            set.stage.eulerAngles = SCNVector3(0.10, 0.62, 0)
+            for (at, one) in set.stage.childNodes.enumerated() { one.renderingOrder = 100 - at }
+            look(set, from: SCNVector3(0, 3, 120), at: SCNVector3(3.4, 0.6, 0), wide: 13)
+            both("fan-colors", set, .behind(0.0, strong: 0.7))
+        }
+        // The pill in every state, big, with nothing behind it.
+        if wants("pill") {
+            let set = PhotoSet()
+            let faces: [(String, [BarState])] = [
+                ("listening", [.listening(""), .listening("plan a trip to France")]), ("thinking", [.thinking("plan a trip to France in January")]), ("question", [.needing("Where are you flying from?", isListening: true)]),
+                ("working", [.working("Typing the message", proven: 2, of: 4)]), ("asking", [.asking("Send this to Maya?", message: "I'll be late", yes: "Send")]), ("done", [.done("Sent to Maya")]),
+            ]
+            for (name, states) in faces {
+                let renderer = ImageRenderer(content: BarView<EmptyView>(bar(states, voice: 0.6, seconds: 1.4), glass: .drawn))
+                renderer.scale = 9
+                guard let image = renderer.cgImage else { continue }
+                save(set, CIImage(cgImage: image).solid(), "pill-\(name)-clear", CGSize(width: image.width, height: image.height))
+            }
+        }
+        // The night alone, to lay under everything.
+        if wants("night") {
+            let set = PhotoSet()
+            save(set, night(.behind(0.0)).grained(), "night")
+            save(set, night(.behind(-0.55, wide: 1.5, strong: 0.9)).grained(3), "night-horizon")
         }
     }
 }
