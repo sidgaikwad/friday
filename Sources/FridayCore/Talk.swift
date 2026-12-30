@@ -122,7 +122,7 @@ public struct Router: Sendable {
         - In a later line, {2} stands for what came of line 2. Use it for what the user chose or what was found, such as "Add an event: Flight to Rome, 5 May 2027 at {2}". Only for a look, ask or app line above it.
         - look only right after a site or app line, when a later line needs what is written there. The user is asked before it.
         - ask only for a choice that is the user's, and only if a later line needs it. At most two.
-        - A message to somebody comes last. If they didn't say in which app, reply only need "In which app?".
+        - A message to somebody comes last, and {2} never stands in it if line 2 is an ask: that was said to you, not to them. If they didn't say in which app, reply only need "In which app?".
         - Never buy, book, pay, sign in or delete: open the page, and leave that to the user. Never make up a time, a price, a name or a place that you don't know.
         - Do what they asked and what plainly belongs to it, and no more. At most 12 lines. One app and one thing is never a list.
 

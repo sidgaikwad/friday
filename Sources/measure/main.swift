@@ -90,6 +90,18 @@ if words.contains("yourself") {
     await tryYourself(brain)
     exit(0)
 }
+if words.contains("lists") {
+    await tryLists(brain)
+    exit(0)
+}
+if words.contains("phone") {
+    await tryPhoneLists(brain)
+    exit(0)
+}
+if words.contains("whole") {
+    await tryWholeList(brain)
+    exit(0)
+}
 if words.contains("strange") {
     await tryStrange(brain)
     exit(0)
