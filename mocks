@@ -5,6 +5,7 @@
 #   ./mocks pictures    the photos; add names to make only those, like: ./mocks pictures mac phones
 #   ./mocks films       the films; add names to make only those, like: ./mocks films star
 #   ./mocks web         small copies of the films, for browsers
+#   ./mocks site        the pictures and films in site/assets, about 2 minutes; the page itself is not touched
 # They go to media/, or to $MEDIA. They are too big for git.
 set -eu
 cd "$(dirname "$0")"
@@ -95,6 +96,7 @@ site() {
     for one in midnight carbon lavender purple indigo ocean rose sand; do small theme-$one "$out/pictures/theme-$one.png" 2200 82 & done; wait
     # The pill: see-through, once for Safari and once for the others. The iPhone's screen: flat, the page puts it on a phone.
     pill="$to/film/pill"; crop="crop=2400:1300:720:398"
+    ffmpeg -v error -y -ss 14 -i "$out/films/pill-trip.mov" -frames:v 1 -vf "$crop,scale=1600:-2:flags=lanczos" -pix_fmt rgba "$pill.png" && cwebp -quiet -q 82 -alpha_q 90 "$pill.png" -o "$pill.webp" && rm "$pill.png"
     ffmpeg -v error -y -i "$out/films/pill-trip.mov" -vf "$crop,scale=1600:-2:flags=lanczos" -c:v libvpx-vp9 -pix_fmt yuva420p -crf 26 -b:v 0 -row-mt 1 -tile-columns 2 -cpu-used 3 -auto-alt-ref 0 "$pill.webm" &
     ffmpeg -v error -y -i "$out/films/pill-trip.mov" -vf "$crop,scale=1600:-2:flags=lanczos,premultiply=inplace=1" -c:v hevc_videotoolbox -allow_sw 1 -alpha_quality 0.8 -q:v 62 -tag:v hvc1 -movflags +faststart "$pill.mov" &
     ffmpeg -v error -y -i "$out/screens/trip.mov" -vf "select=gte(t\\,1.4),setpts=PTS-STARTPTS,fps=60,scale=804:-2:flags=lanczos" -an -c:v libx264 -preset slow -crf 21 -pix_fmt yuv420p -movflags +faststart "$to/film/phone.mp4" &
