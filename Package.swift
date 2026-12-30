@@ -34,7 +34,7 @@ let package = Package(
         // Scores the planner on 20 requests, in the pretend app.
         .executableTarget(name: "measure", dependencies: ["FridayCore", "PretendApps", "Brains", "PhoneKit"]),
         // Friday itself: the app, and the Terminal program.
-        .executableTarget(name: "friday-app", dependencies: ["FridayCore", "MacHands", "Brains", "FridayEngine", "FridayUI", "StarUI", "Voice", "MacLink"]),
+        .executableTarget(name: "friday-app", dependencies: ["FridayCore", "MacHands", "Brains", "FridayEngine", "FridayUI", "StarUI", "ListUI", "Voice", "MacLink"]),
         // The star and its bar. SwiftUI only, so an iPhone app can use it too.
         .target(name: "StarUI"),
         // The table of a wish in several apps, the same in both.
@@ -47,11 +47,11 @@ let package = Package(
         .testTarget(name: "PhoneKitTests", dependencies: ["PhoneKit", "MacLink", "Brains", "FridayCore"]),
         // Its screens, and what touches the iPhone. It builds on a Mac too, so that it can be drawn there.
         .target(name: "PhoneUI", dependencies: ["PhoneKit", "StarUI", "ListUI", "FridayCore", "Brains", "MacLink", "Voice"]),
-        .testTarget(name: "PhoneUITests", dependencies: ["PhoneUI", "PhoneKit"]),
+        .testTarget(name: "PhoneUITests", dependencies: ["PhoneUI", "PhoneKit", "ListUI", "StarUI", "FridayCore"]),
         // Friday's windows. They only show things, so they can be drawn without Friday running.
         .target(name: "FridayUI", dependencies: ["FridayCore", "StarUI", "ListUI"]),
         // Draws every screen into a picture, to look at the design.
-        .executableTarget(name: "ui-shots", dependencies: ["FridayUI", "StarUI", "FridayCore"]),
+        .executableTarget(name: "ui-shots", dependencies: ["FridayUI", "StarUI", "ListUI", "FridayCore"]),
         // Shows the bar with a made-up story. Not connected to Friday.
         .executableTarget(name: "star-demo", dependencies: ["StarUI"]),
         .testTarget(name: "FridayCoreTests", dependencies: ["FridayCore", "PretendApps"], exclude: ["FreefallCases"]),
