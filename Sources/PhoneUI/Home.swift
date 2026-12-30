@@ -1,3 +1,4 @@
+import FridayCore
 import ListUI
 import PhoneKit
 import PhotosUI
@@ -129,8 +130,19 @@ struct Home: View {
 
     @ViewBuilder private var below: some View {
         VStack(spacing: 10) {
-            if let question = phone.agreeing { Agree(question: question) { phone.agree($0) }.transition(.move(edge: .bottom).combined(with: .opacity)) }
-            if let missing = phone.missing { Text(missing).font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 22) }
+            if let question = phone.agreeing { Agree(question: question, voice: phone.voice) { phone.agree($0) }.transition(.move(edge: .bottom).combined(with: .opacity)) }
+            if let missing = phone.missing {
+                let one = NamedAnswers.read(missing)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(one.question).font(.headline)
+                    if !one.choices.isEmpty {
+                        HStack(spacing: 8) {
+                            ForEach(one.choices, id: \.self) { words in Button { phone.say(words) } label: { Text(words).font(.body.weight(.medium)).lineLimit(1).padding(.horizontal, 16).frame(minHeight: 44).contentShape(.capsule) }.buttonStyle(Pressed()).glassy(.capsule) }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 22)
+            }
             if let photo, let image = Image(data: photo) {
                 HStack {
                     image.resizable().scaledToFill().frame(width: 58, height: 58).clipShape(.rect(cornerRadius: 14, style: .continuous))
@@ -239,24 +251,61 @@ struct TurnView: View {
     }
 }
 
-/// A yes or no, for something that can't be taken back.
+/// A yes or no, for a finger or your voice.
 struct Agree: View {
     @Environment(\.theme) private var theme
-    let question: Agreeing
+    @Environment(\.accessibilityReduceMotion) private var calm
+    let question: Agreeing, voice: Double
     let answer: (Bool) -> Void
+    private var ask: Ask { question.ask }
+    private var isSoon: Bool { ask.ears == .soon }
+    @State private var left = 1.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(question.title).font(.headline)
-            if let words = question.message, !words.isEmpty { ScrollView { Text(words).font(.body).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 150).fixedSize(horizontal: false, vertical: true) }
+            HStack(spacing: 9) {
+                if let place = ask.place { AppTile(place, size: 24) }
+                Text(ask.line).font(.headline)
+                Spacer(minLength: 0)
+                if ask.ears == .open || ask.ears == .notYou { VoiceBars(voice: voice, tone: theme.warn, calm: calm) }
+            }
+            if !ask.message.isEmpty { ScrollView { Text(ask.message).font(.body).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 150).fixedSize(horizontal: false, vertical: true) }
+            if let hint = ask.hint { Text(hint).font(.footnote.weight(.medium)).foregroundStyle(theme.warn).contentTransition(.opacity) }
             HStack(spacing: 10) {
-                Button { answer(false) } label: { Text("No").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 48).background(theme.soft(), in: .capsule) }
-                Button { answer(true) } label: { Text(question.yes).font(.body.weight(.semibold)).foregroundStyle(theme.onGlow).frame(maxWidth: .infinity, minHeight: 48).background(theme.warn, in: .capsule) }
+                Button { answer(false) } label: {
+                    Label(isSoon ? "Stop" : "No", systemImage: "xmark").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 48)
+                        // It runs out while "stop" still counts.
+                        .background(alignment: .leading) { if isSoon { Rectangle().fill(theme.warn.opacity(0.28)).scaleEffect(x: left, anchor: .leading) } }
+                        .background(theme.soft()).clipShape(.capsule)
+                }
+                if !isSoon {
+                    Button { answer(true) } label: {
+                        Label(ask.yes, systemImage: question.byHand ? "hand.tap.fill" : ask.sends ? "paperplane.fill" : "checkmark").font(.body.weight(.semibold)).foregroundStyle(theme.onGlow).frame(maxWidth: .infinity, minHeight: 48).background(theme.warn, in: .capsule)
+                    }
+                    .transition(.opacity)
+                }
             }
             .buttonStyle(Pressed())
         }
         .padding(18)
         .glassy(.rect(cornerRadius: 28, style: .continuous))
         .padding(.horizontal, 14)
+        .animation(calm ? nil : .spring(duration: 0.35, bounce: 0), value: ask)
+        .onChange(of: isSoon) { left = 1; if isSoon { withAnimation(.linear(duration: Ask.moment)) { left = 0 } } }
+    }
+}
+
+/// It listens: they follow your voice.
+private struct VoiceBars: View {
+    let voice: Double, tone: Color, calm: Bool
+
+    var body: some View {
+        TimelineView(.animation(paused: calm)) { time in
+            let now = time.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 3) {
+                ForEach(0..<5, id: \.self) { place in Capsule().fill(tone).frame(width: 3, height: 6 + (calm ? 0.5 : 0.5 + 0.5 * sin(now * 5 + Double(place) * 1.25)) * (4 + 14 * min(1, voice))) }
+            }
+        }
+        .frame(height: 24).accessibilityLabel("Listening")
     }
 }

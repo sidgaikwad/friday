@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import StarUI
 import SwiftUI
 import WidgetKit
@@ -8,7 +9,7 @@ struct LockStarWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StarActivity.self) { context in
             let glance = Self.now(context)
-            GlancePill(glance, words: Self.words(context), trail: Self.trail(context), turns: context.state.turns, form: .card)
+            GlancePill(glance, words: Self.words(context), trail: Self.trail(context), turns: context.state.turns, form: .card, ask: Self.ask(context), buttons: Self.ask(context).map { AnyView(AnswerButtons(ask: $0, question: context.state.question)) })
                 .activityBackgroundTint(GlancePill.night)
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(Self.link(glance))
@@ -17,8 +18,8 @@ struct LockStarWidget: Widget {
             return DynamicIsland {
                 // Beside the camera, so that the open island stays low.
                 DynamicIslandExpandedRegion(.leading) { GlanceStar(glance: glance, turns: turns, size: 24).padding(.top, 9) }
-                DynamicIslandExpandedRegion(.trailing) { GlanceMark(glance: glance, turns: turns).padding(.top, 11) }
-                DynamicIslandExpandedRegion(.center) { if let trail = Self.trail(context), GlanceTrip.fits(glance) { GlanceTrip(glance: glance, trail: trail, turns: turns) } else { GlanceWords(glance: glance, words: Self.words(context), isCentered: true) } }
+                DynamicIslandExpandedRegion(.trailing) { if let ask = Self.ask(context) { AnswerButtons(ask: ask, question: context.state.question).padding(.top, 8) } else { GlanceMark(glance: glance, turns: turns).padding(.top, 11) } }
+                DynamicIslandExpandedRegion(.center) { if let ask = Self.ask(context) { GlanceAsk(ask) } else if let trail = Self.trail(context), GlanceTrip.fits(glance) { GlanceTrip(glance: glance, trail: trail, turns: turns) } else { GlanceWords(glance: glance, words: Self.words(context), isCentered: true) } }
             } compactLeading: { GlanceStar(glance: glance, turns: turns, size: 15) } compactTrailing: { GlanceSign(glance: glance, turns: turns, trail: Self.trail(context)) } minimal: { GlanceStar(glance: glance, turns: turns, size: 15) }
                 .widgetURL(Self.link(glance)).keylineTint(glance.light.color(1))
         }
@@ -28,7 +29,21 @@ struct LockStarWidget: Widget {
     /// Friday says that it is alive once a minute. If that stops, it can't hear you.
     private static func now(_ context: ActivityViewContext<StarActivity>) -> StarGlance { context.isStale ? .deaf : context.state.glance }
     private static func words(_ context: ActivityViewContext<StarActivity>) -> String? { context.isStale ? nil : context.state.words }
+    private static func ask(_ context: ActivityViewContext<StarActivity>) -> Ask? { context.isStale ? nil : context.state.ask }
     private static func trail(_ context: ActivityViewContext<StarActivity>) -> Trail? { context.isStale ? nil : context.state.trail }
     /// At rest, and when it needs an answer, a tap starts to listen. Otherwise it only opens Friday.
     private static func link(_ glance: StarGlance) -> URL? { URL(string: [.ready, .asking].contains(glance) ? "friday://listen" : "friday://open") }
+}
+
+/// Like the two buttons of a call. In the last two seconds there is only ✕.
+private struct AnswerButtons: View {
+    let ask: Ask, question: Int
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Button(intent: NoIntent(question)) { GlanceAnswer(ask, isYes: false) }
+            if ask.ears != .soon { Button(intent: YesIntent(question)) { GlanceAnswer(ask, isYes: true) } }
+        }
+        .buttonStyle(.plain)
+    }
 }
