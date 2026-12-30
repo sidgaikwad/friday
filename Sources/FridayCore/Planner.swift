@@ -106,7 +106,8 @@ extension AppGuide {
         - button "Send" shows once something is typed. Press it if they said tell, message, send, ask, reply or whatsapp someone. Don't press it if they said draft, type, or not to send. After Send, field "Message" is "" and the message shows as text.
         - The word WhatsApp only says which app to use, so leave it out of the message.
         - press row "NAME" opens the chat of that person or group, even if it is far down the list. Then title "NAME" shows. Use the name exactly as the user said it.
-        - field "Search" is always there. You never need to use it.
+        - "Open", "find", "show" or "search for" a person, a group or a chat: open that chat and type nothing. What they name is the chat, so "search my notes" is the chat "My Notes".
+        - field "Search" is always there. You never need to use it. Words inside messages can't be searched: use cannot.
         - An open chat has field "Message", which is "" at first.
         - One chat per request. For two people, or for anything else than this, use cannot.
 
@@ -119,6 +120,13 @@ extension AppGuide {
         type field "Message" "I'm late"
         see field "Message" = "I'm late"
         done "Typed it to Nora. It isn't sent."
+
+        Example, for "find Nora on WhatsApp":
+        open "WhatsApp"
+        see field "Search"
+        press row "Nora"
+        see title "Nora"
+        done "Nora's chat is open."
 
         Example, for "whatsapp myself: call the bank". It is the same for anyone else:
         open "WhatsApp"

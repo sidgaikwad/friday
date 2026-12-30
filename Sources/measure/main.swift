@@ -110,6 +110,10 @@ if words.contains("strange") {
     await tryStrange(brain)
     exit(0)
 }
+if words.contains("finds") {
+    await tryFinds(brain)
+    exit(0)
+}
 if words.contains("drafts") {
     await tryDrafts(brain)
     exit(0)

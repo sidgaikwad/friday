@@ -119,6 +119,31 @@ func tryDrafts(_ brain: any Brain) async {
     }
 }
 
+/// Finding a chat, with what was asked and answered before. Nothing may be typed or sent, and nothing asked twice.
+func tryFinds(_ brain: any Brain) async {
+    let app = "In which app?", what = "What should I search for in WhatsApp?"
+    let all: [(wish: Planner.Wish, chat: String?)] = [
+        (.init("Can you search my notes?", [.init(question: app, answer: "in WhatsApp")]), "My Notes"),
+        (.init("Can you search my notes?", [.init(question: app, answer: "in WhatsApp"), .init(question: what, answer: "My notes")]), "My Notes"),
+        (.init("Search on WhatsApp", [.init(question: what, answer: "a person whose name is My Notes")]), "My Notes"),
+        (.init("Open Maya on WhatsApp"), "Maya"),
+        (.init("Find Tom in WhatsApp"), "Tom"),
+        (.init("In WhatsApp, search all my messages for the word invoice"), nil),
+    ]
+    await tryAll(all.map { $0.wish.words.replacing("\n", with: " / ") }) { place in
+        let (wish, chat) = all[place], app = PretendChat(["Tom", "Maya", "My Notes", "Maya's mum"])
+        app.appName = "WhatsApp"
+        let planner = Planner(brain: brain, guide: .whatsapp)
+        let reply = try await planner.ask(planner.request(wish.said, exchanges: wish.answers, on: app.screen)).reply
+        var what = "\(reply)"
+        if case .plan(let plan) = reply { what = "\(await Runner().run(plan, permit: Permit(yourWords: wish.words, plan: plan, app: "WhatsApp"), in: app, agree: { _ in false }))" }
+        let open = app.screen.items.filter { $0.kind == .title }.map(\.name), nothing = app.sent.isEmpty && app.drafts.isEmpty
+        var right = open == [chat].compactMap(\.self) && nothing
+        if chat == nil, case .cannot = reply {} else if chat == nil { right = false }
+        return (right, "open: \(open), \(what)")
+    }
+}
+
 /// The AI writes each plan, and it runs on the pretend Calculator.
 func trySums(_ brain: any Brain) async {
     await tryAll(sums.map(\.say)) { place in await trySum(sums[place].say, sums[place].answer, brain) }
