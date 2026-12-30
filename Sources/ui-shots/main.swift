@@ -199,6 +199,11 @@ if only.first == "film" {
     Shoot.films(Array(only.dropFirst()))
     exit(0)
 }
+if only.first == "site" {
+    app.setActivationPolicy(.accessory)
+    Site.pictures(Array(only.dropFirst()))
+    exit(0)
+}
 // The star, the sparks and the snow, a few moments after another. Only real windows show them.
 if only.first == "sky" {
     app.setActivationPolicy(.accessory)

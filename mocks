@@ -78,9 +78,33 @@ web() {
     done
 }
 
+# Small files for the website, made from the pictures and films above. These do go into git.
+site() {
+    it=$(tool); raw="$out/site"; to=$(pwd)/site/assets; mkdir -p "$raw" "$to/lid" "$to/film"
+    FRIDAY_MEDIA="$raw" "$it" site "$@"
+    # name, where it is, how wide, how good
+    small() {
+        cwebp -quiet -q "$4" -alpha_q 90 -m 6 -sharp_yuv -resize "$3" 0 "$2" -o "$to/$1.webp"
+        # Half as wide, for phones.
+        cwebp -quiet -q "$4" -alpha_q 90 -m 6 -sharp_yuv -resize "$(($3 / 2))" 0 "$2" -o "$to/$1-s.webp"
+    }
+    export to
+    ls "$raw"/lid-0*.png | xargs -P 8 -I{} sh -c 'cwebp -quiet -q 80 -alpha_q 85 -m 6 -sharp_yuv -resize 1720 0 "{}" -o "$to/lid/$(basename "{}" .png | cut -c5-).webp"'
+    small lid-open "$raw/lid-open.png" 3840 82 & small side "$raw/side-bare.png" 2800 82 & small phone "$raw/phone-front.png" 900 88 &
+    small listen "$out/pictures/phone-listen-clear.png" 1300 84 & small done "$out/pictures/phone-done-clear.png" 1300 84 & wait
+    for one in midnight carbon lavender purple indigo ocean rose sand; do small theme-$one "$out/pictures/theme-$one.png" 2200 82 & done; wait
+    # The pill: see-through, once for Safari and once for the others. The iPhone's screen: flat, the page puts it on a phone.
+    pill="$to/film/pill"; crop="crop=2400:1300:720:398"
+    ffmpeg -v error -y -i "$out/films/pill-trip.mov" -vf "$crop,scale=1600:-2:flags=lanczos" -c:v libvpx-vp9 -pix_fmt yuva420p -crf 26 -b:v 0 -row-mt 1 -tile-columns 2 -cpu-used 3 -auto-alt-ref 0 "$pill.webm" &
+    ffmpeg -v error -y -i "$out/films/pill-trip.mov" -vf "$crop,scale=1600:-2:flags=lanczos,premultiply=inplace=1" -c:v hevc_videotoolbox -allow_sw 1 -alpha_quality 0.8 -q:v 62 -tag:v hvc1 -movflags +faststart "$pill.mov" &
+    ffmpeg -v error -y -i "$out/screens/trip.mov" -vf "select=gte(t\\,1.4),setpts=PTS-STARTPTS,fps=60,scale=804:-2:flags=lanczos" -an -c:v libx264 -preset slow -crf 21 -pix_fmt yuv420p -movflags +faststart "$to/film/phone.mp4" &
+    wait
+    du -sh "$to"
+}
+
 case $job in
     all) iphone; pictures; films; web ;;
-    iphone | pictures | films | web) "$job" "$@" ;;
+    iphone | pictures | films | web | site) "$job" "$@" ;;
     *) sed -n '2,9p' "$0" >&2; exit 1 ;;
 esac
 echo "All of it is in $out"
