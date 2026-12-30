@@ -35,6 +35,39 @@ private func api(_ stop: String) -> Data {
     #expect(trouble { _ = try ClaudeAPI.read(Data(#"{"error":{"type":"x","message":"busy"}}"#.utf8), status: 529) }.contains("busy"))
 }
 
+private func code(_ stop: String, error: Bool = false) -> Data {
+    Data(#"{"is_error":\#(error),"result":"hi","stop_reason":"\#(stop)","total_cost_usd":0.01,"usage":{"input_tokens":2,"cache_creation_input_tokens":600,"cache_read_input_tokens":0,"output_tokens":4}}"#.utf8)
+}
+
+@Test func onlyAWholeAnswerFromClaudeCodeCounts() throws {
+    #expect(try ClaudeCode.read(code("end_turn")) == .init(text: "hi", tokensIn: 602, tokensOut: 4, dollars: 0.01))
+    #expect(trouble { _ = try ClaudeCode.read(code("max_tokens")) } == "Claude's answer was cut off")
+    #expect(trouble { _ = try ClaudeCode.read(code("end_turn", error: true)) } == "Claude Code said: hi")
+    #expect(trouble { _ = try ClaudeCode.read(Data("oops".utf8)) } == "I couldn't read Claude Code's answer")
+}
+
+@Test func claudeCodeGetsNoToolsAndNoneOfYourThings() {
+    let arguments = ClaudeCode.arguments(system: "SYS")
+    #expect(arguments.contains("--safe-mode"))
+    #expect(arguments.firstIndex(of: "--tools").map { arguments[$0 + 1] } == "")
+    #expect(arguments.contains("--no-session-persistence"))
+    #expect(ClaudeCode.arguments(system: "SYS", model: "claude-haiku-5-5").contains("claude-haiku-5-5"))
+}
+
+@Test func claudeCodeSaysHowFullThePlanIs() throws {
+    let limits = #"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","unifiedWindows":{"five_hour":{"utilization":0.1,"resetsAt":1798591800},"seven_day":{"utilization":0.21,"resetsAt":1798822800}}}}"#
+    let answer = try ClaudeCode.read(Data((limits + "\n").utf8) + code("end_turn"))
+    #expect(answer.text == "hi")
+    #expect(answer.planUse?.fiveHours == .init(used: 0.1, resets: Date(timeIntervalSince1970: 1798591800)))
+    #expect(answer.planUse?.week?.used == 0.21)
+}
+
+@Test func claudeCodeGetsAPictureBesideTheWords() throws {
+    let line = try ClaudeCode.input("ASK", picture: Data([1, 2, 3]))
+    #expect(line.hasSuffix("\n") && line.filter { $0 == "\n" }.count == 1)
+    #expect(line.contains("AQID") && line.contains("ASK"))
+}
+
 @Test func anotherModelCanBePicked() throws {
     func body(_ request: URLRequest) throws -> [String: Any] {
         let data = try #require(request.httpBody)

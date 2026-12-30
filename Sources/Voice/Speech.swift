@@ -39,16 +39,23 @@ public actor ParakeetEars: Ears {
     }
 }
 
-/// Turns text into speech: samples and how many there are per second.
+/// Samples, and how many there are per second.
+public typealias Sound = (samples: [Float], rate: Double)
+
+/// Turns text into speech.
 public protocol Mouth: Sendable {
     /// It can speak at once. Otherwise getting ready takes longer than you want to wait for an answer.
     var isWarm: Bool { get async }
     func load(_ progress: @escaping @Sendable (Double) -> Void) async throws
     func say(_ text: String, voice: String, speed: Double) async throws -> (samples: [Float], rate: Double)
+    /// The same, piece by piece while it is being made, so that a long answer begins soon. `nil`: this one makes it all first.
+    /// Whoever stops listening stops the making too.
+    func pieces(_ text: String, voice: String, speed: Double) -> AsyncThrowingStream<Sound, any Error>?
 }
 
 extension Mouth {
     public var isWarm: Bool { get async { true } }
+    public func pieces(_ text: String, voice: String, speed: Double) -> AsyncThrowingStream<Sound, any Error>? { nil }
 }
 
 /// Kokoro, on this device.

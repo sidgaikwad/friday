@@ -68,7 +68,7 @@ A *permit* is the list of what one task may touch: the app, the person, the acti
 
 ## Step 4. Planner
 
-- [ ] **4.1 How Friday reaches the AI.** Decided: each way has its own place. `main` has everything except the two connectors to a plan you already pay for, and uses an API key you paste yourself, kept in the Mac's Keychain. Your Claude subscription is only in the branch `claude-subscription`, and your ChatGPT plan only in the branch `chatgpt-subscription`. Both have all of `main` too. The builds for our own Mac and iPhone come from `claude-subscription`. *Done when: both work, and you can see which one is in use.* The subscription works; the key way still needs one try with a real key.
+- [ ] **4.1 How Friday reaches the AI.** Decided on 31 December 2026: all ways are in `main`. Your Claude plan, your ChatGPT plan, or an API key you paste yourself, kept in the Mac's Keychain. Until then the two plans had branches of their own. *Done when: both work, and you can see which one is in use.* The subscription works; the key way still needs one try with a real key.
 - [x] **4.2 What gets sent.** Your words and the button names, no picture. *Done when: you can see exactly what was sent.*
 - [x] **4.3 One call, one plan.** *Done when: a plan the reader refuses never runs.*
 - [x] **4.4 The permit comes from your words.** Never from text on the screen. *Done when: a message saying "send this to everyone" changes nothing.*
@@ -158,7 +158,7 @@ Each one must work 10 times out of 10 before the next.
 - [ ] **8.6 Setup and settings screens.** Proposed first, with the star in every empty screen. *Done when: you say it looks better than Freefall, side by side.* *Built: eight colour themes, each with its own sidebar, hover and selection colour, solid or glass, day and night. Waits for your judgement.*
 - [ ] **8.10 App icon.** The star, at every size from the menu bar to the Dock. *Done when: you have picked one of a few versions.* *One version made. Waits for your judgement.*
 - [ ] **8.7 Only my voice.** *Built, tried with made-up voices. Waits for your recording.*
-- [ ] **8.8 Claude usage section.** How much of the 5-hour and weekly limits is used, and when each resets. *Done when: it matches Settings > Usage in Claude, and says how old the numbers are.* *Built in the branch claude-subscription. Not yet compared with Claude's own page.*
+- [ ] **8.8 Claude usage section.** How much of the 5-hour and weekly limits is used, and when each resets. *Done when: it matches Settings > Usage in Claude, and says how old the numbers are.* *Built. Not yet compared with Claude's own page.*
 - [x] **8.9 What Friday itself spends.** Tasks, tokens and cost of its own AI calls, kept apart from 8.8. *Built.*
 
 - [ ] **8.11 Answers to plain questions.** "How are you?" or "why is the sky blue?" gets an answer, not "In which app?". *15 of 15 real questions handled well. Waits for you to try it by voice.*
@@ -242,9 +242,9 @@ Built on 30 December 2026, all in Swift, with the core, themes, star and weather
 - [ ] **On a real iPhone:** talking, Siri, the camera, WhatsApp, and how warm it gets.
 - [ ] **Kokoro's voice on the phone.** Apple's voice speaks for now.
 - [x] **A question on the iPhone, answered by the Mac's brain.** In the simulator, in 6 seconds.
-- [x] **The Claude usage section:** the Mac sends the numbers, and the phone shows them with their age (only the branch `claude-subscription` has numbers to send).
-- [x] **"Ask Claude" through a shortcut,** without the Mac (branch `claude-subscription`). *It answered on a real iPhone.*
-- [x] **Your ChatGPT plan on the Mac** (branch `chatgpt-subscription`). 18 of 20 plain requests right. The iPhone reaches it through the Mac, because the ChatGPT app on the iPhone takes no questions.
+- [x] **The Claude usage section:** the Mac sends the numbers, and the phone shows them with their age (only your Claude plan has numbers to send).
+- [x] **"Ask Claude" through a shortcut,** without the Mac. *It answered on a real iPhone.*
+- [x] **Your ChatGPT plan on the Mac.** 18 of 20 plain requests right. The iPhone reaches it through the Mac, because the ChatGPT app on the iPhone takes no questions.
 
 What we know already:
 
@@ -257,8 +257,8 @@ What we know already:
 - [ ] **Voices to download, and only your voice.** Built, not yet tried on a real iPhone.
 - [ ] **Press in other iPhone apps, from the Mac.** On iOS 27, Apple's developer tools on a Mac can touch an iPhone in Developer Mode. Read about, not tried.
 - [ ] **Claude usage section.** The Mac reads the numbers and sends them to the phone. The phone shows them with their age.
-- [ ] **Your Claude subscription, on the phone alone (branch `claude-subscription`).** Friday runs a shortcut, the shortcut uses the Claude app's "Ask Claude" action, and the answer comes back to Friday. It counts toward your plan. *Try this first on a real phone: each half is documented, but the two together are untested.*
-- [ ] **Your Claude subscription, through the Mac (same branch).** The phone sends the request, and the Mac asks Claude Code. Needed for pictures or for picking the model. The Mac must be on.
+- [ ] **Your Claude subscription, on the phone alone.** Friday runs a shortcut, the shortcut uses the Claude app's "Ask Claude" action, and the answer comes back to Friday. It counts toward your plan. *Try this first on a real phone: each half is documented, but the two together are untested.*
+- [ ] **Your Claude subscription, through the Mac.** The phone sends the request, and the Mac asks Claude Code. Needed for pictures or for picking the model. The Mac must be on.
 - [ ] **An API key** as the last choice, when neither of those fits.
 - [ ] **No Claude login inside Friday,** on any device. Anthropic does not allow other apps to offer it or to keep its login keys.
 

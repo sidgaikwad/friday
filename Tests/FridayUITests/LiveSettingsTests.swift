@@ -25,3 +25,9 @@ import Testing
     let old = #"{"id":"6F0B3C1E-0000-4000-8000-000000000000","said":"a","app":"b","ending":"done","words":"c","date":0,"seconds":1,"usedAI":true}"#
     #expect(try JSONDecoder().decode(Entry.self, from: Data(old.utf8)).way == nil)
 }
+
+@Test func yourOwnVoiceIsKept() throws {
+    var settings = Settings()
+    (settings.mouth, settings.voice) = (.ru, "savannah")
+    #expect(Settings.read(try JSONEncoder().encode(settings)) == settings)
+}

@@ -43,18 +43,21 @@ public final class Conversation {
     private let room = Microphone()
     private let listener = Listener()
     private let print = VoicePrint()
-    private let speaker = Loudspeaker()
+    private let speaker: Loudspeaker
     private let backup = MacMouth.shared
     private var held: [Float]?
     /// Somebody waits for the next sentence, whatever it is.
     private var waiting: (id: Int, go: CheckedContinuation<[Float]?, Never>)?
     private var lastWait = 0
     private var isSpeaking = false
+    /// Which `say` is the newest.
+    private var saying = 0
     private var deafUntil = Date.distantPast
     private var pieces: AsyncStream<[Float]>.Continuation?
     private var work: Task<Void, Never>?
 
-    public init() {}
+    /// `volume` 0: only to try it out.
+    public init(volume: Float = 1) { speaker = Loudspeaker(volume: volume) }
 
     /// You will want an answer soon.
     public func warmUp() { Task { [mouth, ears] in
@@ -141,29 +144,41 @@ public final class Conversation {
         guard !text.isEmpty else { return }
         hush()
         isSpeaking = true
+        saying += 1
+        let mine = saying
+        // Something else may be said by now; that goes on.
+        var goesOn: Bool { isSpeaking && saying == mine }
         defer {
-            isSpeaking = false
-            // The room still echoes for a moment.
-            deafUntil = .now.addingTimeInterval(0.35)
+            if saying == mine {
+                isSpeaking = false
+                // The room still echoes for a moment.
+                deafUntil = .now.addingTimeInterval(0.35)
+            }
         }
         let voice = other ?? voice
         if let service {
             do {
                 let file = try await service(text, voice, speed)
-                guard isSpeaking else { return }
+                guard goesOn else { return }
                 return try await speaker.play(file)
             } catch { trouble("\(error). I used the voice on this Mac") }
         }
         let mouth = mouth, isWarm = await mouth.isWarm
         // You asked to hear this voice, so that one waits.
         if !isWarm, other == nil { Task { try? await mouth.load { _ in } } }
+        let speaks = isWarm || other != nil ? mouth : backup, named = service == nil ? voice : spare
         do {
-            let sound: (samples: [Float], rate: Double)
-            do { sound = try await (isWarm || other != nil ? mouth : backup).say(text, voice: service == nil ? voice : spare, speed: speed) } catch {
+            let sound: Sound
+            do {
+                guard goesOn else { return }
+                if let pieces = speaks.pieces(text, voice: named, speed: speed) { return try await speaker.play(pieces) }
+                sound = try await speaks.say(text, voice: named, speed: speed)
+            } catch {
+                guard goesOn else { return }
                 trouble("That voice didn't work, so I used the Mac's. \(error)")
                 sound = try await backup.say(text, voice: "", speed: speed)
             }
-            guard isSpeaking else { return }
+            guard goesOn else { return }
             try await speaker.play(sound.samples, rate: sound.rate)
         } catch { trouble("\(error)") }
     }

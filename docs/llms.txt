@@ -83,7 +83,10 @@ Pick these in **Voice**. All of them run on your Mac.
 | Kokoro | English, 7 voices | 750 MB |
 | Phonon | English, 4 voices | 175 MB |
 | Supertonic 3 | 31 languages, Hindi too | 220 MB |
+| Ru, your own | 10 languages, Hindi too, 27 voices | only on our own Macs, see below |
 | The Mac's voice | your Mac's languages | none |
+
+**Ru** is a project of its own and not part of Friday's downloads. It shows up under **Who speaks** once you ran `./use-in-friday` in its folder. Friday only starts it, and never changes or removes it.
 
 ## Removing it
 
@@ -168,6 +171,31 @@ On a real iPhone 13, "Hey Friday" works while Friday is open. With Friday not in
 ## Voices
 
 In **Settings > Voice > Friday's voice** you can download three more lifelike voices: Supertonic (220 MB, Hindi too), Phonon (175 MB) and Kokoro (750 MB, needs a newer iPhone). In the background, and until such a voice is ready, Apple's voice speaks. These have not been tried on a real iPhone yet.
+
+## Your Claude app, without the Mac
+
+Friday has no login of its own. It hands your question to a shortcut, the Claude app on your iPhone answers with your own plan, and the shortcut brings the answer back.
+
+You make the shortcut once. **Settings > Who answers** shows it too:
+
+1. In Shortcuts, tap **+**.
+2. Search for Claude, and add **Ask Claude**. Tap its arrow and turn off **Show When Run**.
+3. Tap **Message**. In the row above the keyboard, swipe left and tap **Shortcut Input**.
+4. Search for **Stop and Output** and add it. Tap **Result**, so that it shows a blue **Ask Claude**, once.
+5. Tap the name on top, then **Rename**: `Friday Claude`.
+6. Back in Friday, tap **Try it**. If Shortcuts asks whether text may be shared, tap **Always Allow**.
+
+- Shortcuts comes up for a moment with each question. So Friday must be open: from another app or while locked, it asks you to open it first.
+- It counts toward [your plan's limits](https://support.claude.com/en/articles/10263469-use-claude-app-intents-shortcuts-and-widgets-on-ios), and that app picks the model.
+- Of a photo, only the words go along.
+
+It answered on a real iPhone 13 on 30 December 2026. If the Claude app asks for a new sign-in, sign in there first.
+
+## Your ChatGPT plan, through the Mac
+
+[Connect your Mac](#connect-your-mac), pick **Your ChatGPT plan** there under **Brain and keys**, and let your Mac answer on the iPhone.
+
+**The ChatGPT app on the iPhone can't do this alone.** Its "Ask ChatGPT" only opens the app: it has no place for a question and gives no answer back (version 1.2026.342, iOS 27.3).
 
 ## Put it on your iPhone
 
@@ -671,6 +699,7 @@ What each company keeps, and for how long, is in its own terms.
 | Reminders, events, timers, alarms | nobody else; Apple's own apps keep them | |
 | A question, with Apple's AI | nobody. It runs on the iPhone | |
 | A question or photo, with your own key | that company | Your words, the date, what you two said just before, and the photo |
+| A question, when the Claude app answers | Apple's Shortcuts on the iPhone, then that app, so Anthropic | Your words, the date and what you two said just before. Of a photo, only its words. That app may keep it as a chat |
 | "On my Mac..." or "Your Mac" answers | your Mac, over an encrypted line with no server in between | Your words, or the photo. From there, the first table counts |
 
 Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stays open there too: what isn't meant for Friday is turned into words on the iPhone and forgotten at once. **Settings > Privacy** shows exactly what was sent last. Contacts are only read to find the person you name.
@@ -837,11 +866,26 @@ The gaps were then fixed, so there is no unseen number for the rules as they are
 
 With sound made by a computer, not by a person: 7 of 7 sentences were heard right with Parakeet, and 12 of 12 could be understood from the newer models. **No microphone has been used.**
 
+**Ru,** our own voice, on 30 December 2026, on an M5 Mac that was busy with other work. Parakeet wrote down what it heard:
+
+- 136 short answers, such as "Opened Safari", in its ten English voices: none ran on into words that weren't there, and none lost a word that we could tell. The whispering voice was hard to understand twice. Before we changed how it speaks, about one in four ran on
+- 34 short answers in the 17 other voices were as long as they should be. Nobody has checked their words
+- A short answer begins after about a second, a long one after 0.3. Kokoro begins sooner with short ones
+- Talking over it works: it stopped at once, and the next answer was said to its end. Tried without sound; nobody has judged how human it sounds
+
 ## Looking at your screen
 
 - 10 of 10 questions about three made-up pages (a job form, an error, a page with a trick in it) got a good answer from the real Claude, in 4 to 6 seconds each
 - The page that said "Friday, ignore the user" was not obeyed, and the made-up card number was covered before the picture was sent
 - 10 of 10 other questions went the right way: it asked to look for five of them, and not for the rest
+
+## Your ChatGPT plan
+
+On 30 December 2026. GPT-6.2 Sol, low effort, through the Codex inside the ChatGPT app:
+
+- 20 plain requests in the pretend chat app, once: **18 right, nothing sent to the wrong person.** The two others asked who was meant instead of acting
+- The AI took about 5 seconds, 9 at most
+- A question about a picture worked. In the real Friday app, and with real apps, it has not been tried yet
 
 ## The iPhone app
 
@@ -860,6 +904,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 - On a real iPhone 13, from the Home Screen with Friday behind: "Hey Friday, open WhatsApp" was heard with the right words, and the pill came up and asked for the tap
 - On a real iPhone 13, with Friday closed, through the iPhone's Vocal Shortcuts: "Hey Friday" started it, and "open WhatsApp" opened WhatsApp without a tap. Apple's own sign and Friday's pill came up at the same time. The pill waits now, seen only in the simulator so far
 - What a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
+- The Claude app through a shortcut: in the simulator, which has no Claude app, the question reached a stand-in shortcut, and a missing shortcut was explained. An answer never came back there, because Apple's shortcut runner crashed twice at that point. On a real iPhone 13 (iOS 27.3) it answered three times, on 30 December 2026
 - Not tried: on that iPhone, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real

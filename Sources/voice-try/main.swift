@@ -9,6 +9,7 @@ if CommandLine.arguments.contains("speak") {
 }
 if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "models" { exit(try await tryModels(in: CommandLine.arguments[2]) ? 0 : 1) }
 if CommandLine.arguments.contains("helper") { exit(try await tryHelper() ? 0 : 1) }
+if CommandLine.arguments.contains("ru") { exit(try await tryRu() ? 0 : 1) }
 if CommandLine.arguments.contains("stream") { exit(try await tryStream() ? 0 : 1) }
 
 // Kokoro says each sentence, and Parakeet writes down what it hears. Nothing is played.

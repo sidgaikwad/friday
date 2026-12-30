@@ -75,7 +75,10 @@ Pick these in **Voice**. All of them run on your Mac.
 | Kokoro | English, 7 voices | 750 MB |
 | Phonon | English, 4 voices | 175 MB |
 | Supertonic 3 | 31 languages, Hindi too | 220 MB |
+| Ru, your own | 10 languages, Hindi too, 27 voices | only on our own Macs, see below |
 | The Mac's voice | your Mac's languages | none |
+
+**Ru** is a project of its own and not part of Friday's downloads. It shows up under **Who speaks** once you ran `./use-in-friday` in its folder. Friday only starts it, and never changes or removes it.
 
 ## Removing it
 

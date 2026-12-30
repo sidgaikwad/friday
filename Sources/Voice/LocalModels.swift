@@ -17,6 +17,10 @@ public enum LocalEars: String, CaseIterable, Sendable {
 /// What can speak on this device, without internet.
 public enum LocalVoice: String, CaseIterable, Sendable {
     case kokoro, phonon, supertonic
+    #if os(macOS)
+    /// Your own, if it is on this Mac.
+    case ru
+    #endif
 
     /// The voices to pick from, best first.
     public var voices: [(id: String, name: String, about: String)] {
@@ -24,6 +28,9 @@ public enum LocalVoice: String, CaseIterable, Sendable {
         case .kokoro: KokoroMouth.voices
         case .phonon: PhononMouth.voices
         case .supertonic: SupertonicMouth.voices
+        #if os(macOS)
+        case .ru: Ru.voices
+        #endif
         }
     }
 
@@ -32,14 +39,20 @@ public enum LocalVoice: String, CaseIterable, Sendable {
         case .kokoro: KokoroMouth()
         case .phonon: PhononMouth()
         case .supertonic: SupertonicMouth()
+        #if os(macOS)
+        case .ru: VoiceHelper(.ru, program: Ru.program, arguments: [])
+        #endif
         }
     }
 
-    /// Only the files; getting ready to speak comes after. Kokoro brings its own files when it starts.
+    /// Only the files; getting ready to speak comes after. Kokoro brings its own files when it starts, and Ru is yours.
     public func download(_ progress: @escaping @Sendable (Double) -> Void) async throws {
         try FileManager.default.createDirectory(at: LocalModels.folder, withIntermediateDirectories: true)
         switch self {
         case .kokoro: break
+        #if os(macOS)
+        case .ru: break
+        #endif
         case .phonon: _ = try await PocketTtsSmallDownloader.ensurePack(.phonon31m, directory: LocalModels.folder) { progress($0.fractionCompleted) }
         case .supertonic:
             try await Supertonic3ResourceDownloader.ensureModels(directory: LocalModels.folder, veVariant: "ane-int6") { progress($0.fractionCompleted) }
@@ -66,6 +79,9 @@ public enum LocalModels {
 
     public static func isHere(_ id: String) -> Bool {
         if let ears = LocalEars(rawValue: id) { return ParakeetEars.isHere(ears) }
+        #if os(macOS)
+        if id == LocalVoice.ru.rawValue { return Ru.isHere }
+        #endif
         return place(of: id).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
     }
 

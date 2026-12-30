@@ -14,14 +14,15 @@ let words = Array(CommandLine.arguments.dropFirst())
 if words.isEmpty { runApp() }
 if words.first == "try", words.count > 2 { runApp((Array(words.dropFirst(2)), URL(filePath: words[1]))) }
 if words == ["speak"] { await VoiceHelper.serve() }
-guard words.count >= 4, let shell = pid_t(words[0]) else {
+guard words.count >= 5, let shell = pid_t(words[0]) else {
     print("Start Friday with ./friday")
     exit(2)
 }
 let practiceApp = URL(filePath: words[1])
 let plans = words[2]
-let command = words[3]
-let rest = Array(words.dropFirst(4))
+let claude = words[3]
+let command = words[4]
+let rest = Array(words.dropFirst(5))
 
 // Control-C ends the script that started Friday. Friday must end with it.
 Thread.detachNewThread {
@@ -147,16 +148,20 @@ func run(_ plan: Plan, permit: Permit, in place: Place = .practice, quiet: Bool 
 /// Where the last request to the AI is kept, so you can read all of it. Only on this Mac.
 let lastSent = practiceApp.deletingLastPathComponent().appending(path: "last-sent-to-ai.txt")
 
-/// The AI that writes plans, reached with your own key.
+/// Which way to reach Claude you chose. If you never said: your key if you saved one, or else your subscription.
 func brain() async throws -> any Brain {
-    guard let key = KeyStore.read() else { throw NothingDone("there is no API key saved; run ./friday brain key") }
+    let saved = KeyStore.read()
+    guard (UserDefaults.standard.string(forKey: "brain") ?? (saved == nil ? "claude" : "key")) == "key" else { return try await ClaudeCode(at: claude) }
+    guard let key = saved else { throw NothingDone("there is no API key saved; run ./friday brain key") }
     return ClaudeAPI(key: key)
 }
 
 func chooseBrain() async {
     switch rest.first {
+    case "claude": UserDefaults.standard.set("claude", forKey: "brain")
     case "forget":
         KeyStore.forget()
+        UserDefaults.standard.set("claude", forKey: "brain")
         print("Your API key is gone from the Keychain.")
     case "key":
         var letters = [CChar](repeating: 0, count: 300)
@@ -166,6 +171,7 @@ func chooseBrain() async {
         letters.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) }
         guard key.hasPrefix("sk-ant-") else { return print("That doesn't look like a Claude API key, so I didn't save it.") }
         do { try KeyStore.save(key) } catch { return print("I couldn't save it: \(error)") }
+        UserDefaults.standard.set("key", forKey: "brain")
     default: break
     }
     do { print("Friday uses \(try await brain().name).") } catch { print("Not ready: \(error)") }
@@ -507,7 +513,7 @@ if command == "update" {
 if command == "sent" {
     if let sent = try? String(contentsOf: lastSent, encoding: .utf8) {
         print(sent)
-        print("That is all Friday sent.")
+        print("That is all Friday sent. Claude Code adds a few hundred tokens of its own, which Friday can't show.")
     } else { print("Nothing has been sent yet.") }
     exit(0)
 }

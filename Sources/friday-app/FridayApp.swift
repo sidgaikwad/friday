@@ -281,7 +281,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             guard let key = KeyStore.read("huggingFace") else { throw NoKey() }
             return try await VoiceAPI.huggingFace(text, voice: voice, speed: speed, key: key)
         }
-        case .kokoro, .phonon, .supertonic, .mac: nil
+        case .kokoro, .phonon, .supertonic, .ru, .mac: nil
         }
         setAwake()
         if let old, !new.keepsHistory, old.keepsHistory { model.act.clearHistory() }
@@ -1031,7 +1031,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             if !keep || !voices.contains(where: { $0.id == model.settings.voice }), let first = voices.first { model.settings.voice = first.id }
         }
         switch model.settings.mouth {
-        case .kokoro, .phonon, .supertonic: use(LocalVoice(rawValue: model.settings.mouth.rawValue)?.voices ?? [])
+        case .kokoro, .phonon, .supertonic, .ru: use(LocalVoice(rawValue: model.settings.mouth.rawValue)?.voices ?? [])
         // That one speaks American English only.
         case .huggingFace: use(KokoroMouth.voices.filter { $0.id.hasPrefix("a") })
         case .mac: use(MacMouth.voices())
@@ -1061,10 +1061,13 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             let worked = kept.bool(forKey: "works \(id)") || (old && ["parakeet", "kokoro"].contains(id))
             return LocalModel(id: id, name: name, about: about, job: job, megabytes: megabytes, state: worked && LocalModels.isHere(id) ? .here : .absent)
         }
+        // Nobody has to download that one, so it is simply there or not.
+        let own = Ru.isHere ? [LocalModel(id: "ru", name: "Ru", about: "Your own voice. \(LocalVoice.ru.voices.count) voices in \(Ru.languages) languages, Hindi too.", job: .voice, megabytes: 0, state: .here)] : []
         return [
             one("parakeet", "Parakeet Redux", "Small and quick. English and 24 more European languages.", .ears, 220),
             one("ultra", "Parakeet Ultra", "Makes the fewest mistakes. The same 25 languages.", .ears, 630),
             LocalModel(id: "apple", name: "Apple", about: "For Hindi, Marathi and many more. The language must be added in the Mac's Dictation settings.", job: .ears, megabytes: 0, state: .builtIn),
+        ] + own + [
             one("kokoro", "Kokoro", "The most natural. English, with 7 voices.", .voice, 750),
             one("phonon", "Phonon", "Small and quick. English, with 4 voices.", .voice, 175),
             one("supertonic", "Supertonic 3", "31 languages, Hindi too, with 6 voices.", .voice, 220),

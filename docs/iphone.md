@@ -74,6 +74,31 @@ On a real iPhone 13, "Hey Friday" works while Friday is open. With Friday not in
 
 In **Settings > Voice > Friday's voice** you can download three more lifelike voices: Supertonic (220 MB, Hindi too), Phonon (175 MB) and Kokoro (750 MB, needs a newer iPhone). In the background, and until such a voice is ready, Apple's voice speaks. These have not been tried on a real iPhone yet.
 
+## Your Claude app, without the Mac
+
+Friday has no login of its own. It hands your question to a shortcut, the Claude app on your iPhone answers with your own plan, and the shortcut brings the answer back.
+
+You make the shortcut once. **Settings > Who answers** shows it too:
+
+1. In Shortcuts, tap **+**.
+2. Search for Claude, and add **Ask Claude**. Tap its arrow and turn off **Show When Run**.
+3. Tap **Message**. In the row above the keyboard, swipe left and tap **Shortcut Input**.
+4. Search for **Stop and Output** and add it. Tap **Result**, so that it shows a blue **Ask Claude**, once.
+5. Tap the name on top, then **Rename**: `Friday Claude`.
+6. Back in Friday, tap **Try it**. If Shortcuts asks whether text may be shared, tap **Always Allow**.
+
+- Shortcuts comes up for a moment with each question. So Friday must be open: from another app or while locked, it asks you to open it first.
+- It counts toward [your plan's limits](https://support.claude.com/en/articles/10263469-use-claude-app-intents-shortcuts-and-widgets-on-ios), and that app picks the model.
+- Of a photo, only the words go along.
+
+It answered on a real iPhone 13 on 30 December 2026. If the Claude app asks for a new sign-in, sign in there first.
+
+## Your ChatGPT plan, through the Mac
+
+[Connect your Mac](#connect-your-mac), pick **Your ChatGPT plan** there under **Brain and keys**, and let your Mac answer on the iPhone.
+
+**The ChatGPT app on the iPhone can't do this alone.** Its "Ask ChatGPT" only opens the app: it has no place for a question and gives no answer back (version 1.2026.342, iOS 27.3).
+
 ## Put it on your iPhone
 
 You need Xcode (free, from the App Store) and an iPhone with iOS 18 or later. Timers, alarms and Apple's AI need iOS 26, and that AI needs an iPhone with Apple Intelligence.

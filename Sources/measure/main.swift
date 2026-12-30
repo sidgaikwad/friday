@@ -1,7 +1,7 @@
 // Gives 20 plain requests to the real AI and runs its plans in the pretend chat app.
 //   measure     every request
 //   measure 3 7 only these
-// It reads your key from ANTHROPIC_API_KEY.
+// It reads your key from ANTHROPIC_API_KEY. Give the place of Claude Code or of Codex first, and it asks that plan of yours instead.
 
 import Brains
 import Foundation
@@ -69,11 +69,17 @@ struct Outcome: Sendable {
 }
 
 let words = Array(CommandLine.arguments.dropFirst())
-guard let key = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] else {
-    print("Set ANTHROPIC_API_KEY first.")
+let brain: any Brain
+if let place = words.first, place.hasSuffix("/codex") {
+    brain = try await ChatGPTPlan(at: place)
+} else if let place = words.first, place.hasPrefix("/") {
+    brain = try await ClaudeCode(at: place)
+} else if let key = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] {
+    brain = ClaudeAPI(key: key)
+} else {
+    print("Set ANTHROPIC_API_KEY first, or give the place of Claude Code or Codex.")
     exit(2)
 }
-let brain = ClaudeAPI(key: key)
 var numbers = words.compactMap(Int.init).filter(cases.indices.map { $0 + 1 }.contains)
 if numbers.isEmpty { numbers = cases.indices.map { $0 + 1 } }
 if words.contains("sums") {
@@ -96,7 +102,7 @@ if words.contains("notes") {
     await tryNotes(brain)
     exit(0)
 }
-print("Using \(brain.name), \(plannerModel)\n")
+print("Using \(brain.name)\n")
 
 var outcomes: [Outcome] = []
 await withTaskGroup(of: Outcome.self) { group in

@@ -3,6 +3,9 @@ import FridayCore
 import PhoneKit
 import StarUI
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 /// Small words under a group.
 struct Foot<Words: View>: View {
@@ -61,7 +64,7 @@ struct SettingsSheet: View {
     }
 
     private var answers: String {
-        switch phone.settings.brain { case "apple": "Apple"; case "mac": "Your Mac"; default: Phone.companies.first { $0.0 == phone.settings.brain }?.1 ?? "" }
+        switch phone.settings.brain { case "apple": "Apple"; case "mac": "Your Mac"; default: AnswerApp(rawValue: phone.settings.brain)?.name ?? Phone.companies.first { $0.0 == phone.settings.brain }?.1 ?? "" }
     }
     private var macState: String { switch phone.mac { case .none: "Not connected"; case .away: "Away"; case .calling: "Looking"; case .here: "Connected" } }
 }
@@ -254,6 +257,16 @@ struct BrainPage: View {
             Section {
                 one("apple", "Apple", AppleBrain.trouble ?? "Free, no key, and it works offline. Nothing leaves this iPhone. Good for short questions.", canPick: AppleBrain.trouble == nil)
                 one("mac", "Your Mac", phone.pairing == nil ? "Connect your Mac first" : "The AI you picked in Friday on your Mac. It must be awake and near.", canPick: phone.pairing != nil)
+                ForEach(AnswerApp.allCases, id: \.self) { app in
+                    NavigationLink { AnswerAppPage(phone: phone, app: app) } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) { Text("The \(app.name)"); Text("Your own \(app.company) plan, without your Mac. It takes a shortcut that you make once.").font(.footnote).foregroundStyle(theme.quiet) }
+                            Spacer()
+                            if phone.settings.brain == app.id { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(theme.glow) }
+                        }
+                    }
+                }
+                one("chatgpt", "ChatGPT", "Its iPhone app takes no questions from other apps. Connect your Mac, and pick your ChatGPT plan there.", canPick: false)
             } footer: { Foot { Text("Reminders, events, timers, alarms and messages need no AI. I do those myself.") } }
             Section {
                 ForEach(Phone.companies, id: \.0) { id, name in
@@ -282,6 +295,42 @@ struct BrainPage: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain).disabled(!canPick).opacity(canPick ? 1 : 0.55).accessibilityAddTraits(phone.settings.brain == id ? .isSelected : [])
+    }
+}
+
+// MARK: The Claude app
+
+struct AnswerAppPage: View {
+    @Environment(\.theme) private var theme
+    @Bindable var phone: Phone
+    let app: AnswerApp
+    @State private var isCopied = false
+    @State private var asked: UUID?
+
+    var body: some View {
+        Page(name: "The \(app.name)") {
+            Section {
+                Step(1, "In Shortcuts, tap + for a new shortcut")
+                Step(2, "Search for \(app.company), and add \u{201C}Ask \(app.company)\u{201D}. Tap its arrow and turn off \u{201C}Show When Run\u{201D}")
+                Step(3, "Tap Message. In the row above the keyboard, swipe left and tap \u{201C}Shortcut Input\u{201D}")
+                Step(4, "Search for \u{201C}Stop and Output\u{201D} and add it. Tap Result, so that it shows \u{201C}Ask \(app.company)\u{201D} once")
+                Step(5, "Tap the name on top, then Rename: \u{201C}\(app.shortcut)\u{201D}")
+                Button(isCopied ? "Copied" : "Copy the name", systemImage: isCopied ? "checkmark" : "doc.on.doc") {
+                    #if os(iOS)
+                    UIPasteboard.general.string = app.shortcut
+                    #endif
+                    isCopied = true
+                }
+                Button("Open Shortcuts", systemImage: "square.stack.3d.up") { if let url = URL(string: "shortcuts://create-shortcut") { phone.openLink(url) } }
+            } header: { Text("Once") } footer: { Foot { Text("You need the \(app.name), with you signed in. The name must be exactly the same.") } }
+            Section {
+                Toggle("Let the \(app.name) answer", isOn: Binding { phone.settings.brain == app.id } set: { phone.settings.brain = $0 ? app.id : "apple" })
+                Button("Try it") { phone.settings.brain = app.id; phone.say("Say hello in one short sentence"); asked = phone.turns.last?.id }.disabled(phone.isBusy)
+                if let turn = phone.turns.first(where: { $0.id == asked }) {
+                    if turn.ending == .going { ProgressView() } else { Label(turn.answer, systemImage: turn.ending == .failed ? "exclamationmark.circle" : "checkmark.circle").foregroundStyle(turn.ending == .failed ? theme.bad : theme.good) }
+                }
+            } footer: { Foot { Text("Shortcuts opens for a moment with each question, and then you are back here. If it asks whether text may be shared, tap Always Allow. It counts toward your \(app.company) plan. Of a picture, \(app.company) only gets the words.") } }
+        }
     }
 }
 
@@ -400,7 +449,7 @@ struct PrivacyPage: View {
     var body: some View {
         Page(name: "Privacy") {
             Section("Stays on this iPhone") { Text("Your voice, your reminders, your calendar, your contacts, and what I did for you."); Text("With Apple as who answers, your questions too.") }
-            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, or to your own Mac if you picked that.") }
+            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, to your own Mac, or to the Claude app if you picked that.") }
             if let sent = phone.lastSent { Section { DisclosureGroup("See exactly what was sent last") { Text(sent).font(.caption.monospaced()).textSelection(.enabled) } } }
             Section { Toggle("Keep a history", isOn: $phone.settings.keepsHistory); Button("Delete the history", role: .destructive) { isSure = true }.disabled(phone.history.isEmpty) }
         }

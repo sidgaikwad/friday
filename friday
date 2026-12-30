@@ -13,7 +13,7 @@ case "${1:-app}" in
     echo "  ./friday forget 1   delete a saved task; forget all deletes them all"
     echo "  ./friday update     pretend the practice app got an update; again to undo"
     echo "  ./friday sent       show exactly what was last sent to the AI"
-    echo "  ./friday brain      show which AI is used; brain key to paste your API key"
+    echo "  ./friday brain      show which AI is used; brain key or brain claude to change it"
     echo "  ./friday look       show how Friday sees the practice window"
     echo "  ./friday calculator show how Calculator is built; presses nothing"
     echo "  ./friday sums       do 10 sums with Calculator's real buttons, without AI"
@@ -64,8 +64,8 @@ mv .build/friday-app.building .build/friday-app.built
 case "${1:-app}" in app) exec open "$app" ;; esac
 # These touch no window, so they need no permission.
 case "$1" in
-  tasks | forget | update | sent) exec "$app/Contents/MacOS/friday-app" $$ "$PWD/.build/Friday Practice.app" "$PWD/plans" "$@" ;;
+  tasks | forget | update | sent) exec "$app/Contents/MacOS/friday-app" $$ "$PWD/.build/Friday Practice.app" "$PWD/plans" none "$@" ;;
 esac
 # Started this way, Friday has its own permission instead of borrowing the Terminal's.
 tty=$(tty) || { echo "Run this in a Terminal." >&2; exit 1; }
-open -n -W --stdin "$tty" --stdout "$tty" --stderr "$tty" "$app" --args $$ "$PWD/.build/Friday Practice.app" "$PWD/plans" "$@"
+open -n -W --stdin "$tty" --stdout "$tty" --stderr "$tty" "$app" --args $$ "$PWD/.build/Friday Practice.app" "$PWD/plans" "$(command -v claude || echo none)" "$@"

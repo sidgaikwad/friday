@@ -31,8 +31,10 @@ You say what you want. An AI writes the whole plan once, plain code on your Mac 
 ## Quickstart
 
 1. **Install.** Download `Friday-macOS.dmg` from the [releases page](https://github.com/sidgaikwad/friday/releases) and drag Friday to Applications. The Mac blocks it the first time, because Apple hasn't checked it: open **System Settings > Privacy & Security** and click **Open Anyway**.
-2. **Set it up.** Friday asks for one permission (Accessibility), offers to download its voice (about 1 GB), and takes your own API key.
+2. **Set it up.** Friday asks for one permission (Accessibility), offers to download its voice (about 1 GB), and takes your own API key, or a plan you already pay for.
 3. **Try it.** Hold the right ⌘ key and talk, or type in the window: *"make a note: buy milk"*. Press **Esc twice** to stop it at any moment.
+
+> **A plan you already pay for can be the brain,** instead of an API key: Claude, through the Claude Code on your Mac or the Claude app on your iPhone, and ChatGPT, through the ChatGPT app on your Mac. Friday has no login of its own and never sees your password. What your plan may be used for is in that company's terms. The downloads so far (0.1.0 and 0.2.0) don't have this yet.
 
 **On your iPhone too:** reminders, timers, questions, and "on my Mac...". It is new, hardly tried on a real iPhone yet, and you build it yourself: [Friday on your iPhone](docs/iphone.md).
 
@@ -204,7 +206,7 @@ All Swift, one program, about 15,600 lines. See [Contributing](CONTRIBUTING.md) 
 
 ## Credit
 
-Hearing and speaking use [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0), Parakeet (CC BY 4.0, NVIDIA; Redux and Ultra by Moondream) and Kokoro (Apache 2.0). If you download them in Friday, also Phonon (Apache 2.0, Gradium) and Supertonic 3 (OpenRAIL-M, Supertone; its licence forbids some uses).
+Hearing and speaking use [FluidAudio](https://github.com/FluidInference/FluidAudio) (Apache 2.0), Parakeet (CC BY 4.0, NVIDIA; Redux and Ultra by Moondream) and Kokoro (Apache 2.0). If you download them in Friday, also Phonon (Apache 2.0, Gradium) and Supertonic 3 (OpenRAIL-M, Supertone; its licence forbids some uses). Ru, our own voice, is built on ZONOS3-Mini (Apache 2.0, Zyphra) and mlx-audio (MIT), and isn't part of the downloads.
 
 Some of these ideas come from studying [Freefall](https://github.com/walidboulanouar/freefall) (MIT). There is no Freefall app code here. Some of its test examples are used to test Friday's safety rules; they are in [Tests/FridayCoreTests/FreefallCases](Tests/FridayCoreTests/FreefallCases), with Freefall's licence.
 

@@ -8,7 +8,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public enum Look: String, Codable, CaseIterable, Sendable { case auto, night, day }
     public enum Place: String, Codable, CaseIterable, Sendable { case bottom, top }
     public enum Ears: String, Codable, CaseIterable, Sendable { case parakeet, ultra, apple }
-    public enum Mouth: String, Codable, CaseIterable, Sendable { case kokoro, phonon, supertonic, mac, elevenLabs, huggingFace }
+    public enum Mouth: String, Codable, CaseIterable, Sendable { case kokoro, phonon, supertonic, ru, mac, elevenLabs, huggingFace }
     public enum Speaks: String, Codable, CaseIterable, Sendable { case always, voiceOnly, never }
 
     // General

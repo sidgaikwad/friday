@@ -154,6 +154,9 @@ public final class Phone {
     @ObservationIgnored private var rest: (orders: [Order], said: String, date: Date)?
     /// The Mac's words, when they are a plan for the iPhone and not yet an answer.
     @ObservationIgnored private var macPlan: (id: Int, words: String?, went: Bool)?
+    /// A question for the Claude app, once you are back.
+    @ObservationIgnored private var laterSaid: (said: String, date: Date)?
+    @ObservationIgnored private var onApp: (number: UUID, go: CheckedContinuation<AnswerApp.Back, Never>)?
     @ObservationIgnored private var undoing: (turn: UUID, undo: @MainActor @Sendable () async -> Void)?
     public private(set) var canUndo: UUID?
 
@@ -421,6 +424,10 @@ public final class Phone {
         // Said from another app, "open WhatsApp" needs one tap on a note. Not while it is on its way there: the question would be in front of it.
         // iOS may say twice that it came to the front, so this looks at the time.
         if movedOn.timeIntervalSinceNow < -5, settings.heyFriday, settings.heyFridayAway, settings.welcomed { Task { await hands.mayOffer() } }
+        if let one = laterSaid {
+            laterSaid = nil
+            if one.date.timeIntervalSinceNow > -300 { say(one.said, bySpeech: bySpeech) }
+        }
         if let one = later {
             later = nil
             if one.date.timeIntervalSinceNow > -300, let url = URL(string: one.link) { Task { if await !hands.open(url) { tell("I couldn't open \(one.app). Is it on this iPhone?") } } }
@@ -505,7 +512,7 @@ public final class Phone {
 
     private func start(said: String, order: Order? = nil, picture: (png: Data, words: @Sendable () async -> String)? = nil) {
         // What waited for a tap belongs to the request before.
-        (offered, comes, later, rest) = (nil, nil, nil, nil)
+        (offered, comes, later, laterSaid, rest) = (nil, nil, nil, nil, nil)
         called = nil
         turns.append(Turn(said: said))
         let id = turns[turns.count - 1].id
@@ -706,6 +713,7 @@ public final class Phone {
         if let makeBrain { return makeBrain(settings.brain).map { (settings.brain, $0) } }
         let id = settings.brain
         if id == "mac" { return nil }
+        if id == AnswerApp.oldChatGPT { throw PhoneTrouble("The ChatGPT app can't take a question from me. Pick somebody else in Settings, Who answers") }
         if id != "apple" {
             guard let key = vault.read(id) else { throw PhoneTrouble("I need your key for that AI first. It's in Settings, Who answers") }
             if let company = ChatAPI.Company(rawValue: id) { return (id, ChatAPI(company, key: key, model: settings.models[id])) }
@@ -718,7 +726,7 @@ public final class Phone {
 
     private func answer(_ question: String, _ id: UUID) async throws {
         if let reply = PhoneTalk.small(question) { return end(id, reply, .answered) }
-        if PhoneTalk.isLive(question), settings.brain != "mac" || pairing == nil {
+        if PhoneTalk.isLive(question), app == nil, settings.brain != "mac" || pairing == nil {
             if question.first(#"\b(weather|forecast|temperature|rain)"#) != nil, let weather = PhoneApp.named("weather") { return try await perform(.open(weather), question, id) }
             return try await perform(.find(.web, question.tidy), question, id)
         }
@@ -727,7 +735,17 @@ public final class Phone {
         var isPlan = !hands.isLocked
         let sent = hands.isLocked ? PhoneTalk.prompt(question, before: before, isSmall: false) : PhonePlan.prompt(question, before: before, hasMac: pairing != nil, usual: usual)
         let text: String
-        if let (name, brain) = try brain() {
+        if let app {
+            guard hands.isInFront else {
+                // Your Mac can answer from here, without a tap.
+                if pairing != nil, let text = try? await thinkOnMac(sent, id) { return try await take(text, isPlan, question, id) }
+                try Task.checkCancellation()
+                change(id) { $0.by = "iPhone" }
+                laterSaid = (question, .now)
+                return end(id, await offer("Tap to ask \(app.company)", note: "Tap to ask \(app.company)", "ask \(app.company)", or: "Open me, and I'll ask \(app.company)."), .answered)
+            }
+            text = try await ask(app, sent, id)
+        } else if let (name, brain) = try brain() {
             if name == "apple", Order.isBeyond(question) { return end(id, "I can't do that on the iPhone." + (pairing == nil ? " Settings shows what I can do." : " For your Mac, start with \u{201C}on my Mac\u{201D}."), .failed) }
             // Apple's small AI is good for answers, not for plans.
             if name == "apple" { isPlan = false }
@@ -763,7 +781,50 @@ public final class Phone {
         return words
     }
 
+    /// The app that answers instead of an AI that Friday reaches itself.
+    private var app: AnswerApp? { AnswerApp(rawValue: settings.brain) }
+
+    /// Shortcuts comes up for a moment, and then you are back here.
+    private func ask(_ app: AnswerApp, _ sent: Planner.Sent, _ id: UUID) async throws -> String {
+        let number = UUID()
+        guard let link = app.link("\(sent.system)\n\n\(sent.prompt)", number) else { throw PhoneTrouble("I couldn't write that down for \(app.company)") }
+        change(id) { $0.by = app.name }
+        lastSent = sent.description
+        let limit = Task { try? await Task.sleep(for: .seconds(120)); if !Task.isCancelled { appIsBack(number, .trouble("it took too long")) } }
+        defer { limit.cancel() }
+        let back = await withCheckedContinuation { go in
+            onApp = (number, go)
+            Task { if await !hands.open(link) { appIsBack(number, .trouble("Shortcuts isn't on this iPhone")) } }
+        }
+        try Task.checkCancellation()
+        switch back {
+        case .answer(let words):
+            guard words.contains(where: { !$0.isWhitespace }) else { throw PhoneTrouble("The shortcut came back without an answer. Settings, Who answers, The \(app.name) shows how it should look") }
+            count(BrainAnswer(text: words, tokensIn: 0, tokensOut: 0), app.name)
+            return words
+        case .trouble(let why):
+            if why.localizedCaseInsensitiveContains("sign in") { throw PhoneTrouble("The \(app.name) says you must sign in again. Open it, sign in, and ask me once more") }
+            let why = why.trimmingCharacters(in: CharacterSet(charactersIn: ". \n"))
+            throw PhoneTrouble("The shortcut \(app.shortcut) didn't work\(why.isEmpty ? "" : ": \(why)"). Settings, Who answers shows how to make it")
+        case .cancelled: throw PhoneTrouble("You stopped the shortcut")
+        }
+    }
+
+    private func appIsBack(_ number: UUID, _ back: AnswerApp.Back) {
+        guard let one = onApp, one.number == number else { return }
+        onApp = nil
+        one.go.resume(returning: back)
+    }
+
+    /// A link that Shortcuts opened. It can only bring the answer to a question that waits.
+    public func cameBack(with url: URL) { if let (number, back) = AnswerApp.read(url) { appIsBack(number, back) } }
+
     private func look(_ question: String, _ png: Data, words: @Sendable () async -> String, _ id: UUID) async throws {
+        if let app {
+            let words = await words()
+            guard words.contains(where: \.isLetter) else { throw PhoneTrouble("I can only give the \(app.name) the words in a picture, and there are none here. Your Mac can see it") }
+            return end(id, PhoneTalk.read(try await ask(app, PhoneTalk.aboutWords(question, words: words), id)), .answered)
+        }
         guard let (name, brain) = try brain() else {
             let sent = PhoneTalk.aboutPicture(question)
             return try await onMac(id) { .think(id: $0, system: sent.system, prompt: sent.prompt, png: png) }
@@ -925,7 +986,8 @@ public final class Phone {
         if let onMac, let call { call.send(.stop(id: onMac.id)) }
         (missing, whole, agreeing) = (nil, nil, nil)
         work?.cancel()
-        (rest, gathered) = (nil, nil)
+        if let onApp { appIsBack(onApp.number, .cancelled) }
+        (laterSaid, rest, gathered) = (nil, nil, nil)
         if let last = turns.last, last.ending == .going { end(last.id, "Stopped", .failed, aloud: false) }
         letGo()
         work = nil
