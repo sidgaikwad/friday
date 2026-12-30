@@ -1,6 +1,7 @@
 import AppKit
 import FridayCore
 import FridayUI
+import ListUI
 import StarUI
 import SwiftUI
 
@@ -253,6 +254,41 @@ if only.first == "full" {
     }
     takeAll()
 }
+/// A made-up desktop behind the pills.
+let desk = LinearGradient(colors: [Color(red: 0.16, green: 0.22, blue: 0.42), Color(red: 0.44, green: 0.3, blue: 0.46), Color(red: 0.83, green: 0.55, blue: 0.42)], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+/// The pill in every moment of a trip: over the Mac's apps, and over other apps on the iPhone.
+@MainActor func pills() {
+    let model = made(true)
+    model.apps = [("com.apple.iCal", "Calendar"), ("com.apple.reminders", "Reminders"), ("com.apple.Notes", "Notes"), ("net.whatsapp.WhatsApp", "WhatsApp")]
+    func mac(_ state: BarState, _ lines: [Errand.Line]) -> some View {
+        let bar = BarModel()
+        bar.icon = { model.icon(of: $0) }
+        bar.show(state, trail: Trail(lines))
+        for _ in 0..<160 { bar.step(1 / 60) }
+        return BarView(bar, glass: .drawn) { desk.blur(radius: 20) }.frame(width: 520, height: 230).frame(height: state.isTall ? 150 : 70, alignment: .bottom).offset(y: 20).clipped()
+    }
+    func now(_ step: Int) -> BarState { let line = trip(step)[step - 1]; return .working("\(line.place): \(line.title)", proven: step - 1, of: 9) }
+    let fine = trip(100).map { line in var line = line; line.state = .done; return line }
+    shoot(VStack(spacing: 6) {
+        mac(now(1), trip(1)); mac(now(4), trip(4)); mac(now(7), trip(7))
+        mac(.asking("Send this to Maya?", message: "I land in Paris on 3 March at 11:55", yes: "Send"), trip(9))
+        mac(.done("All 9 steps are done"), fine)
+    }.frame(width: 560, height: 480).background(desk), "pill-mac", CGSize(width: 560, height: 480), night: true)
+    var written = fine
+    written[8].yours = "You press send"
+    func phone(_ glance: StarGlance, _ lines: [Errand.Line], turns: Int = 2) -> some View { GlancePill(glance, trail: Trail(lines), turns: turns, form: .pill).frame(width: 361).environment(\.colorScheme, .dark) }
+    shoot(VStack(spacing: 14) { phone(.working, trip(1)); phone(.working, trip(4)); phone(.working, trip(7), turns: 3); phone(.failed, trip(99)); phone(.done, written); phone(.done, fine) }.frame(width: 401, height: 560).background(desk), "pill-phone", CGSize(width: 401, height: 560), night: true)
+    for night in [true, false] {
+        let theme = Theme(.midnight, isNight: night)
+        shoot(HStack(alignment: .top, spacing: 22) {
+            ForEach([4, 9, 99], id: \.self) { step in ListCard(trip(step), isOver: step == 99, isPhone: true).background(theme.card, in: .rect(cornerRadius: 26, style: .continuous)).frame(width: 353) }
+        }.padding(22).frame(width: 1150, height: 560, alignment: .top).background(theme.ground).environment(\.theme, theme).environment(\.colorScheme, night ? .dark : .light).foregroundStyle(theme.words), "card-phone", CGSize(width: 1150, height: 560), night: night)
+    }
+}
+extension BarState { var isTall: Bool { if case .asking = self { true } else { false } } }
+if only.first == "pills" { pills(); exit(0) }
+
 let size = CGSize(width: 800, height: 560)
 for night in [true, false] {
     for page in Page.allCases where only.isEmpty || only.contains(page.rawValue) {
