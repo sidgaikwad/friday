@@ -143,26 +143,36 @@ import SwiftUI
             look(set, from: SCNVector3(0, 0, 60), at: SCNVector3(0, 0, 0), wide: 16)
             save(set, set.shot(2400, 3000, finer: 3), "phone-\(name)-clear", CGSize(width: 2400, height: 3000))
         }
-        // All the colours, one behind the other.
-        if wants("fan") {
-            let set = PhotoSet()
+        // All the colours: opened like a fan, and side by side on a wall.
+        if wants("fan") || wants("wall") {
             let windows = Palette.allCases.map { palette -> NSWindow in
                 let model = made(true, palette)
                 (model.settings.heyFriday, model.settings.weather) = (true, .none)
                 return Studio.window(Framed { MainWindow(model) }, night: true)
             }
             wait(3)
-            for (at, window) in windows.enumerated() {
-                let pane = sheet(21.5, 14.5, 0.6, Stuff.pane(Studio.picture(window))), back = Double(at)
-                pane.renderingOrder = 100 - at
-                // The last one is drawn first.
-                pane.position = SCNVector3(-9.6 + back * 4.1, -1.2 + back * 0.42, 9 - back * 5.4)
+            let panes = windows.map { Studio.picture($0) }
+            func place(_ at: Int, in set: PhotoSet, _ position: SCNVector3, turn: SCNVector3 = SCNVector3Zero) {
+                let pane = sheet(21.5, 14.5, 0.6, Stuff.pane(panes[at]))
+                (pane.position, pane.eulerAngles, pane.renderingOrder) = (position, turn, 100 - at)
                 set.stage.addChildNode(pane)
             }
-            set.stage.eulerAngles = SCNVector3(0.10, 0.62, 0)
-            for (at, one) in set.stage.childNodes.enumerated() { one.renderingOrder = 100 - at }
-            look(set, from: SCNVector3(0, 3, 120), at: SCNVector3(3.4, 0.6, 0), wide: 13)
-            both("fan-colors", set, .behind(0.0, strong: 0.7))
+            if wants("fan") {
+                let set = PhotoSet()
+                // The first one is in front; each next one stands a step further right and further back.
+                for at in panes.indices { place(at, in: set, SCNVector3(-11.6 + Double(at) * 4.35, -0.9 + Double(at) * 0.26, 9 - Double(at) * 5), turn: SCNVector3(0, 0.60, 0)) }
+                look(set, from: SCNVector3(0, 3, 120), at: SCNVector3(-0.7, -0.2, 0), wide: 14.2)
+                both("fan-colors", set, .behind(0.0, strong: 0.7))
+            }
+            if wants("wall") {
+                let set = PhotoSet()
+                // Three, two, three: the middle ones sit between the others.
+                let places = [(-1.0, 1.0), (-1, 0), (-1, -1), (0, 0.5), (0, -0.5), (1, 1), (1, 0), (1, -1)]
+                for (at, one) in places.enumerated() { place(at, in: set, SCNVector3(one.0 * 23.1, one.1 * 16.1, 0)) }
+                set.stage.eulerAngles = SCNVector3(-0.46, 0.34, 0.16)
+                look(set, from: SCNVector3(0, 0, 150), at: SCNVector3(-0.6, -2.2, 0), wide: 23.5)
+                both("wall-colors", set, .behind(0.0, strong: 0.7))
+            }
         }
         // The pill in every state, big, with nothing behind it.
         if wants("pill") {
