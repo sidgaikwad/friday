@@ -1,0 +1,111 @@
+import Foundation
+import Testing
+
+@testable import FridayCore
+
+private let trip = """
+    site "google.com/travel/flights?q=paris" "Flights to Paris on 3 March"
+    ask "Which flight do you want?"
+    app "Calendar" "Add an event: Flight to Paris, 3 March 2027 at {2}"
+    app "Notes" "Make a note: Paris, 3 to 7 March"
+    app "WhatsApp" "Tell Maya: I land in Paris on 3 March, flight {2}"
+    """
+
+@Test func aListOfJobsIsRead() throws {
+    let errand = try #require(try Errand(reading: "```\n\(trip)\n```"))
+    #expect(errand.jobs.map(\.place) == [.site("google.com/travel/flights?q=paris"), .ask, .app("Calendar"), .app("Notes"), .app("WhatsApp")])
+    #expect(errand.jobs[2].needs == [2] && errand.jobs[3].needs.isEmpty && errand.apps == ["Calendar", "Notes", "WhatsApp"])
+    #expect(errand.lines.map(\.place) == ["Web", "You", "Calendar", "Notes", "WhatsApp"] && errand.lines[2].words == "Add an event: Flight to Paris, 3 March 2027 at …")
+}
+
+@Test func whatIsNoListStaysAnAnswer() throws {
+    for text in ["The sky is blue.", "app \"Notes\"", "Here is a list:\napp \"Notes\" \"make a note\"", "need \"In which app?\"", ""] { #expect(try Errand(reading: text) == nil, "\(text)") }
+    #expect(Router.read("app \"Notes\" \"Make a note: hi\"") == .app("Notes"))
+    #expect(Router.read("app \"Notes\"") == .app("Notes") && Router.read("look") == .look)
+    guard case .several(let errand) = Router.read(trip) else { Issue.record("not read as a list"); return }
+    #expect(errand.jobs.count == 5)
+}
+
+@Test func aListThatCantBeFollowedStartsNothing() {
+    for (text, why) in [
+        ("app \"Notes\" \"a\"\npress button \"Send\"", "line 2"), ("app \"Notes\" \"a {2}\"\nask \"What?\"", "isn't known yet"), ("site \"a.com\" \"b\"\napp \"Notes\" \"{1}\"", "nobody read"),
+        ((1...21).map { "app \"Notes\" \"note \($0)\"" }.joined(separator: "\n"), "at most 20"),
+    ] {
+        guard case .muddled(let words) = Router.read(text) else { Issue.record("\(text) was taken"); continue }
+        #expect(words.contains(why), "\(words)")
+    }
+}
+
+@Test func onlyWishesForSeveralAppsAskTheAI() {
+    func app(_ words: String) -> String? {
+        let said = Words(words)
+        if AppGuide.meant(by: words).app == "Notes" { return "Notes" }
+        for (hint, app) in [("whatsapp", "WhatsApp"), ("remind", "Reminders"), ("timer", "Clock"), ("meeting", "Calendar"), ("music", "Music")] where said.hold(hint) { return app }
+        return nil
+    }
+    for said in ["Plan my trip to Paris and remind me to pack", "set a timer for 5 minutes and make a note to call the bank", "Add a meeting at 3, then whatsapp Maya that I'm late", "Open Slack, play music. Remind me at 6 to go home"] {
+        #expect(Errand.maybe(said, app: app), "\(said)")
+    }
+    // One app each, and no detour over the AI.
+    for said in ["remind me to buy milk and eggs", "make a note: call mum and remind Dad", "whatsapp Maya: I'm late, and tell Tom", "set a timer for 5 minutes", "whatsapp Maya \"I'm late, then remind me\"", "make a note to buy milk and bread", "why is the sky blue and the grass green"] {
+        #expect(!Errand.maybe(said, app: app), "\(said)")
+    }
+}
+
+@Test func jobsRunInOrderAndCarryWhatWasSaid() async throws {
+    let errand = try #require(try Errand(reading: trip))
+    var got: [String] = [], shown: [[Errand.Line]] = []
+    let lines = await errand.run { shown.append($0) } one: { number, job in
+        got.append(job.words)
+        return job.place == .ask ? .got("the 9:40\none {4}") : .done("Proof \(number)")
+    }
+    #expect(got[2] == "Add an event: Flight to Paris, 3 March 2027 at the 9:40 one 4" && got[4].hasSuffix("flight the 9:40 one 4"))
+    #expect(lines.allSatisfy { $0.state == .done } && lines[1].proof?.hasPrefix("You said") == true && lines[2].words == got[2])
+    #expect(shown.first?.allSatisfy { $0.state == .waiting } == true && shown.contains { $0[2].state == .going && $0[3].state == .waiting })
+    #expect(Errand.ending(lines) == ("All 5 steps are done", true))
+}
+
+@Test func oneThatFailsTakesOnlyThoseThatNeedIt() async throws {
+    let errand = try #require(try Errand(reading: trip))
+    let lines = await errand.run { _ in } one: { _, job in job.place == .ask ? .left("No answer") : .done("ok") }
+    #expect(lines.map(\.state) == [.done, .left, .left, .done, .left] && lines[2].proof == "It needs step 2")
+    #expect(Errand.ending(lines) == ("2 of 5 steps are done. I left out 3", false))
+    let other = await errand.run { _ in } one: { number, job in
+        if number == 4 { throw ErrandRefused(description: "I couldn't find the box.") }
+        return .got("9:40")
+    }
+    #expect(other.map(\.state) == [.done, .done, .done, .failed, .done])
+    #expect(Errand.ending(other).words == "4 of 5 steps are done. In Notes, make a note: Paris, 3 to 7 March didn't work: I couldn't find the box")
+}
+
+@Test func aNoToTheMessageIsNoFailure() async throws {
+    let errand = try #require(try Errand(reading: trip))
+    let lines = await errand.run { _ in } one: { number, _ in number == 5 ? .left("You said no") : .got("9:40") }
+    let end = Errand.ending(lines)
+    #expect(end.went && end.words == "4 of 5 steps are done. I left out one: Tell Maya: I land in Paris on 3 March, flight 9:40")
+}
+
+@Test func stopEndsTheWholeList() async throws {
+    let errand = try #require(try Errand(reading: trip))
+    let work = Task {
+        await errand.run { _ in } one: { number, _ in
+            if number == 3 { withUnsafeCurrentTask { $0?.cancel() } }
+            return .got("9:40")
+        }
+    }
+    let lines = await work.value
+    // The one that was going had already ended.
+    #expect(lines.map(\.state) == [.done, .done, .done, .left, .left] && lines[4].proof == "Stopped" && !Errand.ending(lines).went)
+}
+
+@Test func theSameWordsNeedNoAI() throws {
+    let morning = Errand([.init(.app("Music"), "Play my focus playlist"), .init(.app("Clock"), "Set a timer for 25 minutes")])
+    var known = Errands()
+    let isKept = known.learn("Start my work day", morning)
+    #expect(isKept && known.find("hey Friday, start my work day!") == morning && known.find("start my day") == nil)
+    // These mean something else the next time.
+    let others = [known.learn("plan tomorrow", morning), known.learn("tell her I'm late and open Slack", morning), known.learn("plan the party", Errand([.init(.app("Calendar"), "Add an event: Party, 3 March 2027")]))]
+    #expect(others == [false, false, false])
+    let again = known.learn("Hey Friday start my work day", Errand([morning.jobs[0]]))
+    #expect(again && known.list.count == 1)
+}

@@ -141,7 +141,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private func refreshLearned() {
         let tasks = ((try? store.tasks()) ?? SavedTasks()).list.enumerated().map { Learned(id: "task \($0)", words: $1.words, app: $1.app) }
         let recipes = ((try? store.recipes()) ?? Recipes()).list.enumerated().map { Learned(id: "recipe \($0)", words: $1.shown, app: $1.app) }
-        model.learned = tasks + recipes
+        let lists = ((try? store.errands()) ?? Errands()).list.enumerated().map { Learned(id: "list \($0)", words: $1.words, app: "Several apps") }
+        model.learned = lists + tasks + recipes
     }
 
     // MARK: What the windows ask for
@@ -158,6 +159,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             guard let self else { return }
             try? store.save(SavedTasks())
             try? store.save(Recipes())
+            try? store.save(Errands())
             refreshLearned()
         }
         model.act.clearHistory = { [weak self] in
@@ -513,6 +515,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.said = said
         replied = nil
         model.steps = []
+        model.list = []
         model.answer = nil
         model.next = "Getting ready"
         show(.thinking(said))
@@ -533,7 +536,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         let you = Engine.You(
             tell: { event in Task { @MainActor in self.happened(event, since: began) } },
             agree: { question in await self.ask(question) },
-            answer: { question in await self.askWords(question) })
+            answer: { question in await self.askWords(question) },
+            choose: { question in await self.askWords(question, patience: 75) })
         let task = Task {
             let result = await engine.perform(said, stop: stop, with: you)
             self.ended(result.outcome, app: result.app, said: said, seconds: Date().timeIntervalSince(began))
@@ -579,25 +583,36 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
     private func happened(_ event: Engine.Event, since began: Date) {
         guard work != nil else { return }
+        // The pill says which line of the list it is on, all the time.
+        let line = model.list.first { $0.state == .going }, over = model.list.count(where: \.isOver)
+        func busy(_ words: String) { show(.working(line.map { "\($0.place): \(words)" } ?? words, proven: over, of: max(1, model.list.count))) }
         switch event {
+        case .list(let lines):
+            tellPhone { .list(id: $0, lines) }
+            let old = line?.id
+            model.list = lines
+            guard let now = lines.first(where: { $0.state == .going }), now.id != old else { return }
+            model.steps = []
+            model.next = now.words
+            show(.working("\(now.place): \(now.words)", proven: lines.count(where: \.isOver), of: lines.count))
         case .opening(let app):
             model.next = "Opening \(app)"
             tellPhone { .doing(id: $0, "Opening \(app)") }
-            show(.working("Opening \(app)", proven: 0, of: 1))
+            if line == nil { show(.working("Opening \(app)", proven: 0, of: 1)) }
         case .thinking:
             model.next = "Thinking"
             tellPhone { .doing(id: $0, "Thinking") }
-            show(.thinking(replied ?? model.said))
+            if line == nil { show(.thinking(replied ?? model.said)) }
         case .looking(let app):
             model.next = "Looking at \(app)"
             tellPhone { .doing(id: $0, "Looking at \(app)") }
-            show(.working("Looking at \(app)", proven: 0, of: 1))
+            busy("Looking at \(app)")
         case .step(let words, let proven, let all):
             tellPhone { .step(id: $0, words) }
             let before = model.steps.map(\.seconds).reduce(0, +)
             model.steps.append(.init(id: model.steps.count, words: words, seconds: max(0, Date().timeIntervalSince(began) - before)))
             model.next = proven < all ? "Next step" : "Checking"
-            show(.working(words, proven: proven, of: all))
+            line == nil ? show(.working(words, proven: proven, of: all)) : busy(words)
         case .learned: refreshLearned()
         case .way(let one): way = one
         }
@@ -743,7 +758,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         go.resume(returning: agreed)
     }
 
-    private func askWords(_ question: String) async -> String? {
+    /// `patience`: how long it listens for you to begin.
+    private func askWords(_ question: String, patience: Double = 12) async -> String? {
         model.missing = question
         wordsNumber += 1
         tellPhone { .missing(id: $0, question: wordsNumber, question) }
@@ -751,10 +767,10 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         let said = await withCheckedContinuation { (go: CheckedContinuation<String?, Never>) in
             guard work != nil else { return go.resume(returning: nil) }
             words = go
-            if forPhone == nil, bySpeech, hearsYou { return hear(question, aloud: shouldSpeak) }
+            if forPhone == nil, bySpeech, hearsYou { return hear(question, aloud: shouldSpeak, patience: patience) }
             // You typed, so it doesn't start to listen by itself. Asked for on the iPhone, it is answered there, or here.
             show(.asking(question, message: forPhone != nil ? "Your iPhone asks you too" : hearsYou ? "Press Answer and say it, or type it in the menu bar" : "", yes: "Answer"))
-            leaveLater()
+            leaveLater(after: max(90, patience * 3))
             if forPhone == nil, !hearsYou { open(.home) }
         }
         hearing?.cancel()
@@ -769,14 +785,14 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     /// Asks on the pill and listens there. Nothing opens, and nothing has to be pressed.
-    private func hear(_ question: String, aloud: Bool) {
+    private func hear(_ question: String, aloud: Bool, patience: Double = 12) {
         hearing?.cancel()
         talk.stopListening()
-        leaveLater()
+        leaveLater(after: max(90, patience * 3))
         let mine = wordsNumber
         show(.needing(question, isListening: !aloud))
         hearing = Task {
-            let ask = AskAloud(patience: pretend?.patience ?? 12, show: { [weak self] isListening in
+            let ask = AskAloud(patience: pretend?.patience ?? patience, show: { [weak self] isListening in
                 guard let self, !Task.isCancelled, words != nil, mine == wordsNumber else { return }
                 if isListening { ring(.listen) }
                 show(.needing(question, isListening: isListening))
@@ -790,10 +806,10 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     /// Nobody waits for ever.
-    private func leaveLater() {
+    private func leaveLater(after seconds: Double) {
         leaving?.cancel()
         leaving = Task {
-            try? await Task.sleep(for: .seconds(90))
+            try? await Task.sleep(for: .seconds(seconds))
             if !Task.isCancelled { reply(nil) }
         }
     }
@@ -980,6 +996,10 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             guard var tasks = try? store.tasks() else { return }
             _ = tasks.forget(place + 1)
             try? store.save(tasks)
+        } else if one.id.hasPrefix("list") {
+            guard var lists = try? store.errands() else { return }
+            lists.forget(place)
+            try? store.save(lists)
         } else {
             guard var recipes = try? store.recipes() else { return }
             recipes.forget(place)

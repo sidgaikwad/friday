@@ -16,6 +16,8 @@ public struct Engine: Sendable {
         case learned(String)
         /// How it is being done. The last one counts.
         case way(Approach)
+        /// Something in several apps: the whole list, each time a line of it changes. Steps then belong to the line that is going.
+        case list([Errand.Line])
     }
 
     public enum Outcome: Equatable, Sendable {
@@ -36,9 +38,13 @@ public struct Engine: Sendable {
         public var agree: @Sendable (Question) async -> Bool
         /// A question about something that is missing. `nil`: no answer.
         public var answer: @Sendable (String) async -> String?
+        /// The same, for something you want to look at first, such as flights on a page. It waits longer.
+        public var choose: @Sendable (String) async -> String?
 
-        public init(tell: @escaping @Sendable (Event) -> Void, agree: @escaping @Sendable (Question) async -> Bool, answer: @escaping @Sendable (String) async -> String?) {
-            (self.tell, self.agree, self.answer) = (tell, agree, answer)
+        public init(
+            tell: @escaping @Sendable (Event) -> Void, agree: @escaping @Sendable (Question) async -> Bool, answer: @escaping @Sendable (String) async -> String?, choose: (@Sendable (String) async -> String?)? = nil
+        ) {
+            (self.tell, self.agree, self.answer, self.choose) = (tell, agree, answer, choose ?? answer)
         }
     }
 
@@ -59,6 +65,12 @@ public struct Engine: Sendable {
 
     /// A test puts its own here, so that no browser opens.
     var openSite: @Sendable (Site, [InstalledApp], Set<String>) async throws -> String
+
+    /// How long a page gets before it is looked at.
+    var pageLoads = Duration.seconds(4)
+
+    /// A test puts its own here, so that no app opens.
+    var oneApp: (@Sendable (_ words: String, _ app: InstalledApp, _ yours: String, _ you: You) async throws -> Outcome)?
 
     /// A test puts its own here, so that no picture is taken.
     var frontWindow: @Sendable (Set<String>) async throws -> FrontWindow = { try await FrontWindow.now(blocked: $0) }
@@ -98,8 +110,11 @@ public struct Engine: Sendable {
         let installed = InstalledApp.all()
         let quick = Quick.read(said, apps: installed.map(\.name))
         let looks = quick == nil && Glance.asked(said)
-        let known = quick == nil && !looks ? Self.app(for: said, among: installed) : nil
-        if quick == nil, known == nil, !looks, let reply = SmallTalk.reply(to: said) { return (.answered(reply, usedAI: false), "") }
+        // If it may need several apps, the AI says which. A list that worked before is known already.
+        let old = quick == nil && !looks ? (try? store.errands())?.find(said) : nil
+        let isSeveral = old != nil || quick == nil && !looks && Errand.maybe(said) { Self.app(for: $0, among: installed)?.name }
+        let known = quick == nil && !looks && !isSeveral ? Self.app(for: said, among: installed) : nil
+        if quick == nil, !isSeveral, known == nil, !looks, let reply = SmallTalk.reply(to: said) { return (.answered(reply, usedAI: false), "") }
 
         let task = Mutex<Task<Outcome, Never>?>(nil)
         let watch = UserWatch(stop) { task.withLock { $0?.cancel() } }
@@ -121,24 +136,38 @@ public struct Engine: Sendable {
             defer { if mouseStops, moves.withLock({ $0 }) { watch.takeMouse() } }
             return await you.answer(question)
         }
+        asked.choose = { question in
+            watch.giveMouse()
+            defer { if mouseStops, moves.withLock({ $0 }) { watch.takeMouse() } }
+            return await you.choose(question)
+        }
         let yours = asked, used = Mutex(known?.name ?? "")
         let work = Task.detached { () -> Outcome in
             do {
                 if let quick { return try await perform(quick, among: installed, stop: stop, with: yours) }
                 if looks { return try await look(said, with: yours) }
+                let takeMouse: @Sendable () -> Void = {
+                    moves.withLock { $0 = true }
+                    if mouseStops { watch.takeMouse() }
+                }
+                func several(_ errand: Errand, _ words: String) async throws -> Outcome {
+                    used.withLock { $0 = errand.apps.joined(separator: ", ") }
+                    return try await perform(errand, for: words, knownAs: words == said ? said : nil, usedAI: old == nil, among: installed, stop: stop, takeMouse: takeMouse, with: yours)
+                }
+                if let old { return try await several(old, said) }
                 var words = said, app = known
                 if app == nil {
                     switch try await route(said, among: installed, with: yours) {
                     case .end(let outcome): return outcome
                     case .app(let found, let all): (app, words) = (found, all)
+                    case .several(let errand, let all): return try await several(errand, all)
                     }
                 }
                 guard let app else { return .cannot("I can't find that app on this Mac") }
                 used.withLock { $0 = app.name }
                 guard !blocked.contains(app.bundleID) else { return .cannot("You told me to leave \(app.name) alone") }
                 you.tell(.opening(app.name))
-                moves.withLock { $0 = true }
-                if mouseStops { watch.takeMouse() }
+                takeMouse()
                 return try await run(words, in: app, stop: stop, with: yours)
             } catch is CancellationError { return .stopped("Stopped") } catch let why as QuickTrouble { return .cannot("\(why)") } catch let why as PlanRefused {
                 return .cannot("The AI's plan isn't one I can follow, so nothing was done. \(why)")
@@ -151,6 +180,8 @@ public struct Engine: Sendable {
         if let why = stop.why {
             switch outcome {
             case .done, .answered: break
+            // What a list got done before that isn't lost.
+            case .stopped(let words) where words.hasPrefix(Self.stopped): return (.stopped("Stopped: \(why). \(words.dropFirst(Self.stopped.count))"), app)
             default: return (.stopped("Stopped: \(why)"), app)
             }
         }
@@ -184,6 +215,7 @@ public struct Engine: Sendable {
         case end(Outcome)
         /// The app, and your words with what you added.
         case app(InstalledApp, String)
+        case several(Errand, String)
     }
 
     func route(_ said: String, among installed: [InstalledApp], with you: You) async throws -> Way {
@@ -206,6 +238,8 @@ public struct Engine: Sendable {
             case .app(let name):
                 guard let app = Self.called(name, among: installed) else { return .end(.cannot("That needs \(name), and I can't find it on this Mac")) }
                 return .app(app, ([said] + exchanges.map(\.answer)).joined(separator: "\n"))
+            case .several(let errand): return .several(errand, ([said] + exchanges.map(\.answer)).joined(separator: "\n"))
+            case .muddled(let why): return .end(.cannot("Nothing was done: \(why)"))
             case .need(let missing):
                 guard exchanges.count < 2, let more = await you.answer(missing) else { return .end(.unanswered(missing)) }
                 // Often only the app was missing, and then there is no need to ask the AI again.
@@ -213,6 +247,90 @@ public struct Engine: Sendable {
                 exchanges.append(.init(question: missing, answer: more))
             }
         }
+    }
+
+    // MARK: Several apps, one after the other
+
+    private static let stopped = "Stopped. "
+
+    /// `said`: your own words. What a job may do comes from them and your answers, never from the AI's words for the job.
+    func perform(
+        _ errand: Errand, for said: String, knownAs: String?, usedAI: Bool, among installed: [InstalledApp], stop: StopSignal, takeMouse: @escaping @Sendable () -> Void, with you: You
+    ) async throws -> Outcome {
+        let yours = Mutex(said), lines = Mutex(errand.lines), saidNo = Mutex(false)
+        var inside = you
+        // The list knows how far everything is. The steps of one app don't.
+        inside.tell = { event in
+            switch event {
+            case .step(let words, _, _): lines.withLock { all in you.tell(.step(words, proven: all.count { $0.state == .done }, of: all.count)) }
+            // How one of the jobs was done says little about the whole.
+            case .way: break
+            default: you.tell(event)
+            }
+        }
+        inside.agree = { question in
+            let agreed = await you.agree(question)
+            if !agreed { saidNo.withLock { $0 = true } }
+            return agreed
+        }
+        // What you add belongs to your words, also for the jobs after this one.
+        let keep: @Sendable (String?) -> String? = { answer in
+            if let answer { yours.withLock { $0 += "\n" + answer } }
+            return answer
+        }
+        inside.answer = { keep(await you.answer($0)) }
+        inside.choose = { keep(await you.choose($0)) }
+        let asking = inside
+        var pageOpened = false, sent = (try? String(contentsOf: store.lastSent, encoding: .utf8)) ?? ""
+        let end = await errand.run { all in
+            lines.withLock { $0 = all }
+            you.tell(.list(all))
+        } one: { _, job in
+            saidNo.withLock { $0 = false }
+            defer {
+                if case .site = job.place { pageOpened = true } else { pageOpened = false }
+                // You can read everything that went to the AI, not only the last of it.
+                if let new = try? String(contentsOf: store.lastSent, encoding: .utf8), new != sent {
+                    sent += "\n\n" + new
+                    try? store.save(Data(sent.utf8), store.lastSent)
+                }
+            }
+            let outcome: Outcome
+            do {
+                switch job.place {
+                case .ask: return await asking.choose(job.words).map { .got($0) } ?? .left("No answer")
+                case .site(let address):
+                    guard let url = Site.address(address) else { return .failed("I don't know that website") }
+                    outcome = .done(try await openSite(Site(url: url, name: url.host() ?? address), installed, blocked), usedAI: false)
+                case .look:
+                    if pageOpened { try await Task.sleep(for: pageLoads) }
+                    outcome = try await look(job.words, asksFirst: true, with: asking)
+                case .app(let name):
+                    guard let app = Self.called(name, among: installed) else { return .failed("I can't find \(name) on this Mac") }
+                    guard !blocked.contains(app.bundleID) else { return .failed("You told me to leave \(app.name) alone") }
+                    takeMouse()
+                    let words = yours.withLock { $0 }
+                    outcome = if let oneApp { try await oneApp(job.words, app, words, asking) } else { try await run(job.words, in: app, allowedBy: words, stop: stop, with: asking) }
+                }
+            } catch let why as PlanRefused { return .failed("The AI's plan isn't one I can follow. \(why)") }
+            // Esc and the mouse end everything, not only this one.
+            if stop.why != nil { throw CancellationError() }
+            switch outcome {
+            case .done(let words, _): return .done(words)
+            case .answered(let words, _): return .got(words)
+            case .unanswered: return .left("No answer")
+            case .stopped(let why): return saidNo.withLock { $0 } ? .left("You said no") : .failed(why)
+            case .cannot(let why): return .failed(why)
+            }
+        }
+        let (words, went) = Errand.ending(end)
+        if Task.isCancelled || stop.why != nil { return .stopped(Self.stopped + words) }
+        guard went else { return .stopped(words) }
+        if learns, let knownAs, end.allSatisfy({ $0.state == .done }), var known = try? store.errands(), known.learn(knownAs, errand) {
+            try? store.save(known)
+            you.tell(.learned(knownAs))
+        }
+        return .done(words, usedAI: usedAI)
     }
 
     // MARK: Looking at your screen
@@ -246,13 +364,14 @@ public struct Engine: Sendable {
         return installed.first { plain($0.name) == wanted } ?? installed.first { plain($0.name) == wanted + "app" || "apple" + plain($0.name) == wanted }
     }
 
-    private func run(_ said: String, in app: InstalledApp, stop: StopSignal, with you: You) async throws -> Outcome {
+    /// `allowedBy`: your own words, if `said` is only the AI's cut of them.
+    private func run(_ said: String, in app: InstalledApp, allowedBy yours: String? = nil, stop: StopSignal, with you: You) async throws -> Outcome {
         if let known = Prepared.all.first(where: { $0.guide.app == app.name }) {
             if Self.onlyOpens(said, app.name) {
                 try await AppHands(known.app, at: app.url, stop: stop).open(app.name)
                 return .done("\(app.name) is open", usedAI: false)
             }
-            return try await runPrepared(said, known, at: app.url, stop: stop, with: you)
+            return try await runPrepared(said, known, at: app.url, allowedBy: yours, stop: stop, with: you)
         }
         guard let allowed = AllowedApp.other(app) else { return .cannot("I never touch \(app.name)") }
         if Self.onlyOpens(said, app.name) {
@@ -271,11 +390,12 @@ public struct Engine: Sendable {
         var repeats: Bool { guide.app != AppGuide.whatsapp.app }
     }
 
-    private func runPrepared(_ said: String, _ place: Prepared, at url: URL, stop: StopSignal, with you: You) async throws -> Outcome {
+    private func runPrepared(_ said: String, _ place: Prepared, at url: URL, allowedBy yours: String?, stop: StopSignal, with you: You) async throws -> Outcome {
         let name = place.guide.app
         let hands = AppHands(place.app, at: url, stop: stop)
         try await hands.open(name)
-        let tasks = place.repeats ? try? store.tasks() : nil
+        // A saved task takes its permit from the words it is asked with. The AI's words give none.
+        let tasks = place.repeats && yours == nil ? try? store.tasks() : nil
         var old: SavedTask?
         if let known = try await tasks?.find(said, app: name, in: hands) {
             you.tell(.way(.memory))
@@ -302,8 +422,8 @@ public struct Engine: Sendable {
                 exchanges.append(.init(question: missing, answer: more))
             case .plan(let plan):
                 // What you answered counts as your words too. The AI's question doesn't.
-                let yours = ([said] + exchanges.map(\.answer)).joined(separator: "\n")
-                let result = await run(plan, Permit(yourWords: yours, plan: plan, app: name), hands, with: you)
+                let words = ([yours ?? said] + exchanges.map(\.answer)).joined(separator: "\n")
+                let result = await run(plan, Permit(yourWords: words, plan: plan, app: name), hands, with: you)
                 if case .done = result, learns, exchanges.isEmpty, var tasks, let task = tasks.learn(said, plan: plan, app: name, replacing: old) {
                     try? store.save(tasks)
                     you.tell(.learned(task.words))

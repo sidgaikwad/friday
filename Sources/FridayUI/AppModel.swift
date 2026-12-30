@@ -329,6 +329,8 @@ public final class AppModel {
     public var said = ""
     public var steps: [Done] = []
     public var next: String?
+    /// Something in several apps: every line of it. The steps are then those of the line that is going.
+    public var list: [Errand.Line] = []
     public var question: Question?
     /// Something is missing, and Friday wants it in words.
     public var missing: String?
