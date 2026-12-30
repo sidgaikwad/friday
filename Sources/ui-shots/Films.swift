@@ -146,7 +146,7 @@ extension Shoot {
             autoreleasepool {
                 let renderer = ImageRenderer(content: BarView<EmptyView>(bar, glass: .drawn))
                 renderer.scale = scale
-                if let image = renderer.cgImage { film.add(CIImage(cgImage: image).solid()) }
+                if let image = renderer.cgImage { film.add(.solid(image)) }
             }
         }
         film.end()
@@ -175,7 +175,7 @@ extension Shoot {
         (round.center, round.radius0, round.radius1) = (CGPoint(x: 1080, y: 1080), 640, 1070)
         (round.color0, round.color1) = (CIColor.white, CIColor.clear)
         let mask = round.outputImage!.cropped(to: CGRect(x: 0, y: 0, width: 2160, height: 2160))
-        func whole(_ image: CGImage) -> CIImage { CIImage(cgImage: image).solid().applyingFilter("CIBlendWithAlphaMask", parameters: [kCIInputBackgroundImageKey: CIImage.empty(), kCIInputMaskImageKey: mask]) }
+        func whole(_ image: CGImage) -> CIImage { CIImage.solid(image).applyingFilter("CIBlendWithAlphaMask", parameters: [kCIInputBackgroundImageKey: CIImage.empty(), kCIInputMaskImageKey: mask]) }
         slow.begin()
         for i in 0..<length + over {
             autoreleasepool {

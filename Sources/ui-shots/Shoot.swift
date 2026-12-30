@@ -175,7 +175,7 @@ import SwiftUI
                 let renderer = ImageRenderer(content: BarView<EmptyView>(bar(states, voice: 0.6, seconds: 1.4), glass: .drawn))
                 renderer.scale = 9
                 guard let image = renderer.cgImage else { continue }
-                save(set, CIImage(cgImage: image).solid(), "pill-\(name)-clear", CGSize(width: image.width, height: image.height))
+                save(set, .solid(image), "pill-\(name)-clear", CGSize(width: image.width, height: image.height))
             }
         }
         // The night alone, to lay under everything.

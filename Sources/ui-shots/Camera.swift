@@ -47,6 +47,8 @@ let shelf = URL(filePath: ProcessInfo.processInfo.environment["FRIDAY_MEDIA"] ??
         let pages = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: page, kCVPixelBufferWidthKey as String: Int(box.width), kCVPixelBufferHeightKey as String: Int(box.height), kCVPixelBufferMetalCompatibilityKey as String: true,
         ])
+        // Safari may begin before all of it is there.
+        writer.shouldOptimizeForNetworkUse = page == kCVPixelFormatType_32BGRA
         writer.add(input)
         writer.startWriting()
         writer.startSession(atSourceTime: .zero)
@@ -61,8 +63,9 @@ let shelf = URL(filePath: ProcessInfo.processInfo.environment["FRIDAY_MEDIA"] ??
             guard let page else { continue }
             // As a screen shows it. The Mac's own "709" makes a dark sky three times too bright.
             for (key, value) in [(kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2), (kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_sRGB), (kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2)] { CVBufferSetAttachment(page, key, value, .shouldPropagate) }
-            CVBufferSetAttachment(page, kCVImageBufferAlphaChannelModeKey, reel.isStraight ? kCVImageBufferAlphaChannelMode_StraightAlpha : kCVImageBufferAlphaChannelMode_PremultipliedAlpha, .shouldPropagate)
             context.render(reel.isStraight ? picture.straight() : picture, to: page, bounds: box, colorSpace: reel.isStraight ? nil : CGColorSpace(name: CGColorSpace.sRGB)!)
+            // Only now: with this mark on it, Core Image would take the colours apart a second time.
+            CVBufferSetAttachment(page, kCVImageBufferAlphaChannelModeKey, reel.isStraight ? kCVImageBufferAlphaChannelMode_StraightAlpha : kCVImageBufferAlphaChannelMode_PremultipliedAlpha, .shouldPropagate)
             reel.pages.append(page, withPresentationTime: CMTime(value: CMTimeValue(count), timescale: CMTimeScale(Self.speed)))
         }
         count += 1
@@ -143,11 +146,12 @@ extension CIImage {
 
 extension CIImage {
     /// Light alone covers nothing, and a see-through picture would lose it. So it covers as much as it is bright.
-    func solid() -> CIImage {
-        applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1)]).applying(Self.cover)
+    /// This is done with the numbers as they are in the picture: made linear first, faint light gets a hard edge.
+    static func solid(_ picture: CGImage) -> CIImage {
+        let raw = CIImage(cgImage: picture, options: [.colorSpace: NSNull()])
+        return cover.apply(extent: raw.extent, arguments: [raw]) ?? raw
     }
-    private func applying(_ kernel: CIColorKernel) -> CIImage { kernel.apply(extent: extent, arguments: [self]) ?? self }
-    private static let cover = CIColorKernel(source: "kernel vec4 cover(__sample s) { float a = clamp(max(s.a, max(s.r, max(s.g, s.b))), 0.0, 1.0); return vec4(min(s.rgb, vec3(a)), a); }")!
+    private static let cover = CIColorKernel(source: "kernel vec4 cover(__sample s) { float a = clamp(max(s.a, max(s.r, max(s.g, s.b))), 0.0, 1.0); return a > 0.0 ? vec4(srgb_to_linear(s.rgb / a) * a, a) : vec4(0.0); }")!
 }
 
 extension CIImage {
