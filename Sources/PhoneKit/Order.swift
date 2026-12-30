@@ -80,6 +80,9 @@ public enum Order: Equatable, Sendable {
         }
     }
 
+    /// Whole days, if it starts at midnight and is that long.
+    public static func days(from date: Date, minutes: Int, calendar: Calendar = .current) -> Int? { minutes >= 1440 && minutes % 1440 == 0 && calendar.startOfDay(for: date) == date ? minutes / 1440 : nil }
+
     /// Another app comes up for it.
     var leaves: Bool {
         switch self {

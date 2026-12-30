@@ -688,6 +688,14 @@ private let trip = """
         let time = PhonePlan.clock(said)
         #expect(time?.hour == hour && time?.minute == minute, "\(said)")
     }
+    // "An hour before it leaves", also over midnight.
+    let early = PhonePlan.read(#"{"do":[{"act":"choose","ask":"Which?"},{"act":"remind","what":"Go","at":"\#(nextYear)-03-03T{1-60}"}]}"#, said: "x", hasMac: false)
+    guard case .fill(let go, _, .day) = early?.steps.last else { Issue.record("no gap"); return }
+    #expect(PhonePlan.fill(go, [1: "9:40"], said: "x", hasMac: false) == .order(.remind("Go", nine.addingTimeInterval(-3600))))
+    #expect(PhonePlan.fill(go, [1: "00:20"], said: "x", hasMac: false) == .order(.remind("Go", nine.addingTimeInterval(-37200))))
+    // Five days stay five days.
+    guard case .event(_, let from, let minutes) = PhonePlan.read(#"{"do":[{"act":"event","title":"Paris","at":"\#(nextYear)-03-03T00:00","minutes":7200}]}"#, said: "x", hasMac: false)?.steps.first else { Issue.record("no event"); return }
+    #expect(Order.days(from: from, minutes: minutes) == 5 && Order.event("Paris", from, minutes: minutes).line.words.contains("to") && Order.days(from: nine, minutes: 1440) == nil)
     // A gap for a question that isn't asked, or not yet, is no step.
     let wrong = PhonePlan.read(#"{"do":[{"act":"remind","what":"A {2}"},{"act":"choose","ask":"B?"},{"act":"timer","seconds":60},{"act":"remind","what":"C {3}"},{"act":"remind","what":"D {2}"}]}"#, said: "x", hasMac: false)
     #expect(wrong?.lost == 2 && wrong?.numbers == [2, 3, 5])

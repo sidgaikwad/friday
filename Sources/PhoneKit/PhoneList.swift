@@ -83,7 +83,10 @@ extension Order {
         func line(_ order: Order, _ clock: Clock) -> (String, String) {
             switch order {
             case .remind(let what, let date): ("Reminders", what + (date.map { ", " + when($0, clock) } ?? ""))
-            case .event(let title, let date, _): ("Calendar", "\(title), \(when(date, clock))")
+            case .event(let title, let date, let minutes):
+                if let days = Order.days(from: date, minutes: minutes), clock == .full {
+                    ("Calendar", "\(title), \(when(date, .day))" + (days == 1 ? "" : " to \(when(date.addingTimeInterval(Double(days - 1) * 86400 + 43200), .day))"))
+                } else { ("Calendar", "\(title), \(when(date, clock))") }
             case .move(let title, let date, _): ("Calendar", "Move \(title) to \(when(date, clock))")
             case .timer(let seconds): ("Timer", Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
             case .alarm(let date): ("Alarm", when(date, clock))

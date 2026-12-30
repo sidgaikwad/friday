@@ -22,7 +22,7 @@ public struct PhonePlan: Equatable, Sendable {
 
             These steps exist, and no others. Times look like 2026-12-31T09:00.
             {"act":"remind","what":"Buy milk","at":"TIME"}   without "at" it is only on the list. Also for notes and shopping lists, one step for each thing
-            {"act":"event","title":"Lunch with Sam","at":"TIME","minutes":60}
+            {"act":"event","title":"Lunch with Sam","at":"TIME","minutes":60}   a whole day starts at 00:00 and has 1440 minutes, three days have 4320
             {"act":"move","title":"Dentist","at":"TIME"}   an event that is already in the calendar
             {"act":"drop","kind":"timer|alarm|reminder|event","what":"Dentist"}   "what" may be "all"; leave it out for the only or last one
             {"act":"timer","seconds":600}   {"act":"alarm","at":"TIME"}
@@ -35,13 +35,13 @@ public struct PhonePlan: Equatable, Sendable {
             {"act":"light","on":true}   {"act":"battery"}
             {"act":"settings","page":"\(Order.SettingsPage.allCases.map(\.rawValue).joined(separator: "|"))"}   no app may switch these, so this only shows the page
             {"act":"shortcut","name":"Good Night"}   only if the user names a shortcut
-            {"act":"choose","ask":"Which flight do you want, and when does it leave?"}   asks the user in the middle of the list. In the text or time of a later step, {2} stands for what they answered to step 2, such as "at":"2027-05-05T{2}"
+            {"act":"choose","ask":"Which flight do you want, and when does it leave?"}   asks the user in the middle of the list. In the text or time of a later step, {2} stands for what they answered to step 2, such as "at":"2027-05-05T{2}". "2027-05-05T{2-60}" is 60 minutes before the time they said
             \(hasMac ? #"{"act":"mac","text":"make a note: buy milk"}   for things in apps or files on the user's Mac, or if they say so"# : "")
 
             Rules:
             - Do what the user means, with as many steps as it takes, in order. Leave "say" empty then: the phone itself says what was done. Never claim in "say" that something was done.
             - A bigger wish, such as a trip or a party, is one list: everything they asked for and what plainly belongs to it, and no more. At most 15 steps. An event or a reminder for each thing, and a message to somebody last. Never make up a time, a price, a name or a place that you don't know.
-            - "choose" only right after a step that shows them something to pick from, and only if a later step needs it. At most two. Nothing here can book, buy or pay: show the page, and leave that to the user.
+            - "choose" only right after a step that shows them something to pick from, and only if a later step needs it. At most two. Never put the answer into a message to somebody: it is said to you, not to them. Nothing here can book, buy or pay: show the page, and leave that to the user.
             - A question, or just talk: "do" is empty, and "say" is the answer. It is read out loud: one to three short, plain sentences, more only if they ask you to write or explain. No lists, no Markdown, no links. If you aren't sure of a fact, say so.
             - Anything that changes by the hour (weather, news, scores, prices): a "find" step on the Web.
             - If you can't do it with these steps, take the step that helps most, and say in one short sentence what is left to the user. Nothing here can switch settings, change the volume, press buttons in other apps, or read messages.
@@ -77,7 +77,9 @@ public struct PhonePlan: Equatable, Sendable {
 
     // MARK: Your answers in later steps
 
-    static func needs(_ text: String) -> [Int] { text.matches(of: /\{(\d{1,2})\}/).compactMap { Int($0.output.1) } }
+    /// {2}, or {2-60} for an hour before what you said.
+    private static var gap: Regex<(Substring, Substring, Substring?)> { /\{(\d{1,2})(?:-(\d{1,4}))?\}/ }
+    static func needs(_ text: String) -> [Int] { text.matches(of: gap).compactMap { Int($0.output.1) } }
 
     /// A step with a gap in it. `like` has something in each gap, so that it can be read like any other.
     private static func open(_ one: [String: Any]) -> (text: String, like: [String: Any], needs: [Int], clock: Order.Clock)? {
@@ -86,7 +88,7 @@ public struct PhonePlan: Equatable, Sendable {
         var clock = Order.Clock.full
         let like = one.reduce(into: [String: Any]()) { new, part in
             guard let text = part.value as? String, !needs(text).isEmpty else { return new[part.key] = part.value }
-            guard part.key == "at" else { return new[part.key] = text.replacing(/\{\d{1,2}\}/, with: "…") }
+            guard part.key == "at" else { return new[part.key] = text.replacing(gap, with: "…") }
             clock = text.contains("T") ? .day : .none
             new["at"] = clock == .day ? String(text.prefix { $0 != "T" }) + "T23:59" : "2999-01-01T12:00"
         }
@@ -101,18 +103,23 @@ public struct PhonePlan: Equatable, Sendable {
         for (key, value) in one {
             guard let words = value as? String, let first = needs(words).first else { continue }
             guard key == "at" else {
-                one[key] = words.replacing(/\{(\d{1,2})\}/) { Int($0.output.1).flatMap { known[$0] } ?? "" }
+                one[key] = words.replacing(gap) { Int($0.output.1).flatMap { known[$0] } ?? "" }
                 continue
             }
-            let answer = known[first] ?? ""
+            let answer = known[first] ?? "", before = words.firstMatch(of: gap)?.output.2.flatMap { Int($0) } ?? 0
+            var date: Date?
             if words.contains("T") {
                 guard let time = clock(answer) else { return .noTime }
-                one[key] = String(words.prefix { $0 != "T" }) + String(format: "T%02d:%02d", time.hour, time.minute)
+                let day = words.prefix { $0 != "T" }.split(separator: "-").compactMap { Int($0) }
+                guard day.count == 3 else { return .wrong }
+                date = calendar.date(from: DateComponents(year: day[0], month: day[1], day: day[2], hour: time.hour, minute: time.minute))
             } else {
                 guard let when = When.read(answer, now: now, calendar: calendar), when.hasTime else { return .noTime }
-                let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: when.date)
-                one[key] = String(format: "%04d-%02d-%02dT%02d:%02d", parts.year!, parts.month!, parts.day!, parts.hour!, parts.minute!)
+                date = when.date
             }
+            guard let date = date.flatMap({ calendar.date(byAdding: .minute, value: -before, to: $0) }) else { return .wrong }
+            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+            one[key] = String(format: "%04d-%02d-%02dT%02d:%02d", parts.year!, parts.month!, parts.day!, parts.hour!, parts.minute!)
         }
         return step(one, said, now, calendar, hasMac) { ($0 as? String).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 } }.map(Filled.order) ?? .wrong
     }
@@ -140,7 +147,7 @@ public struct PhonePlan: Equatable, Sendable {
         switch text("act") {
         // A time that can't be read must not become a reminder without one.
         case "remind": return text("what").flatMap { what in text("at") == nil ? .remind(what, nil) : time().map { .remind(what, $0) } }
-        case "event": guard let title = text("title"), let at = time() else { return nil }; return .event(title, at, minutes: min(1440, max(5, number("minutes") ?? 60)))
+        case "event": guard let title = text("title"), let at = time() else { return nil }; return .event(title, at, minutes: min(43200, max(5, number("minutes") ?? 60)))
         case "move": guard let title = text("title"), let at = time() else { return nil }; return .move(title, at, hasTime: true)
         case "drop": return Order.Kind(rawValue: text("kind") ?? "").map { .drop($0, text("what")) }
         case "timer": return number("seconds").flatMap { (1...86400).contains($0) ? .timer(seconds: $0) : nil }
