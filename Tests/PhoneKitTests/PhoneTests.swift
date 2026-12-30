@@ -708,6 +708,8 @@ private let trip = """
     #expect(one.hands.did == ["event Paris 60", "remind Pack for Paris"] && one.hands.opened.count == 1 && one.hands.opened[0].contains("google.com/search"))
     #expect(first.answer == "3 of 6 steps are done. Have a look, and then come back to me." && first.ending == .done)
     #expect(first.list?.map(\.state) == [.done, .waiting, .waiting, .done, .done, .waiting] && first.list?[2].place == "Calendar")
+    // The screen shows the list, so beside it stands only what isn't in it.
+    #expect(first.aside == "Have a look, and then come back to me.")
     one.phone.cameBack()
     await one.until { one.phone.missing != nil }
     #expect(one.phone.missing == "Which flight, and when does it leave?" && one.phone.turns.count == 1 && one.phone.turns[0].ending == .going)
@@ -718,6 +720,7 @@ private let trip = """
     #expect(last.list?.allSatisfy { $0.state == .done } == true && last.list?[1].proof == "You said the 9:40 with Air France")
     // The message is only written, and its line says so.
     #expect(last.list?.compactMap(\.yours) == ["You press send"] && last.list?.last?.yours != nil)
+    #expect(last.aside == nil)
     // It never says that the message is sent.
     #expect(last.answer == "All 6 steps are done. Your message to Mum is written in WhatsApp. You press send." && last.ending == .done)
     #expect(one.phone.history.count == 1 && one.phone.history[0] == last)

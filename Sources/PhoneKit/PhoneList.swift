@@ -15,6 +15,8 @@ struct PhoneList {
     var came: [(words: String, ending: Turn.Ending)] = []
     /// What you must hear even if the list is long: an answer, or that you press send yourself.
     var notes: [String] = []
+    /// Those of them that are answers, so they stand in no line of the list.
+    var answers: [String] = []
     let lost: Int
     /// Long enough to be shown as a list.
     let isLong: Bool
@@ -25,7 +27,7 @@ struct PhoneList {
         waiting = orders.enumerated().map { Step(number: numbers.isEmpty ? $0 + 1 : numbers[$0], order: $1) }
         lines = waiting.map { let (place, words) = $0.order.line; return Errand.Line(id: $0.number, place: place, words: words, yours: $0.order.isYoursToSend ? "You press send" : nil) }
         isLong = orders.count > 3 || orders.contains { if case .choose = $0 { true } else { false } }
-        if let first { came = [(first, .answered)]; notes = [first] }
+        if let first { came = [(first, .answered)]; (notes, answers) = ([first], [first]) }
     }
 
     /// What can be done now. Another app comes last, because Friday can't go on behind it.
@@ -52,11 +54,18 @@ struct PhoneList {
         if let words { lines[place].words = words }
     }
 
+    /// Beside the list on the screen: only what isn't in it.
+    var aside: String? {
+        let all = answers + missed + more
+        return isLong && !all.isEmpty ? all.map(Self.sentence).joined(separator: " ") : nil
+    }
+    private static func sentence(_ words: String) -> String { words.trimmingCharacters(in: CharacterSet(charactersIn: " .")).sentence + (words.hasSuffix("?") ? "" : ".") }
+    private var more: [String] { isOver ? [] : [asksNext ? "Have a look, and then come back to me." : "Come back to me for the rest."] }
+    private var missed: [String] { lost == 0 ? [] : [lost == 1 ? "One part of it I can't do." : "\(lost) parts of it I can't do."] }
+
     /// What is said now, and whether all is well.
     func ending() -> (words: String, ending: Turn.Ending) {
-        func sentence(_ words: String) -> String { words.trimmingCharacters(in: CharacterSet(charactersIn: " .")).sentence + (words.hasSuffix("?") ? "" : ".") }
-        let more = isOver ? [] : [asksNext ? "Have a look, and then come back to me." : "Come back to me for the rest."]
-        let missed = lost == 0 ? [] : [lost == 1 ? "One part of it I can't do." : "\(lost) parts of it I can't do."]
+        let sentence = Self.sentence
         let isBad = came.contains { $0.ending == .failed } || lost > 0
         guard isLong else {
             return ((came.map { sentence($0.words) } + missed + more).joined(separator: " "), isBad ? .failed : came.contains { $0.ending == .done } ? .done : .answered)

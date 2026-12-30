@@ -13,6 +13,7 @@ public final class FloatingStar: NSObject, @preconcurrency AVPictureInPictureCon
     @MainActor @Observable final class Sight {
         var glance = StarGlance.ready
         var words: String?
+        var trail: Trail?
     }
 
     private let phone: Phone, sight = Sight()
@@ -50,7 +51,7 @@ public final class FloatingStar: NSObject, @preconcurrency AVPictureInPictureCon
     }
 
     private func follow() {
-        withObservationTracking { _ = (phone.glance, phone.glanceWords, phone.settings.starFromBottom) } onChange: { [weak self] in Task { @MainActor in self?.follow() } }
+        withObservationTracking { _ = (phone.glance, phone.glanceWords, phone.trail, phone.settings.starFromBottom) } onChange: { [weak self] in Task { @MainActor in self?.follow() } }
         update()
     }
 
@@ -67,8 +68,8 @@ public final class FloatingStar: NSObject, @preconcurrency AVPictureInPictureCon
     }
 
     private func show(_ glance: StarGlance, _ words: String?) {
-        (sight.glance, sight.words) = (glance, words)
-        let size = [.done, .failed, .asking, .listening].contains(glance) && (words?.count ?? 0) > 60 ? Self.high : Self.slim
+        (sight.glance, sight.words, sight.trail) = (glance, words, phone.trail)
+        let size = sight.trail != nil && GlanceTrip.fits(glance) ? [.done, .failed].contains(glance) ? Self.high : Self.slim : [.done, .failed, .asking, .listening].contains(glance) && (words?.count ?? 0) > 60 ? Self.high : Self.slim
         if inside.preferredContentSize != size { inside.preferredContentSize = size }
     }
 
@@ -99,7 +100,7 @@ private struct FloatingPill: View {
         TimelineView(.animation(paused: !moves)) { time in
             let now = time.date.timeIntervalSinceReferenceDate
             // Friday draws every picture here itself, so the star can really turn.
-            GlancePill(sight.glance, words: sight.words, turns: moves ? Int(now) : 0, form: .window, angle: moves ? (now * 70).truncatingRemainder(dividingBy: 360) : 0)
+            GlancePill(sight.glance, words: sight.words, trail: sight.trail, turns: moves ? Int(now) : 0, form: .window, angle: moves ? (now * 70).truncatingRemainder(dividingBy: 360) : 0)
         }
         .environment(\.colorScheme, .dark)
     }

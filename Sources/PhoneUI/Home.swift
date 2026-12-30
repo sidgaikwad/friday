@@ -109,7 +109,7 @@ struct Home: View {
             ZStack {
                 // The pill opens from the star, and folds back into it.
                 bigStar(150).scaleEffect(inPill ? 0.35 : 1).opacity(inPill ? 0 : 1).allowsHitTesting(!inPill).accessibilityHidden(inPill)
-                PhonePill(state: inPill ? pill : .hidden, light: theme.light, voice: phone.voice) { phone.stop() }
+                PhonePill(state: inPill ? pill : .hidden, trail: phone.trail, light: theme.light, voice: phone.voice) { phone.stop() }
             }
             .frame(maxWidth: .infinity).frame(height: 150).padding(.top, -26).padding(.bottom, -24)
             .animation(calm ? nil : .spring(duration: 0.4, bounce: 0), value: inPill)
@@ -203,8 +203,8 @@ struct TurnView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 44)
             }
             if let list = turn.list {
-                JobTable(list, now: turn.steps.last, isNarrow: true).background(theme.card, in: .rect(cornerRadius: 22, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(theme.line, lineWidth: 1) }
+                ListCard(list, now: turn.steps.last, isOver: turn.ending != .going, isPhone: true)
+                    .glassy(.rect(cornerRadius: 26, style: .continuous))
             } else if !turn.steps.isEmpty {
                 VStack(alignment: .leading, spacing: 7) {
                     ForEach(Array(turn.steps.enumerated()), id: \.offset) { _, step in Label(step, systemImage: "checkmark").font(.subheadline).foregroundStyle(theme.quiet).labelStyle(Step()) }
@@ -212,11 +212,12 @@ struct TurnView: View {
             }
             // While it goes on, the pill says what happens.
             if turn.ending != .going {
-                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                // The card says how it went, so only what isn't in it is left.
+                if turn.list != nil { if let aside = turn.aside { Arriving(aside, isNew: wasGoing).font(.body).foregroundStyle(theme.quiet).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) } } else { HStack(alignment: .firstTextBaseline, spacing: 9) {
                     if turn.ending != .answered { Image(systemName: turn.ending == .done ? "checkmark.circle.fill" : "exclamationmark.circle.fill").foregroundStyle(turn.ending == .done ? theme.good : theme.bad).accessibilityLabel(turn.ending == .done ? "Done" : "It didn't work") }
                     Arriving(turn.answer, isNew: wasGoing).font(.title3).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                 }
-                .transition(.identity)
+                .transition(.identity) }
                 HStack(spacing: 8) {
                     if let link = turn.link, let name = turn.linkName { small(name, "magnifyingglass") { phone.openLink(link) } }
                     if phone.canUndo == turn.id { small("Undo", "arrow.uturn.backward") { phone.undo() } }

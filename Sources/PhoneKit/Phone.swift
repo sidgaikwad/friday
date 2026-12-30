@@ -231,6 +231,9 @@ public final class Phone {
         return words.map { $0.count > 160 ? $0.prefix(159) + "\u{2026}" : $0 }
     }
 
+    /// The list it is on now, or that just ended: a star for each thing.
+    public var list: [Errand.Line]? { star == .hidden && offered == nil ? nil : turns.last { $0.list != nil && ($0.id == turns.last?.id || $0.ending == .going) }?.list }
+
     /// Something that only goes on from the front. The star asks for the tap, or else a note.
     private func offer(_ tap: String, note: String, _ goOn: String, or open: String) async -> String {
         if isCalled { comes = (tap, note); return "One moment." }
@@ -716,7 +719,7 @@ public final class Phone {
                 change(id) { $0.steps = [] }
                 line = (step.number, place, list.lines.count(where: \.isOver), list.lines.count)
                 update()
-                if list.isLong { show(.working("\(place): \(words)", proven: line!.over, of: line!.all)) }
+                if list.isLong { show(.working("\(place): \(list.lines.first { $0.id == step.number }?.title ?? words)", proven: line!.over, of: line!.all)) }
                 if case .choose(let question) = order {
                     list.known[step.number] = await choose(question)
                     try Task.checkCancellation()
@@ -732,13 +735,14 @@ public final class Phone {
             // Behind another app nothing opens, so it waits for your tap.
             let isWaiting = !isWrong && later?.line == step.number
             list.mark(step.number, isWrong ? .failed : isWaiting ? .waiting : .done, words)
-            if isWaiting || !isWrong && step.order.isWorthSaying { list.notes.append(words) }
+            if isWaiting || !isWrong && step.order.isWorthSaying { list.notes.append(words); if !isWaiting, !step.order.isYoursToSend { list.answers.append(words) } }
             if step.order.leaves, !isWrong { hasLeft = true }
             update()
         }
         (gathered, line) = (nil, nil)
         let (words, ending) = list.ending()
-        if !list.isOver { (list.date, list.notes) = (.now, []); rest = list }
+        change(id) { $0.aside = list.aside }
+        if !list.isOver { (list.date, list.notes, list.answers) = (.now, [], []); rest = list }
         end(id, words, ending)
     }
 
@@ -1070,7 +1074,7 @@ public final class Phone {
             guard gathered == nil else { return }
             let old = macList?.first { $0.state == .going }?.id
             change(onMac.turn) { $0.list = lines; if lines.first(where: { $0.state == .going })?.id != old { $0.steps = [] } }
-            if let now = lines.first(where: { $0.state == .going }) { show(.working("\(now.place): \(now.words)", proven: lines.count(where: \.isOver), of: lines.count)) }
+            if let now = lines.first(where: { $0.state == .going }) { show(.working("\(now.place): \(now.title)", proven: lines.count(where: \.isOver), of: lines.count)) }
         case .locked(let id) where id == onMac.id:
             if let think = onMac.think, let call { call.send(.think(id: id, system: think.system, prompt: think.prompt, png: nil)) } else { end(onMac.turn, "Your Mac is locked, so I can't use its apps", .failed); letGo() }
         case .agree(let id, let question, let title, let words, let yes) where id == onMac.id:
