@@ -112,11 +112,13 @@ extension Shoot {
             let start = Date.now
             switch name {
             case "mac-open": macOpen()
-            case "phone-trip": phoneTrip()
+            case "phone-trip": phone(name, "trip", from: 1.4)
+            // From the moment it is on the home screen.
+            case "phone-island": phone(name, "trip-away", from: 4.6)
             case "pill-trip": pill(.trip(), name)
             case "pill-message": pill(.message(), name)
             case "star": star()
-            case "themes": themes()
+            case "colors": colors()
             case "weather": weather()
             default: print("no film called \(name)"); continue
             }
@@ -166,7 +168,7 @@ extension Shoot {
         let window = Studio.window(Alone(side: side), CGSize(width: side, height: side), fine: 3, night: true)
         // Until the sparks are everywhere.
         wait(9)
-        let slow = Slow(window, each: 0.09), context = PhotoSet().context, film = Film("star", 2160, 2160, .clear, context: context)
+        let slow = Slow(window, each: 0.12), context = PhotoSet().context, film = Film("star", 2160, 2160, .clear, context: context)
         let length = 480, over = 75
         var first: [CIImage] = []
         // It must end before the edge of the picture.
@@ -215,14 +217,16 @@ extension Shoot {
                 book.screen.diffuse.contents = Stuff.flat(image)
                 let lit = FridayMocks.part(t, 2.1, 3.5)
                 book.screen.diffuse.intensity = lit
-                shine.light!.intensity = 420 * lit
+                shine.light!.intensity = 70 * lit
                 let open = mix(3, 104, FridayMocks.part(t, 0.3, 3.4))
                 book.lid.eulerAngles.x = -(open - 90) * .pi / 180
                 Stuff.move(book.shine, turn: mix(-0.5, 0.32, FridayMocks.part(t, 1.0, 4.4)) + 0.012 * t, much: 0.028)
                 // First from above and near, then in front of it, then slowly to the pill.
                 let a = FridayMocks.part(t, 0, 4.4), b = FridayMocks.part(t, 5.4, 9.4)
-                book.node.eulerAngles.y = mix(-0.55, 0, a)
-                look(set, from: SCNVector3(mix(-22, 0, a), mix(mix(54, 24, a), 15, b), mix(mix(150, 168, a), 98, b)), at: SCNVector3(0, mix(mix(1, 8.6, a), 6.4, b), mix(0, -7, b)), wide: 10.6)
+                let turn = mix(-0.55, 0, a), up = sin(min(open, 104) * .pi / 180)
+                book.node.eulerAngles.y = turn
+                // The middle of the thing stays in the middle of the picture, also while it grows.
+                look(set, from: SCNVector3(mix(-22, 0, a), mix(mix(50, 24, a), 13, b), mix(mix(158, 168, a), 76, b)), at: SCNVector3(8 * sin(turn), mix(0.4 + 8.4 * up, 4.9, b), mix(mix(2, 0, a), -7, b)), wide: 10.6)
                 let night = Night.behind(mix(0.07, 0.02, b), strong: 0.30 + 0.70 * lit)
                 film.add(photo(set, over: night.picture(wide.width, wide.height), floor: -1.02, mirror: 0.16 * (1 - b), seed: t))
             }
@@ -231,12 +235,12 @@ extension Shoot {
     }
 
     /// The iPhone turns in the light while you talk with it. Once on a night sky, and once with nothing behind it.
-    private static func phoneTrip() {
-        let set = PhotoSet(), play = Playback((ProcessInfo.processInfo.environment["FRIDAY_SCREENS"] ?? "") + "/trip.mov")
+    private static func phone(_ name: String, _ screens: String, from: Double) {
+        let set = PhotoSet(), play = Playback((ProcessInfo.processInfo.environment["FRIDAY_SCREENS"] ?? "") + "/\(screens).mov")
         let phone = PhoneModel(nil)
         set.stage.addChildNode(phone.node)
-        let film = Film("phone-trip", 3840, 2160, context: set.context), alone = Film("phone-trip-clear", 1620, 2160, .clear, context: set.context)
-        let from = 1.4, length = play.length - from - 0.1
+        let film = Film(name, 3840, 2160, context: set.context), alone = Film(name + "-clear", 1620, 2160, .clear, context: set.context)
+        let length = play.length - from - 0.1
         for i in 0..<Int(length * 60) {
             autoreleasepool {
                 let t = Double(i) / 60
@@ -259,7 +263,7 @@ extension Shoot {
     }
 
     /// Every colour, one opening out of the star of the one before.
-    private static func themes() {
+    private static func colors() {
         Desktop.standIn = .clear
         Watched.always = true
         let all = Palette.allCases, context = PhotoSet().context
@@ -269,7 +273,7 @@ extension Shoot {
             (model.settings.heyFriday, model.settings.weather) = (true, .none)
             return Slow(Studio.window(Framed { MainWindow(model) }, size, fine: fine, night: true), each: 0.17)
         }
-        let film = Film("themes", 3840, 2160, context: context)
+        let film = Film("colors", 3840, 2160, context: context)
         let put = CGAffineTransform(translationX: (3840 - 2880) / 2, y: (2160 - (size.height * fine).rounded()) / 2)
         let star = CGPoint(x: 480 + 0.61 * 2880, y: 1080 + 0.115 * 2160)
         let one = slow[0]

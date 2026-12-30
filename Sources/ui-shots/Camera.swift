@@ -4,6 +4,7 @@ import CoreImage.CIFilterBuiltins
 import FridayUI
 import StarUI
 import SwiftUI
+import VideoToolbox
 
 /// Where finished pictures and films go: beside the code, because they are far too big for it.
 let shelf = URL(filePath: ProcessInfo.processInfo.environment["FRIDAY_MEDIA"] ?? ".build/media")
@@ -13,52 +14,68 @@ let shelf = URL(filePath: ProcessInfo.processInfo.environment["FRIDAY_MEDIA"] ??
     enum Kind {
         /// Ten bits for each colour, so that a dark sky has no steps in it.
         case full
-        /// See-through where nothing is.
+        /// See-through where nothing is: one film to work with, and one that Safari plays.
         case clear
     }
-    private let writer: AVAssetWriter, input: AVAssetWriterInput, frames: AVAssetWriterInputPixelBufferAdaptor, context: CIContext, box: CGRect, kind: Kind
-    private var count = 0
+    private struct Reel { let writer: AVAssetWriter, input: AVAssetWriterInput, pages: AVAssetWriterInputPixelBufferAdaptor, isStraight: Bool }
+    private var reels: [Reel] = [], count = 0
+    private let context: CIContext, box: CGRect
     static let speed = 60
 
-    init(_ name: String, _ width: Int, _ height: Int, _ kind: Kind = .full, context: CIContext, megabits: Double = 90) {
+    init(_ name: String, _ width: Int, _ height: Int, _ kind: Kind = .full, context: CIContext) {
+        (self.context, box) = (context, CGRect(x: 0, y: 0, width: width, height: height))
         try? FileManager.default.createDirectory(at: shelf, withIntermediateDirectories: true)
+        if kind == .full {
+            // As good as it gets, however big it is. With a fixed size instead, a dark glow gets rings.
+            add(name, .hevc, [kVTCompressionPropertyKey_Quality as String: 0.95, AVVideoProfileLevelKey: "HEVC_Main10_AutoLevel"], page: kCVPixelFormatType_64RGBAHalf)
+        } else {
+            // The colours of a half see-through dot as they are; Safari's film wants them already mixed with black.
+            add(name, .proRes4444, nil, page: kCVPixelFormatType_64RGBAHalf, isStraight: true)
+            add(name + "-safari", .hevcWithAlpha, [kVTCompressionPropertyKey_Quality as String: 0.82, kVTCompressionPropertyKey_TargetQualityForAlpha as String: 0.95], page: kCVPixelFormatType_32BGRA)
+        }
+    }
+
+    private func add(_ name: String, _ codec: AVVideoCodecType, _ squeeze: [String: Any]?, page: OSType, isStraight: Bool = false) {
         let to = shelf.appending(path: name + ".mov")
         try? FileManager.default.removeItem(at: to)
-        writer = try! AVAssetWriter(url: to, fileType: .mov)
-        var how: [String: Any] = [AVVideoWidthKey: width, AVVideoHeightKey: height]
-        how[AVVideoColorPropertiesKey] = [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2]
-        if kind == .full {
-            how[AVVideoCodecKey] = AVVideoCodecType.hevc
-            how[AVVideoCompressionPropertiesKey] = [AVVideoAverageBitRateKey: megabits * 1e6, AVVideoProfileLevelKey: "HEVC_Main10_AutoLevel", AVVideoExpectedSourceFrameRateKey: Self.speed, AVVideoMaxKeyFrameIntervalKey: Self.speed]
-        } else { how[AVVideoCodecKey] = AVVideoCodecType.proRes4444 }
-        input = AVAssetWriterInput(mediaType: .video, outputSettings: how)
+        let writer = try! AVAssetWriter(url: to, fileType: .mov)
+        var how: [String: Any] = [AVVideoCodecKey: codec, AVVideoWidthKey: Int(box.width), AVVideoHeightKey: Int(box.height)]
+        how[AVVideoColorPropertiesKey] = [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_IEC_sRGB, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2]
+        if let squeeze { how[AVVideoCompressionPropertiesKey] = squeeze.merging([AVVideoExpectedSourceFrameRateKey: Self.speed, AVVideoMaxKeyFrameIntervalKey: Self.speed]) { a, _ in a } }
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: how)
         input.expectsMediaDataInRealTime = false
-        frames = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kind == .full ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_64RGBAHalf,
-            kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height, kCVPixelBufferMetalCompatibilityKey as String: true,
+        let pages = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: page, kCVPixelBufferWidthKey as String: Int(box.width), kCVPixelBufferHeightKey as String: Int(box.height), kCVPixelBufferMetalCompatibilityKey as String: true,
         ])
         writer.add(input)
         writer.startWriting()
         writer.startSession(atSourceTime: .zero)
-        (self.context, self.kind, box) = (context, kind, CGRect(x: 0, y: 0, width: width, height: height))
+        reels.append(Reel(writer: writer, input: input, pages: pages, isStraight: isStraight))
     }
 
     func add(_ picture: CIImage) {
-        while !input.isReadyForMoreMediaData { usleep(1000) }
-        var page: CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(nil, frames.pixelBufferPool!, &page)
-        guard let page else { return }
-        context.render(picture, to: page, bounds: box, colorSpace: CGColorSpace(name: CGColorSpace.itur_709)!)
-        frames.append(page, withPresentationTime: CMTime(value: CMTimeValue(count), timescale: CMTimeScale(Self.speed)))
+        for reel in reels {
+            while !reel.input.isReadyForMoreMediaData { usleep(1000) }
+            var page: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, reel.pages.pixelBufferPool!, &page)
+            guard let page else { continue }
+            // As a screen shows it. The Mac's own "709" makes a dark sky three times too bright.
+            for (key, value) in [(kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2), (kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_sRGB), (kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2)] { CVBufferSetAttachment(page, key, value, .shouldPropagate) }
+            CVBufferSetAttachment(page, kCVImageBufferAlphaChannelModeKey, reel.isStraight ? kCVImageBufferAlphaChannelMode_StraightAlpha : kCVImageBufferAlphaChannelMode_PremultipliedAlpha, .shouldPropagate)
+            context.render(reel.isStraight ? picture.straight() : picture, to: page, bounds: box, colorSpace: reel.isStraight ? nil : CGColorSpace(name: CGColorSpace.sRGB)!)
+            reel.pages.append(page, withPresentationTime: CMTime(value: CMTimeValue(count), timescale: CMTimeScale(Self.speed)))
+        }
         count += 1
     }
 
     func end() {
-        input.markAsFinished()
-        let done = DispatchSemaphore(value: 0)
-        writer.finishWriting { done.signal() }
-        done.wait()
-        if writer.status != .completed { print("film failed: \(writer.error?.localizedDescription ?? "?")") }
+        for reel in reels {
+            reel.input.markAsFinished()
+            let done = DispatchSemaphore(value: 0)
+            reel.writer.finishWriting { done.signal() }
+            done.wait()
+            if reel.writer.status != .completed { print("film failed: \(reel.writer.error?.localizedDescription ?? "?")") }
+        }
     }
 }
 
@@ -131,6 +148,12 @@ extension CIImage {
     }
     private func applying(_ kernel: CIColorKernel) -> CIImage { kernel.apply(extent: extent, arguments: [self]) ?? self }
     private static let cover = CIColorKernel(source: "kernel vec4 cover(__sample s) { float a = clamp(max(s.a, max(s.r, max(s.g, s.b))), 0.0, 1.0); return vec4(min(s.rgb, vec3(a)), a); }")!
+}
+
+extension CIImage {
+    /// The colour of each dot apart from how much of it is there, already as a screen shows it.
+    func straight() -> CIImage { Self.apart.apply(extent: extent, arguments: [self]) ?? self }
+    private static let apart = CIColorKernel(source: "kernel vec4 apart(__sample s) { vec3 c = s.a > 0.0 ? s.rgb / s.a : vec3(0.0); return vec4(linear_to_srgb(clamp(c, 0.0, 1.0)), clamp(s.a, 0.0, 1.0)); }")!
 }
 
 /// A whole desktop, for the MacBook: our own picture behind it, a menu bar, Friday's window and its pill.
