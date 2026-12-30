@@ -37,9 +37,11 @@ trip trip 20
 trip-away trip-away 20
 alarm-away alarm-away 17
 STORIES
-    still() { ffmpeg -v error -y -ss "$3" -i "$out/screens/$1.mov" -frames:v 1 "$out/screens/$2.png" < /dev/null; }
-    still rest rest 5.2; still trip listen 7.3; still trip ask 12.2; still trip done 19.5
-    still trip-away island-listen 6.5; still trip-away island-ask 16.8; still trip-away island-done 23
+    # Read from the start: a jump to a moment is wrong by seconds in these films.
+    still() { ffmpeg -v error -y -i "$out/screens/$1.mov" -vf "select=gte(t\\,$3)" -frames:v 1 "$out/screens/$2.png" < /dev/null & }
+    still rest rest 5.2; still trip listen 6.2; still trip ask 11; still trip done 19
+    still trip-away island-listen 7; still trip-away island-ask 15.2; still trip-away island-done 21
+    wait
 }
 
 pictures() {

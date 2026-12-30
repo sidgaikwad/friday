@@ -113,8 +113,7 @@ extension Shoot {
             switch name {
             case "mac-open": macOpen()
             case "phone-trip": phone(name, "trip", from: 1.4)
-            // From the moment it is on the home screen.
-            case "phone-island": phone(name, "trip-away", from: 4.6)
+            case "phone-island": phone(name, "trip-away", from: 1.6)
             case "pill-trip": pill(.trip(), name)
             case "pill-message": pill(.message(), name)
             case "star": star()
