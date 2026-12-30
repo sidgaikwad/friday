@@ -113,7 +113,7 @@ extension Shoot {
             switch name {
             case "mac-open": macOpen()
             case "phone-trip": phone(name, "trip", from: 1.4)
-            case "phone-island": phone(name, "trip-away", from: 1.6)
+            case "phone-island": phone(name, "trip-away", from: 1.6, near: true)
             case "pill-trip": pill(.trip(), name)
             case "pill-message": pill(.message(), name)
             case "star": star()
@@ -234,12 +234,14 @@ extension Shoot {
     }
 
     /// The iPhone turns in the light while you talk with it. Once on a night sky, and once with nothing behind it.
-    private static func phone(_ name: String, _ screens: String, from: Double) {
+    /// With `near`, the camera goes to the top of the screen while the island talks. Alone, the phone is always whole.
+    private static func phone(_ name: String, _ screens: String, from: Double, near: Bool = false) {
         let set = PhotoSet(), play = Playback((ProcessInfo.processInfo.environment["FRIDAY_SCREENS"] ?? "") + "/\(screens).mov")
         let phone = PhoneModel(nil)
         set.stage.addChildNode(phone.node)
         let film = Film(name, 3840, 2160, context: set.context), alone = Film(name + "-clear", 1620, 2160, .clear, context: set.context)
-        let length = play.length - from - 0.1
+        // The island story: until just after the answer has closed.
+        let length = min(play.length - from - 0.1, near ? 26 : .infinity)
         for i in 0..<Int(length * 60) {
             autoreleasepool {
                 let t = Double(i) / 60
@@ -250,11 +252,20 @@ extension Shoot {
                 phone.node.eulerAngles = SCNVector3(mix(0.10, 0, come) + 0.018 * sin(t * 0.55), turn, 0.012 * sin(t * 0.37))
                 phone.node.position = SCNVector3(0, 0.10 * sin(t * 0.8), 0)
                 Stuff.move(phone.shine, turn: 0.05 + turn * 0.9, much: 0.035)
-                look(set, from: SCNVector3(0, 0, mix(56, 47.5, come)), at: SCNVector3(0, 0, 0))
-                let night = Night.behind(0.03, wide: 0.7 + 0.04 * sin(t * 0.3))
-                let made = set.shot(3840, 2160)
-                film.add(made.composited(over: night.picture(wide.width, wide.height)).glowing(0.10, 46).grained(t))
+                let far = SCNVector3(0, 0, mix(56, 47.5, come))
+                look(set, from: far, at: SCNVector3(0, 0, 0))
+                var made = set.shot(3840, 2160)
+                // Written now: the next photo is taken on the same sheet.
                 alone.add(made.transformed(by: CGAffineTransform(translationX: -(3840 - 1620) / 2, y: 0)).cropped(to: CGRect(x: 0, y: 0, width: 1620, height: 2160)))
+                if near {
+                    let closer = FridayMocks.part(t, 4.0, 7.2) * (1 - FridayMocks.part(t, length - 3.2, length - 0.4))
+                    // The island is black: from near, a bright glare on it would look grey.
+                    Stuff.move(phone.shine, turn: 0.05 + turn * 0.9, much: mix(0.035, 0.009, closer))
+                    look(set, from: SCNVector3(0, mix(0, 3.3, closer), mix(far.z, 28.5, closer)), at: SCNVector3(0, mix(0, 3.5, closer), 0))
+                    made = set.shot(3840, 2160)
+                }
+                let night = Night.behind(0.03, wide: 0.7 + 0.04 * sin(t * 0.3))
+                film.add(made.composited(over: night.picture(wide.width, wide.height)).glowing(0.10, 46).grained(t))
             }
         }
         film.end()
