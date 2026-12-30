@@ -61,6 +61,7 @@ public struct BarView<Behind: View>: View {
             StarLight(model: model, center: center)
             ForEach(model.lines) { line in words(line) }
             if model.note.value > 0.01 { note }
+            if model.stars.value > 0.01, let trail = model.trail { stars(trail) }
             if model.stop.value > 0.01 { stopButton }
             if model.card.value > 0.01, case .asking(_, let message, let yes) = model.asked { question(message, yes) }
         }
@@ -115,13 +116,17 @@ public struct BarView<Behind: View>: View {
         let come = model.calm ? min(1, line.age / 0.15) : ease(line.age / 0.26)
         let go = line.gone.map { ease($0 / 0.18) } ?? 0
         let move = model.calm ? 0 : (1 - come) * 7 - go * 7
+        let tile = line.place == nil ? 0 : BarModel.tileRoom
         let start = bar.minX + (model.card.value * 4 + BarModel.words)
-        let room = line.isPage ? BarModel.pageRoom : min(model.longest, BarModel.measure(line.words)) + 2
+        let room = line.isPage ? BarModel.pageRoom : min(model.room, BarModel.measure(line.words)) + 2 + tile
         let high = line.isPage ? BarModel.pageHeight(line.words) - 20 : 20
-        return Text(lit(line))
+        return HStack(spacing: BarModel.tileRoom - BarModel.tile) {
+            if let place = line.place { AppTile(place, size: BarModel.tile, icon: model.icon(place)) }
+            Text(lit(line))
             .font(.system(size: BarModel.textSize, weight: .medium))
             .lineLimit(line.isPage ? BarModel.mostLines : 1)
             .truncationMode(line.isYours && !line.isPage ? .head : .tail)
+        }
             .frame(width: room, height: high, alignment: line.isPage ? .topLeading : .leading)
             .blur(radius: model.calm ? 0 : ((1 - come) + go) * 4)
             .opacity(come * (1 - go) * model.glass.value)
@@ -133,6 +138,18 @@ public struct BarView<Behind: View>: View {
                 .background(alignment: .leading) { Color.black.frame(width: max(0, bar.maxX - 16 - model.stop.value * 18)) })
             .mask(Rectangle().frame(width: bar.width, height: bar.height).position(x: bar.midX, y: bar.midY))
             .accessibilityHidden(line.gone != nil)
+    }
+
+    /// One star for each thing, at the right end.
+    private func stars(_ trail: Trail) -> some View {
+        let wide = model.starsWidth, there = max(0, model.stars.value * 1.6 - 0.6)
+        return StarTrail(trail, light: model.light, turns: model.calm ? 0 : Int(model.time / 0.75))
+            .animation(model.calm ? nil : .spring(duration: 0.5, bounce: 0), value: trail)
+            .animation(model.calm ? nil : .easeInOut(duration: 0.7), value: Int(model.time / 0.75))
+            .frame(width: wide, height: 20)
+            .opacity(there * model.glass.value)
+            .position(x: bar.maxX - 12 - model.stop.value * 17 - wide / 2, y: center.y)
+            .allowsHitTesting(false)
     }
 
     /// Under a question: it is your turn now.

@@ -56,7 +56,9 @@ public struct StarActivity: ActivityAttributes {
         public var turns: Int
         /// What you said or what came of it. Only while the iPhone is unlocked: on the Lock Screen anybody could read it.
         public var words: String?
-        public init(_ glance: StarGlance, turns: Int, words: String? = nil) { (self.glance, self.turns, self.words) = (glance, turns, words) }
+        /// Several things from one wish: a star for each.
+        public var trail: Trail?
+        public init(_ glance: StarGlance, turns: Int, words: String? = nil, trail: Trail? = nil) { (self.glance, self.turns, self.words, self.trail) = (glance, turns, words, trail) }
     }
     public init() {}
 }

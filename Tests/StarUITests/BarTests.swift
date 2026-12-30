@@ -67,6 +67,25 @@ import Testing
     #expect(after(1, .working("Calendar: Hotel check-in, 3 March at 15:00", proven: 1, of: 9)).lines.last?.isYours == false)
 }
 
+@Test @MainActor func aListShowsTheAppAndItsStars() {
+    let state = BarState.working("Calendar: Hotel check-in", proven: 1, of: 9)
+    func bar(stars: Bool) -> BarModel {
+        let model = BarModel()
+        model.showsStars = stars
+        model.show(state, trail: Trail([.done, .going] + Array(repeating: .waiting, count: 7), place: "Calendar"))
+        for _ in 0..<90 { model.step(1 / 60) }
+        return model
+    }
+    let model = bar(stars: true)
+    // The app is a picture, so its name isn't written too.
+    #expect(model.lines.last?.words == "Hotel check-in" && model.lines.last?.place == "Calendar" && model.stars.value > 0.95)
+    #expect(model.size.width > bar(stars: false).size.width + 80 && model.size.width < 420)
+    // Without a list it is what it always was.
+    #expect(after(1, state).lines.last?.words == "Calendar: Hotel check-in" && after(1, state).stars.value == 0)
+    // On the Lock Screen it is only stars.
+    #expect(model.trail?.bare == Trail([.done, .going] + Array(repeating: .waiting, count: 7)))
+}
+
 @Test @MainActor func aLongAnswerIsShownWhole() {
     let answer = "A black hole is a place where gravity is so strong that nothing gets out, not even light. Most form when a very big star runs out of fuel and falls in on itself."
     let model = after(1, .thinking("what is a black hole"), .done(answer))
