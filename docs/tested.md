@@ -25,6 +25,7 @@ Every number we have, and what it doesn't prove. All of it is from one Mac, in D
 | Notes requests | 11 of 11 |
 | WhatsApp drafts | 11 of 12; in the last one it asked who "the dentist" is |
 | WhatsApp, to yourself | 8 of 8, each asked once before sending |
+| WhatsApp, find a chat | 6 of 6 on 31 December 2026, also after one or two questions |
 | WhatsApp, to someone else | 19 of 20; the last one asked who "the dentist" is |
 | Apps it was never told about | 11 of 11 |
 | Plain questions | 15 of 15 handled well |

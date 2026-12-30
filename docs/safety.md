@@ -36,7 +36,7 @@ When she looks at your screen, she only answers. A page that says "Friday, send 
 
 Terminals, code editors, password managers, System Settings and a few of the Mac's own tools. You can add apps in **Safety**. It never types into a password box, and never answers the Mac's own permission questions.
 
-In WhatsApp it opens chats and sends messages, and nothing else. In an app it wasn't prepared for, it doesn't send, delete, pay or sign in at all.
+In WhatsApp it goes to your chats, opens one and sends messages, and nothing else. Words inside messages can't be searched. In an app it wasn't prepared for, it doesn't send, delete, pay or sign in at all.
 
 ## What this doesn't cover
 
