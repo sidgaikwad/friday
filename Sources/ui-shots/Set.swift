@@ -71,6 +71,8 @@ import SwiftUI
 /// The lamps around the set, painted on the inside of a ball: they are what metal and glass reflect.
 struct Lamps {
     var key = SIMD3(0.78, 0.9, 1.0), fill = SIMD3(0.42, 0.55, 1.0), power = 1.0
+    /// The lamps overhead and behind. They make everything that lies flat evenly bright.
+    var above = 1.0
 
     func picture() -> CGImage {
         let w = 1024, h = 512
@@ -78,7 +80,7 @@ struct Lamps {
         /// A lamp with soft edges. The middle in degrees around and up, half its width and height, and how bright.
         let all: [(SIMD2<Double>, SIMD2<Double>, Double, SIMD3<Double>, Double)] = [
             (SIMD2(-62, 28), SIMD2(16, 34), 9, key, 6), (SIMD2(58, 12), SIMD2(5, 46), 11, key, 3), (SIMD2(-112, 0), SIMD2(9, 60), 2.6, fill, 16),
-            (SIMD2(118, 8), SIMD2(12, 50), 2.4, key, 16), (SIMD2(0, 76), SIMD2(70, 9), 6, key, 8), (SIMD2(180, 20), SIMD2(40, 20), 0.5, fill, 20), (SIMD2(0, -70), SIMD2(90, 8), 0.8, fill, 12),
+            (SIMD2(118, 8), SIMD2(12, 50), 2.4, key, 16), (SIMD2(0, 76), SIMD2(70, 9), 6 * above, key, 8), (SIMD2(180, 20), SIMD2(40, 20), 0.5 * above, fill, 20), (SIMD2(0, -70), SIMD2(90, 8), 0.8, fill, 12),
         ]
         for y in 0..<h {
             let up = 90 - (Double(y) + 0.5) / Double(h) * 180
@@ -347,6 +349,8 @@ struct Lamps {
 /// The keys and the pad below them, as one picture seen from above.
 struct KeyDeck: View {
     static let size = CGSize(width: 1240, height: 874.4)
+    /// How bright the pad is.
+    var pad = 0.028
     private struct Key: View {
         let name: String, wide: Double
         var high = 60.0, isSmall = false
@@ -377,7 +381,7 @@ struct KeyDeck: View {
             .padding(9)
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(white: 0.012)))
             .padding(.top, 46)
-            RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.white.opacity(0.028))
+            RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.white.opacity(pad))
                 .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(LinearGradient(colors: [.black.opacity(0.5), .white.opacity(0.14)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5))
                 .frame(width: 520, height: 318).padding(.top, 24)
             Spacer(minLength: 0)
