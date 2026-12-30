@@ -26,21 +26,22 @@ iphone() {
         case " $* " in "  " | *" $name "*) ;; *) continue ;; esac
         xcrun simctl terminate "$phone" dev.friday.phone 2> /dev/null < /dev/null || true
         xcrun simctl io "$phone" recordVideo --codec hevc --force "$out/screens/$name.mov" 2> "$out/screens/$name.log" & film=$!
+        # Always a new start: an app that iOS had already started would be the real one, without the story.
         until grep -q "Recording started" "$out/screens/$name.log" 2> /dev/null; do sleep 0.1; done
-        SIMCTL_CHILD_FRIDAY_FILM=$story SIMCTL_CHILD_FRIDAY_AIR=none xcrun simctl launch "$phone" dev.friday.phone > /dev/null < /dev/null
+        SIMCTL_CHILD_FRIDAY_FILM=$story SIMCTL_CHILD_FRIDAY_AIR=none xcrun simctl launch --terminate-running-process "$phone" dev.friday.phone > /dev/null < /dev/null
         case $story in *-away) sleep 3.5; xcrun simctl launch "$phone" com.apple.springboard > /dev/null 2>&1 < /dev/null || true ;; esac
         sleep "$seconds"; kill -INT $film; wait $film 2> /dev/null || true
         rm "$out/screens/$name.log"; echo "screens/$name.mov"
     done <<STORIES
 rest rest 7
 trip trip 20
-trip-away trip-away 20
+trip-away trip-away 26
 alarm-away alarm-away 17
 STORIES
     # Read from the start: a jump to a moment is wrong by seconds in these films.
     still() { ffmpeg -v error -y -i "$out/screens/$1.mov" -vf "select=gte(t\\,$3)" -frames:v 1 "$out/screens/$2.png" < /dev/null & }
     still rest rest 5.2; still trip listen 6.2; still trip ask 11; still trip done 19
-    still trip-away island-listen 7; still trip-away island-ask 15.2; still trip-away island-done 21
+    still trip-away island-listen 8.8; still trip-away island-ask 15.2; still trip-away island-done 21
     wait
 }
 
