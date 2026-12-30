@@ -148,10 +148,11 @@ func run(_ plan: Plan, permit: Permit, in place: Place = .practice, quiet: Bool 
 /// Where the last request to the AI is kept, so you can read all of it. Only on this Mac.
 let lastSent = practiceApp.deletingLastPathComponent().appending(path: "last-sent-to-ai.txt")
 
-/// Which way to reach Claude you chose. Your subscription, unless you said otherwise.
+/// Which way to reach Claude you chose. If you never said: your key if you saved one, or else your subscription.
 func brain() async throws -> any Brain {
-    guard UserDefaults.standard.string(forKey: "brain") == "key" else { return try await ClaudeCode(at: claude) }
-    guard let key = KeyStore.read() else { throw NothingDone("there is no API key saved; run ./friday brain key") }
+    let saved = KeyStore.read()
+    guard (UserDefaults.standard.string(forKey: "brain") ?? (saved == nil ? "claude" : "key")) == "key" else { return try await ClaudeCode(at: claude) }
+    guard let key = saved else { throw NothingDone("there is no API key saved; run ./friday brain key") }
     return ClaudeAPI(key: key)
 }
 
