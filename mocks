@@ -41,7 +41,7 @@ alarm-away alarm-away 17
 STORIES
     # Read from the start: a jump to a moment is wrong by seconds in these films.
     still() { ffmpeg -v error -y -i "$out/screens/$1.mov" -vf "select=gte(t\\,$3)" -frames:v 1 "$out/screens/$2.png" < /dev/null & }
-    still rest rest 5.2; still trip listen 6.2; still trip ask 11; still trip done 19
+    still rest rest 5.2; still trip listen 6.2; still trip ask 11; still trip done 19.7
     still trip-away island-listen 8.8; still trip-away island-ask 15.2; still trip-away island-done 21
     wait
 }
