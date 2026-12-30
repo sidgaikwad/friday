@@ -20,11 +20,11 @@ final class StarBar: NSObject {
 
     init(onStop: @escaping () -> Void, onAnswer: @escaping (Bool) -> Void) { (self.onStop, self.onAnswer) = (onStop, onAnswer) }
 
-    func show(_ state: BarState) {
-        guard state != model.state, !isOff else { return }
+    func show(_ state: BarState, trail: Trail? = nil) {
+        guard state != model.state || trail != model.trail, !isOff else { return }
         // At rest there is no window and nothing runs.
         if panel == nil { guard state != .hidden else { return }; open() }
-        model.show(state)
+        model.show(state, trail: trail)
     }
 
     private func open() {

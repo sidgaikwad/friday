@@ -379,7 +379,7 @@ public final class AppModel {
     var canType: Bool { question == nil }
 
     /// The app's own picture, from the Mac. For a page, the one of your browser.
-    func icon(of place: String) -> Image? {
+    public func icon(of place: String) -> Image? {
         if let known = icons[place] { return known }
         let web = URL(string: "https://apple.com")!
         guard let url = place == "Web" ? NSWorkspace.shared.urlForApplication(toOpen: web) : apps.first(where: { $0.name == place }).flatMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.id) }) else { return nil }
@@ -388,7 +388,7 @@ public final class AppModel {
         return icon
     }
 
-    var isBusy: Bool {
+    public var isBusy: Bool {
         switch bar {
         case .thinking, .working, .asking, .needing: true
         case .hidden, .listening, .done, .stopped: false

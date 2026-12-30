@@ -75,12 +75,14 @@ struct Home: View {
 
     private var headline: String {
         if let missing = model.missing { return missing }
+        // How it went stands in the list.
+        if !model.list.isEmpty { switch model.bar { case .done, .stopped, .hidden: return model.said; default: break } }
         switch model.bar {
         case .listening(let words): return words.isEmpty ? "I'm listening" : words
         case .thinking, .working: return model.said
         case .asking(let words, _, _), .needing(let words, _): return words
         case .done(let words), .stopped(let words): return words
-        case .hidden: if !model.list.isEmpty { return model.listEnd ?? model.said }
+        case .hidden: break
         }
         let hour = Calendar.current.component(.hour, from: .now)
         return "Good \(hour < 5 ? "evening" : hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening")"
@@ -102,7 +104,7 @@ struct Home: View {
     private var doing: String? { model.next.flatMap { ["Next step", "Checking", "Getting ready"].contains($0) ? nil : $0 } ?? model.steps.last?.words }
 
     private var list: some View {
-        JobTable(model.list, now: model.isBusy ? doing : nil, height: isWide ? 560 : model.question == nil ? 306 : 150, icon: { model.icon(of: $0) }, close: model.isBusy ? nil : { (model.list, model.listEnd) = ([], nil) })
+        ListCard(model.list, now: model.isBusy ? doing : nil, isOver: !model.isBusy, height: isWide ? 560 : model.question == nil ? 338 : 0, icon: { model.icon(of: $0) }, close: model.isBusy ? nil : { (model.list, model.listEnd) = ([], nil) })
             .sheet(theme, 16)
     }
 

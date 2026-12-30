@@ -6,6 +6,7 @@ import FridayUI
 import MacHands
 import MacLink
 import ServiceManagement
+import ListUI
 import StarUI
 import SwiftUI
 import Voice
@@ -51,7 +52,11 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private var forPhone: Int?
     private var thinking: (id: Int, task: Task<Void, Never>)?
     private var wordsNumber = 0
-    private lazy var bar = StarBar(onStop: { [weak self] in self?.stop("you pressed Stop") }, onAnswer: { [weak self] in self?.pressed($0) })
+    private lazy var bar: StarBar = {
+        let bar = StarBar(onStop: { [weak self] in self?.stop("you pressed Stop") }, onAnswer: { [weak self] in self?.pressed($0) })
+        bar.model.icon = { [weak self] in self?.model.icon(of: $0) }
+        return bar
+    }()
     private(set) var window: NSWindow?
     private var item: NSStatusItem?
     private let popover = NSPopover()
@@ -594,7 +599,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             guard let now = lines.first(where: { $0.state == .going }), now.id != old else { return }
             model.steps = []
             model.next = now.words
-            show(.working("\(now.place): \(now.words)", proven: lines.count(where: \.isOver), of: lines.count))
+            show(.working("\(now.place): \(now.title)", proven: lines.count(where: \.isOver), of: lines.count))
         case .opening(let app):
             model.next = "Opening \(app)"
             tellPhone { .doing(id: $0, "Opening \(app)") }
@@ -645,7 +650,10 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         }
         let shown = ending == .unanswered ? "I got no answer, so I left it" : words
         if !model.list.isEmpty { model.listEnd = shown }
-        show(ending == .done ? .done(shown) : .stopped(shown))
+        // The voice says it in whole sentences. The pill needs fewer words.
+        let end = model.list.isEmpty || shown != Errand.ending(model.list).words ? nil : Trail(model.list, isOver: true)
+        let brief = end.map { [$0.words, $0.note].compactMap(\.self).joined(separator: ". ") } ?? shown
+        show(ending == .done ? .done(brief) : .stopped(brief))
         ring(ending == .done ? .done : .stop)
         model.lastSent = try? String(contentsOf: store.lastSent, encoding: .utf8)
         refreshLearned()
@@ -827,7 +835,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private func show(_ state: BarState) {
         hiding?.cancel()
         model.bar = state
-        bar.show(isSeen ? .hidden : state)
+        bar.show(isSeen ? .hidden : state, trail: isSeen ? nil : Trail(model.list, isOver: !model.isBusy))
         item?.button?.appearsDisabled = false
     }
 
