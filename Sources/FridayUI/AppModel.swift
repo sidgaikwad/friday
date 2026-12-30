@@ -40,6 +40,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var onlyMyVoice = false
     /// After an answer you can go on without "Hey Friday".
     public var talksOn = true
+    /// While a question waits, you can say the answer, even if you typed the wish.
+    public var hearsAnswers = true
     // Brain
     public var brain = "claude"
     /// A connection that stays open: "live-openai", "live-google" or none.

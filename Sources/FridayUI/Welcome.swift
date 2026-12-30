@@ -148,7 +148,8 @@ public struct MenuPanel: View {
         case .hidden: model.settings.heyFriday && model.permissions[.microphone] == true ? "Listening for \u{201C}Hey Friday\u{201D}" : "Hold \(model.settings.talkKey.text) to talk"
         case .listening: "Listening"
         case .thinking: "Thinking"
-        case .working(let words, _, _), .asking(let words, _, _), .needing(let words, _), .done(let words), .stopped(let words): words
+        case .working(let words, _, _), .needing(let words, _), .done(let words), .stopped(let words): words
+        case .asking(let ask): ask.line
         }
     }
 }

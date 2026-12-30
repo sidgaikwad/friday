@@ -40,7 +40,7 @@ struct Home: View {
             if let note { Text(note).font(.system(size: isWide ? 15 : 12.5)).foregroundStyle(theme.quiet).padding(.top, 6) }
             }
             VStack(spacing: 18) {
-                if let question = model.question { Asking(question: question, seconds: model.settings.answerSeconds, answer: model.act.answer) }
+                if let question = model.question { Asking(question: question, ask: ask, seconds: model.settings.answerSeconds, answer: model.act.answer) }
                 if !model.list.isEmpty { list } else if !model.steps.isEmpty || model.next != nil { Steps(done: model.steps, next: model.isBusy && model.question == nil ? model.next : nil) }
             }
             .frame(maxWidth: isWide ? (model.list.isEmpty ? 580 : 680) : model.list.isEmpty ? 460 : 540)
@@ -73,6 +73,8 @@ struct Home: View {
         .onChange(of: model.bar) { if case .done = model.bar { model.burst += 1 } }
     }
 
+    private var ask: Ask? { if case .asking(let ask) = model.bar { ask } else { nil } }
+
     private var headline: String {
         if let missing = model.missing { return missing }
         // How it went stands in the list.
@@ -80,7 +82,8 @@ struct Home: View {
         switch model.bar {
         case .listening(let words): return words.isEmpty ? "I'm listening" : words
         case .thinking, .working: return model.said
-        case .asking(let words, _, _), .needing(let words, _): return words
+        case .asking(let ask): return ask.line
+        case .needing(let words, _): return words
         case .done(let words), .stopped(let words): return words
         case .hidden: break
         }
@@ -265,6 +268,8 @@ private struct Steps: View {
 private struct Asking: View {
     @Environment(\.theme) private var theme
     let question: Question
+    /// What its ears do meanwhile.
+    let ask: Ask?
     let seconds: Int
     let answer: (Bool) -> Void
     @State private var left = 1.0
@@ -279,13 +284,13 @@ private struct Asking: View {
                 Text(what).font(.system(size: 15)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(theme.well, in: .rect(cornerRadius: 12, style: .continuous))
             } else {
-                Text(question.description).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                Text(question.detail.isEmpty ? question.short : question.detail).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 10) {
-                Text("No answer means no").font(.note).foregroundStyle(theme.faint)
+                Text(ask?.hint ?? "No answer means no").font(.note).foregroundStyle(ask?.hint == nil ? theme.faint : theme.warn)
                 Spacer()
-                Button("No") { answer(false) }.buttonStyle(SoftButton(small: false)).keyboardShortcut(.cancelAction)
-                Button(question.risk == .send ? "Send" : "Yes") { answer(true) }.buttonStyle(GlowButton(tone: theme.warn))
+                Button(ask?.ears == .soon ? "Stop" : "No") { answer(false) }.buttonStyle(SoftButton(small: false)).keyboardShortcut(.cancelAction)
+                if ask?.ears != .soon { Button(question.yes) { answer(true) }.buttonStyle(GlowButton(tone: theme.warn)) }
             }
         }
         .padding(14)

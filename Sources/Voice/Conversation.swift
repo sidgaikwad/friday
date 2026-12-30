@@ -22,7 +22,7 @@ public final class Conversation {
 
     // What happens.
     /// "Hey Friday" and what came after it, or what you said while you held the key.
-    public var asked: (String) -> Void = { _ in }
+    public var asked: (Spoken) -> Void = { _ in }
     /// It heard its name, or the key went down.
     public var began: () -> Void = {}
     /// Nothing useful came.
@@ -86,7 +86,8 @@ public final class Conversation {
         guard sound.count > 16000 * 3 / 10 else { return nothing() }
         Task {
             let words = await understand(sound)
-            words.isEmpty ? nothing() : asked(WakeWord.request(in: words).flatMap { $0.isEmpty ? nil : $0 } ?? words)
+            guard !words.isEmpty else { return nothing() }
+            asked(Spoken(WakeWord.request(in: words).flatMap { $0.isEmpty ? nil : $0 } ?? words, isYours: await isMine(sound)))
         }
     }
 
@@ -103,6 +104,20 @@ public final class Conversation {
     /// Waits for one sentence. `nil`: nobody said anything in time.
     public func listen(for seconds: Double) async -> String? {
         await sound(for: seconds).asyncMap(understand).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// The answer to a question, and whether it was your voice.
+    public func answer(for seconds: Double) async -> Spoken? {
+        guard let sound = await sound(for: seconds) else { return nil }
+        let words = await understand(sound)
+        return words.isEmpty ? nil : Spoken(words, isYours: await isMine(sound))
+    }
+
+    /// Everybody counts as you while it follows any voice.
+    private func isMine(_ sound: [Float]) async -> Bool {
+        guard let mine else { return true }
+        guard let voice = try? await print.numbers(of: sound) else { return false }
+        return VoicePrint.likeness(voice, mine) >= VoicePrint.same(answer: sound)
     }
 
     /// Stops waiting for a sentence.
@@ -267,9 +282,9 @@ public final class Conversation {
         if case .yours(let go) = meant { return go() }
         guard let request else { return }
         began()
-        if !request.isEmpty { return asked(request) }
+        if !request.isEmpty { return asked(Spoken(request)) }
         // Only called: the request comes next. This loop must keep hearing, so somebody else waits.
-        Task { if let words = await listen(for: 7) { asked(words) } else { nothing() } }
+        Task { if let one = await answer(for: 7) { asked(one) } else { nothing() } }
     }
 
     private func understand(_ sound: [Float]) async -> String { await understand(sound, quietly: false) }

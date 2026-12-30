@@ -12,13 +12,16 @@ final class StarBar: NSObject {
     var isShared = false { didSet { panel?.sharingType = isShared ? .readOnly : .none } }
     private let onStop: () -> Void
     private let onAnswer: (Bool) -> Void
+    private let onChoose: (String) -> Void
     private var panel: NSPanel?
     private var link: CADisplayLink?
     private var last: Double?
     private var space: CGSize { BarView<EmptyView>.space }
     private var below: Double { BarView<EmptyView>.below }
 
-    init(onStop: @escaping () -> Void, onAnswer: @escaping (Bool) -> Void) { (self.onStop, self.onAnswer) = (onStop, onAnswer) }
+    init(onStop: @escaping () -> Void, onAnswer: @escaping (Bool) -> Void, onChoose: @escaping (String) -> Void) {
+        (self.onStop, self.onAnswer, self.onChoose) = (onStop, onAnswer, onChoose)
+    }
 
     func show(_ state: BarState, trail: Trail? = nil) {
         guard state != model.state || trail != model.trail, !isOff else { return }
@@ -31,7 +34,7 @@ final class StarBar: NSObject {
         let look = NSWorkspace.shared
         model.calm = look.accessibilityDisplayShouldReduceMotion
         let isSolid = look.accessibilityDisplayShouldReduceTransparency || look.accessibilityDisplayShouldIncreaseContrast
-        let host = NSHostingView(rootView: BarView<EmptyView>(model, glass: isSolid ? .solid : .real, onStop: onStop, onAnswer: onAnswer))
+        let host = NSHostingView(rootView: BarView<EmptyView>(model, glass: isSolid ? .solid : .real, onStop: onStop, onAnswer: onAnswer, onChoose: onChoose))
         host.frame = NSRect(origin: .zero, size: space)
         let panel = NSPanel(contentRect: host.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.contentView = host

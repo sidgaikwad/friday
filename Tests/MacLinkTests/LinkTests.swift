@@ -40,3 +40,11 @@ private func host(_ pairing: Pairing) async throws -> (host: LinkHost, calls: As
     defer { side.host.close() }
     await #expect(throws: LinkTrouble.self) { try await LinkGuest.call(Pairing(mac: "Mac"), port: side.port) }
 }
+
+/// A newer Mac says more, and an older one less. Neither may break the line.
+@Test func olderAndNewerUnderstandEachOther() throws {
+    let old = Data(#"{"agree":{"id":1,"question":7,"title":"Send this to Sam?","message":"Hi","yes":"Send"}}"#.utf8)
+    #expect(try JSONDecoder().decode(ToPhone.self, from: old) == .agree(id: 1, question: 7, title: "Send this to Sam?", message: "Hi", yes: "Send"))
+    let new = Data(#"{"agree":{"id":1,"question":7,"title":"May I delete?","yes":"Delete","byHand":true,"later":5}}"#.utf8)
+    #expect(try JSONDecoder().decode(ToPhone.self, from: new) == .agree(id: 1, question: 7, title: "May I delete?", message: nil, yes: "Delete", byHand: true))
+}

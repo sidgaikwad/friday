@@ -25,7 +25,8 @@ public enum ToPhone: Codable, Equatable, Sendable {
     /// Something in several apps: the whole list, each time a line of it changes. Only for an iPhone that knows it.
     case list(id: Int, [Errand.Line])
     /// Waits for a yes. No answer is a no.
-    case agree(id: Int, question: Int, title: String, message: String?, yes: String)
+    /// `byHand`: a spoken yes isn't enough. An older Mac doesn't say.
+    case agree(id: Int, question: Int, title: String, message: String?, yes: String, byHand: Bool? = nil)
     case missing(id: Int, question: Int, String)
     /// The Mac is locked, so nothing can be pressed. A plain question can still be answered.
     case locked(id: Int)
