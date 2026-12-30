@@ -94,6 +94,10 @@ if words.contains("lists") {
     await tryLists(brain)
     exit(0)
 }
+if words.contains("choices") {
+    await tryChoices(brain)
+    exit(0)
+}
 if words.contains("phone") {
     await tryPhoneLists(brain)
     exit(0)

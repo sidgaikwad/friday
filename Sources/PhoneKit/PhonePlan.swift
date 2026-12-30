@@ -46,6 +46,7 @@ public struct PhonePlan: Equatable, Sendable {
             - Anything that changes by the hour (weather, news, scores, prices): a "find" step on the Web.
             - If you can't do it with these steps, take the step that helps most, and say in one short sentence what is left to the user. Nothing here can switch settings, change the volume, press buttons in other apps, or read messages.
             - Only if you can't go on without it: "do" is empty and "ask" is one short question.
+            - If the user named the two or three answers to a question themselves, end it with them, so that each gets a button: "Which day: Monday or Tuesday?"
             - Write a message as the user would say it to that person: "ask Priya if she is free" becomes "Are you free?". Without an app named, use \(usual.rawValue).
             - Names stay as the user says them. "Him", "it" or "change it to ten" mean what was said earlier.
             - "say" and "ask" are in the user's language.

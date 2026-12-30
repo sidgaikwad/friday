@@ -68,6 +68,27 @@ func tryPhoneLists(_ brain: any Brain) async {
     }
 }
 
+/// A question whose answers you named must name them again, so that they become buttons. And no question may make up answers.
+func tryChoices(_ brain: any Brain) async {
+    let all: [(say: String, wants: [String])] = [
+        ("Put the dentist in my calendar at 3 pm, on Monday or Tuesday, ask me which", ["Monday", "Tuesday"]),
+        ("Tell Maya I'm late. Ask me if by WhatsApp or by email", ["WhatsApp", "email"]),
+        ("Plan dinner with Sam: ask me if Friday or Saturday, put it in my calendar at 8 pm and tell him on WhatsApp", ["Friday", "Saturday"]),
+        ("Plan a trip for me", []),
+        ("Book me a table for dinner", []),
+    ]
+    await tryAll(all.map(\.say)) { place in
+        let router = Router(brain: brain), (route, answer) = try await router.ask(router.request(all[place].say))
+        let question: String? = switch route {
+        case .need(let words): words
+        case .several(let errand): errand.lines.first { $0.place == "You" }?.words
+        default: nil
+        }
+        let got = question.map { NamedAnswers.read($0).choices } ?? []
+        return (Set(got.map { $0.lowercased() }) == Set(all[place].wants.map { $0.lowercased() }), "\(question ?? "no question") → \(got)\n        \(answer.text.replacing("\n", with: "\n        "))")
+    }
+}
+
 /// One sentence for three made-up apps, a sum and a message: cut up by the AI, then done and checked in each of them. No real app is touched.
 func tryWholeList(_ brain: any Brain) async {
     let says = [
