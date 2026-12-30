@@ -25,3 +25,6 @@ dist/
 # Who signs the iPhone app, and what Xcode keeps for one person.
 iPhone/Team.xcconfig
 xcuserdata/
+
+# The pictures and films that ./mocks makes. They are far too big.
+/media/

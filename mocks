@@ -1,0 +1,81 @@
+#!/bin/sh
+# Makes the 4K pictures and films of Friday for the website. What is said in them is made up, and nothing shows on your screen.
+#   ./mocks             everything, about 20 minutes
+#   ./mocks iphone      films the iPhone app in the simulator, for the screens of the iPhones; add names here too
+#   ./mocks pictures    the photos; add names to make only those, like: ./mocks pictures mac phones
+#   ./mocks films       the films; add names to make only those, like: ./mocks films star
+#   ./mocks web         small copies of the films, for browsers
+# They go to media/, or to $MEDIA. They are too big for git.
+set -eu
+cd "$(dirname "$0")"
+[ -n "${DEVELOPER_DIR:-}" ] || export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+out=${MEDIA:-media}; mkdir -p "$out/pictures" "$out/films" "$out/screens" "$out/web"
+out=$(cd "$out" && pwd)
+export FRIDAY_SCREENS="$out/screens"
+job=${1:-all}; [ $# = 0 ] || shift
+tool() { swift build -q -c release --product ui-shots; echo .build/release/ui-shots; }
+
+iphone() {
+    phone=${SIMULATOR:-iPhone 17 Pro}
+    app=$(./phone)
+    xcrun simctl bootstatus "$phone" -b > /dev/null
+    xcrun simctl install "$phone" "$app"
+    xcrun simctl status_bar "$phone" override --time 9:41 --batteryState discharging --batteryLevel 100 --wifiBars 3 --cellularBars 4
+    # name, story, seconds
+    while read -r name story seconds; do
+        case " $* " in "  " | *" $name "*) ;; *) continue ;; esac
+        xcrun simctl terminate "$phone" dev.friday.phone 2> /dev/null < /dev/null || true
+        xcrun simctl io "$phone" recordVideo --codec hevc --force "$out/screens/$name.mov" 2> "$out/screens/$name.log" & film=$!
+        until grep -q "Recording started" "$out/screens/$name.log" 2> /dev/null; do sleep 0.1; done
+        SIMCTL_CHILD_FRIDAY_FILM=$story SIMCTL_CHILD_FRIDAY_AIR=none xcrun simctl launch "$phone" dev.friday.phone > /dev/null < /dev/null
+        case $story in *-away) sleep 3.5; xcrun simctl launch "$phone" com.apple.springboard > /dev/null 2>&1 < /dev/null || true ;; esac
+        sleep "$seconds"; kill -INT $film; wait $film 2> /dev/null || true
+        rm "$out/screens/$name.log"; echo "screens/$name.mov"
+    done <<STORIES
+rest rest 7
+trip trip 20
+trip-away trip-away 20
+alarm-away alarm-away 17
+STORIES
+    still() { ffmpeg -v error -y -ss "$3" -i "$out/screens/$1.mov" -frames:v 1 "$out/screens/$2.png" < /dev/null; }
+    still rest rest 5.2; still trip listen 7.3; still trip ask 12.2; still trip done 19.5
+    still trip-away island-listen 6.5; still trip-away island-ask 16.8; still trip-away island-done 23
+}
+
+pictures() {
+    it=$(tool)
+    # The windows go to .build/shots.
+    if [ $# = 0 ]; then "$it" studio; for one in window glass theme day; do cp .build/shots/$one-*.png "$out/pictures/"; done; fi
+    FRIDAY_MEDIA="$out/pictures" "$it" shoot "$@"
+}
+
+films() {
+    it=$(tool); export FRIDAY_MEDIA="$out/films"
+    [ $# -gt 0 ] || set -- pill-trip pill-message phone-trip phone-island mac-open star colors weather
+    # One after the other: a film whose sparks fly by themselves needs the Mac for itself.
+    for one in "$@"; do "$it" film "$one"; done
+}
+
+web() {
+    colors="-color_primaries bt709 -color_trc iec61966-2-1 -colorspace bt709 -color_range tv"
+    for film in "$out"/films/*.mov; do
+        name=$(basename "$film" .mov)
+        case $name in *-safari) continue ;; esac
+        if [ -f "$out/films/$name-safari.mov" ]; then
+            # See-through: this one for Chrome and Firefox, and the other as it is for Safari.
+            ffmpeg -v error -y -i "$out/films/$name-safari.mov" -c copy -tag:v hvc1 -movflags +faststart "$out/web/$name.mov"
+            ffmpeg -v error -y -i "$film" -vf "scale='min(1920,iw)':-2:flags=lanczos" -c:v libvpx-vp9 -pix_fmt yuva420p -crf 24 -b:v 0 -row-mt 1 -tile-columns 2 -cpu-used 3 -auto-alt-ref 0 $colors "$out/web/$name.webm"
+        else
+            ffmpeg -v error -y -i "$film" -c:v libsvtav1 -preset 7 -crf 27 -pix_fmt yuv420p10le -g 120 $colors -movflags +faststart "$out/web/$name-4k.mp4"
+            ffmpeg -v error -y -i "$film" -vf "scale=1920:-2:flags=lanczos" -c:v libx264 -preset slow -crf 19 -pix_fmt yuv420p $colors -movflags +faststart "$out/web/$name-hd.mp4"
+        fi
+        echo "web/$name"
+    done
+}
+
+case $job in
+    all) iphone; pictures; films; web ;;
+    iphone | pictures | films | web) "$job" "$@" ;;
+    *) sed -n '2,9p' "$0" >&2; exit 1 ;;
+esac
+echo "All of it is in $out"
