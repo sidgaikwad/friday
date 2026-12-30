@@ -78,16 +78,37 @@ private actor Script: Brain {
         return (try await engine.route(said, among: apps, with: .init(tell: { _ in }, agree: { _ in false }, answer: { _ in you })), brain)
     }
     #expect(try await way("why is the sky blue", ["Because of the air."]).0 == .end(.answered("Because of the air.", usedAI: true)))
-    #expect(try await way("record me", ["app \"Voice Memos\""]).0 == .app(apps[7], "record me"))
+    #expect(try await way("record me", ["app \"Voice Memos\""]).0 == .app(apps[7], .init("record me")))
     #expect(try await way("play a song", ["app \"Spotify\""]).0 == .end(.cannot("That needs Spotify, and I can't find it on this Mac")))
     // You named the app, so the AI isn't asked again.
     let (named, once) = try await way("text Maya I'm late", ["need \"In which app?\""], you: "WhatsApp")
-    #expect(named == .app(apps[5], "text Maya I'm late\nin WhatsApp"))
+    #expect(named == .app(apps[5], .init("text Maya I'm late", [.init(question: "In which app?", answer: "in WhatsApp")])))
     #expect(await once.prompts.count == 1)
     let (told, twice) = try await way("do it", ["need \"What should I do?\"", "app \"Safari\""], you: "open a new tab")
-    #expect(told == .app(apps[6], "do it\nopen a new tab"))
+    #expect(told == .app(apps[6], .init("do it", [.init(question: "What should I do?", answer: "open a new tab")])))
     #expect(await twice.prompts.last?.contains("The user answered: \"open a new tab\"") == true)
     #expect(try await way("do it", ["need \"What should I do?\""]).0 == .end(.unanswered("What should I do?")))
+}
+
+/// "My Notes" says nothing to the next AI, unless it reads what was asked.
+@Test func aQuestionStaysWithItsAnswerAllTheWay() async throws {
+    let store = Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let brain = Script(["need \"What should I search for?\"", "app \"WhatsApp\""])
+    var engine = Engine { brain }
+    engine.store = store
+    guard case .app(let app, let wish) = try await engine.route("search something", among: apps, with: .init(tell: { _ in }, agree: { _ in false }, answer: { _ in "My Notes" })) else { Issue.record("no app"); return }
+    let sent = Planner(brain: brain, guide: .whatsapp).request(wish.said, exchanges: wish.answers, on: Screen([]))
+    #expect(app.name == "WhatsApp" && wish.words == "search something\nMy Notes")
+    #expect(sent.prompt.contains("You asked: \"What should I search for?\"\nThe user answered: \"My Notes\""))
+    let explorer = Explorer(brain: brain, app: "Safari", wish: wish, ownNames: [])
+    #expect(explorer.request(after: [], on: Screen([])).prompt.contains("You asked: \"What should I search for?\"\nThe user answered: \"My Notes\""))
+}
+
+@Test func anAnswerThatOnlyNamesTheAppIsUnderstood() {
+    for said in ["WhatsApp", "In WhatsApp.", "in WhatsApp, please", "Um, use the WhatsApp app"] { #expect(Engine.answered(said, to: "In which app?", among: apps)?.name == "WhatsApp", "\(said)") }
+    for said in ["In WhatsApp, to Maya", "no", "in", "the one with the notes"] { #expect(Engine.answered(said, to: "In which app?", among: apps) == nil, "\(said)") }
+    #expect(Engine.answered("Notes", to: "What should I search for in WhatsApp?", among: apps) == nil)
 }
 
 @Test func aWebsiteFromTheAIIsCheckedBeforeItOpens() async throws {

@@ -155,11 +155,11 @@ public struct Engine: Sendable {
                     return try await perform(errand, for: words, knownAs: words == said ? said : nil, usedAI: old == nil, among: installed, stop: stop, takeMouse: takeMouse, with: yours)
                 }
                 if let old { return try await several(old, said) }
-                var words = said, app = known
+                var wish = Planner.Wish(said), app = known
                 if app == nil {
                     switch try await route(said, among: installed, with: yours) {
                     case .end(let outcome): return outcome
-                    case .app(let found, let all): (app, words) = (found, all)
+                    case .app(let found, let all): (app, wish) = (found, all)
                     case .several(let errand, let all): return try await several(errand, all)
                     }
                 }
@@ -168,7 +168,7 @@ public struct Engine: Sendable {
                 guard !blocked.contains(app.bundleID) else { return .cannot("You told me to leave \(app.name) alone") }
                 you.tell(.opening(app.name))
                 takeMouse()
-                return try await run(words, in: app, stop: stop, with: yours)
+                return try await run(wish, in: app, stop: stop, with: yours)
             } catch is CancellationError { return .stopped("Stopped") } catch let why as QuickTrouble { return .cannot("\(why)") } catch let why as PlanRefused {
                 return .cannot("The AI's plan isn't one I can follow, so nothing was done. \(why)")
             } catch { return .stopped("\(error)") }
@@ -213,8 +213,8 @@ public struct Engine: Sendable {
 
     enum Way: Equatable {
         case end(Outcome)
-        /// The app, and your words with what you added.
-        case app(InstalledApp, String)
+        /// The app, and what you said, with every question and your answer to it.
+        case app(InstalledApp, Planner.Wish)
         case several(Errand, String)
     }
 
@@ -231,19 +231,19 @@ public struct Engine: Sendable {
             try Task.checkCancellation()
             switch route {
             case .answer(let words): return .end(.answered(words, usedAI: true))
-            case .look: return .end(try await look(([said] + exchanges.map(\.answer)).joined(separator: "\n"), asksFirst: true, with: you))
+            case .look: return .end(try await look(Planner.Wish(said, exchanges).words, asksFirst: true, with: you))
             case .site(let address):
                 guard let url = Site.address(address) else { return .end(.cannot("I don't know that website")) }
                 return .end(.done(try await openSite(Site(url: url, name: url.host() ?? address), installed, blocked), usedAI: true))
             case .app(let name):
                 guard let app = Self.called(name, among: installed) else { return .end(.cannot("That needs \(name), and I can't find it on this Mac")) }
-                return .app(app, ([said] + exchanges.map(\.answer)).joined(separator: "\n"))
-            case .several(let errand): return .several(errand, ([said] + exchanges.map(\.answer)).joined(separator: "\n"))
+                return .app(app, .init(said, exchanges))
+            case .several(let errand): return .several(errand, Planner.Wish(said, exchanges).words)
             case .muddled(let why): return .end(.cannot("Nothing was done: \(why)"))
             case .need(let missing):
                 guard exchanges.count < 2, let more = await you.answer(missing) else { return .end(.unanswered(missing)) }
                 // Often only the app was missing, and then there is no need to ask the AI again.
-                if let app = Self.called(more, among: installed) { return .app(app, ([said] + exchanges.map(\.answer) + ["in " + more]).joined(separator: "\n")) }
+                if let app = Self.answered(more, to: missing, among: installed) { return .app(app, .init(said, exchanges + [.init(question: missing, answer: "in " + app.name)])) }
                 exchanges.append(.init(question: missing, answer: more))
             }
         }
@@ -310,7 +310,7 @@ public struct Engine: Sendable {
                     guard !blocked.contains(app.bundleID) else { return .failed("You told me to leave \(app.name) alone") }
                     takeMouse()
                     let words = yours.withLock { $0 }
-                    outcome = if let oneApp { try await oneApp(job.words, app, words, asking) } else { try await run(job.words, in: app, allowedBy: words, stop: stop, with: asking) }
+                    outcome = if let oneApp { try await oneApp(job.words, app, words, asking) } else { try await run(.init(job.words), in: app, allowedBy: words, stop: stop, with: asking) }
                 }
             } catch let why as PlanRefused { return .failed("The AI's plan isn't one I can follow. \(why)") }
             // Esc and the mouse end everything, not only this one.
@@ -364,21 +364,32 @@ public struct Engine: Sendable {
         return installed.first { plain($0.name) == wanted } ?? installed.first { plain($0.name) == wanted + "app" || "apple" + plain($0.name) == wanted }
     }
 
-    /// `allowedBy`: your own words, if `said` is only the AI's cut of them.
-    private func run(_ said: String, in app: InstalledApp, allowedBy yours: String? = nil, stop: StopSignal, with you: You) async throws -> Outcome {
+    /// The app, if you were asked for one and your answer is only its name: "WhatsApp", or "in WhatsApp, please".
+    static func answered(_ answer: String, to question: String, among installed: [InstalledApp]) -> InstalledApp? {
+        // To "What should I search for?", "my notes" isn't the app Notes.
+        guard question.lowercased().split(whereSeparator: { !$0.isLetter }).contains(where: { $0 == "app" || $0 == "apps" }) else { return nil }
+        var words = answer.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        let small: Set = ["in", "on", "with", "using", "use", "the", "app", "please", "um", "uh", "yes", "it's"]
+        while let first = words.first, small.contains(first.lowercased()) { words.removeFirst() }
+        while let last = words.last, small.contains(last.lowercased()) { words.removeLast() }
+        return called(answer, among: installed) ?? called(words.joined(separator: " "), among: installed)
+    }
+
+    /// `allowedBy`: your own words, if `wish` is only the AI's cut of them.
+    private func run(_ wish: Planner.Wish, in app: InstalledApp, allowedBy yours: String? = nil, stop: StopSignal, with you: You) async throws -> Outcome {
         if let known = Prepared.all.first(where: { $0.guide.app == app.name }) {
-            if Self.onlyOpens(said, app.name) {
-                try await AppHands(known.app, at: app.url, stop: stop).open(app.name)
+            if Self.onlyOpens(wish.words, app.name) {
+                try await AppHands(known.app, at: app.url, stop: stop).bringUp(app.name)
                 return .done("\(app.name) is open", usedAI: false)
             }
-            return try await runPrepared(said, known, at: app.url, allowedBy: yours, stop: stop, with: you)
+            return try await runPrepared(wish, known, at: app.url, allowedBy: yours, stop: stop, with: you)
         }
         guard let allowed = AllowedApp.other(app) else { return .cannot("I never touch \(app.name)") }
-        if Self.onlyOpens(said, app.name) {
+        if Self.onlyOpens(wish.words, app.name) {
             try await AppHands(allowed, at: app.url, stop: stop).open(app.name)
             return .done("\(app.name) is open", usedAI: false)
         }
-        return try await explore(said, app, allowed, stop: stop, with: you)
+        return try await explore(wish, app, allowed, stop: stop, with: you)
     }
 
     // MARK: Apps it knows
@@ -390,8 +401,8 @@ public struct Engine: Sendable {
         var repeats: Bool { guide.app != AppGuide.whatsapp.app }
     }
 
-    private func runPrepared(_ said: String, _ place: Prepared, at url: URL, allowedBy yours: String?, stop: StopSignal, with you: You) async throws -> Outcome {
-        let name = place.guide.app
+    private func runPrepared(_ wish: Planner.Wish, _ place: Prepared, at url: URL, allowedBy yours: String?, stop: StopSignal, with you: You) async throws -> Outcome {
+        let name = place.guide.app, said = wish.words
         let hands = AppHands(place.app, at: url, stop: stop)
         try await hands.open(name)
         // A saved task takes its permit from the words it is asked with. The AI's words give none.
@@ -406,9 +417,9 @@ public struct Engine: Sendable {
         }
         let planner = Planner(brain: try await brain(), guide: place.guide)
         let screen = try await hands.look()
-        var exchanges: [Planner.Exchange] = []
+        var added: [Planner.Exchange] = []
         while true {
-            let sent = planner.request(said, exchanges: exchanges, on: screen)
+            let sent = planner.request(wish.said, exchanges: wish.answers + added, on: screen)
             try store.save(Data(sent.description.utf8), store.lastSent)
             you.tell(.thinking)
             you.tell(.way(.once))
@@ -418,13 +429,14 @@ public struct Engine: Sendable {
             switch reply {
             case .cannot(let why): return .cannot(why)
             case .need(let missing):
-                guard exchanges.count < 2, let more = await you.answer(missing) else { return .unanswered(missing) }
-                exchanges.append(.init(question: missing, answer: more))
+                // Three questions are enough for one task, whoever had them.
+                guard added.count < 2, wish.answers.count + added.count < 3, let more = await you.answer(missing) else { return .unanswered(missing) }
+                added.append(.init(question: missing, answer: more))
             case .plan(let plan):
                 // What you answered counts as your words too. The AI's question doesn't.
-                let words = ([yours ?? said] + exchanges.map(\.answer)).joined(separator: "\n")
+                let words = Planner.Wish(yours ?? said, added).words
                 let result = await run(plan, Permit(yourWords: words, plan: plan, app: name), hands, with: you)
-                if case .done = result, learns, exchanges.isEmpty, var tasks, let task = tasks.learn(said, plan: plan, app: name, replacing: old) {
+                if case .done = result, learns, added.isEmpty, var tasks, let task = tasks.learn(said, plan: plan, app: name, replacing: old) {
                     try? store.save(tasks)
                     you.tell(.learned(task.words))
                 }
@@ -457,14 +469,14 @@ public struct Engine: Sendable {
 
     // MARK: Any other app
 
-    private func explore(_ said: String, _ app: InstalledApp, _ allowed: AllowedApp, stop: StopSignal, with you: You) async throws -> Outcome {
+    private func explore(_ wish: Planner.Wish, _ app: InstalledApp, _ allowed: AllowedApp, stop: StopSignal, with you: You) async throws -> Outcome {
         guard let live = try await live?() else {
             let brain = Counted(brain: try await brain(), answered: answered)
-            return try await explore(said, app, allowed, asking: brain, way: .steps, stop: stop, with: you)
+            return try await explore(wish, app, allowed, asking: brain, way: .steps, stop: stop, with: you)
         }
         let first = LiveFirst(live, backup: brain, answered: answered, took: { you.tell(.way($0)) })
         do {
-            let outcome = try await explore(said, app, allowed, asking: first, way: nil, stop: stop, with: you)
+            let outcome = try await explore(wish, app, allowed, asking: first, way: nil, stop: stop, with: you)
             await first.close()
             return outcome
         } catch {
@@ -474,11 +486,11 @@ public struct Engine: Sendable {
     }
 
     /// `way`: `nil` if the brain says so itself.
-    private func explore(_ said: String, _ app: InstalledApp, _ allowed: AllowedApp, asking brain: any Brain, way: Approach?, stop: StopSignal, with you: You) async throws -> Outcome {
+    private func explore(_ wish: Planner.Wish, _ app: InstalledApp, _ allowed: AllowedApp, asking brain: any Brain, way: Approach?, stop: StopSignal, with you: You) async throws -> Outcome {
         let recipes = (try? store.recipes()) ?? Recipes()
-        var said = said, log = ""
+        var wish = wish, log = ""
         for _ in 0..<3 {
-            var explorer = Explorer(brain: brain, app: app.name, said: said, ownNames: app.ownNames())
+            var explorer = Explorer(brain: brain, app: app.name, wish: wish, ownNames: app.ownNames())
             // A live brain gives one or two steps at a time, so it is asked more often.
             explorer.mostTurns = way == nil ? 20 : 9
             var proven = 0
@@ -506,7 +518,7 @@ public struct Engine: Sendable {
                 return .done(summary, usedAI: usedAI)
             case .need(let question):
                 guard let more = await you.answer(question) else { return .unanswered(question) }
-                said += "\n" + more
+                wish.answers.append(.init(question: question, answer: more))
             case .cannot(let why): return .cannot(why)
             case .stopped(let why): return .stopped(why)
             }

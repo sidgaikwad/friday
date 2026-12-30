@@ -193,6 +193,22 @@ public struct Planner: Sendable {
         case cannot(String)
     }
 
+    /// What you said, and what you answered when something was missing. An answer alone says little: "My notes" means something only after its question.
+    public struct Wish: Equatable, Sendable {
+        public let said: String
+        public var answers: [Exchange]
+
+        public init(_ said: String, _ answers: [Exchange] = []) { (self.said, self.answers) = (said, answers) }
+
+        /// Only your own words, without the questions.
+        public var words: String { ([said] + answers.map(\.answer)).joined(separator: "\n") }
+
+        /// As the AI reads it.
+        var told: String {
+            "The user said: \(quoted(said))\n" + answers.map { "You asked: \(quoted($0.question))\nThe user answered: \(quoted($0.answer))\n" }.joined()
+        }
+    }
+
     /// A question the AI had, and what you said.
     public struct Exchange: Equatable, Sendable {
         public let question: String
@@ -215,10 +231,7 @@ public struct Planner: Sendable {
     /// Only your words and the names of the buttons and boxes. Not the names in lists,
     /// not messages, not what is typed anywhere, and no picture.
     public func request(_ words: String, exchanges: [Exchange] = [], on screen: Screen) -> Sent {
-        var prompt = "The user said: \(quoted(words))\n"
-        for exchange in exchanges {
-            prompt += "You asked: \(quoted(exchange.question))\nThe user answered: \(quoted(exchange.answer))\n"
-        }
+        var prompt = Wish(words, exchanges).told
         let shown = screen.items.filter { [.button, .field, .display, .link, .tab, .checkbox, .menuitem].contains($0.kind) }
         prompt += "\nThe app is \(quoted(guide.app)). On its screen now:\n"
         prompt += shown.map { "\($0.kind.rawValue) \(quoted($0.name))" }.joined(separator: "\n")
@@ -247,7 +260,7 @@ public struct Planner: Sendable {
 
         Answer with one of these three, and nothing else. No explanation, no code marks.
         1. A plan.
-        2. need "question": only if something is missing that you can't know, such as who or what to say. One short question.
+        2. need "question": only if something is missing that you can't know, such as who or what to say. One short question. Never ask again for something the user already answered.
         3. cannot "reason": if this app can't do it.
 
         A plan has one step per line:
