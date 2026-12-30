@@ -41,7 +41,7 @@ public struct Ask: Codable, Hashable, Sendable {
         let word = sends ? "send" : yes.lowercased()
         return switch ears {
         case .off: nil
-        case .open: !choices.isEmpty ? "Say it, or tap one" : onlyYou && sends ? "Say \u{201C}yes, send it\u{201D} or \u{201C}no\u{201D}" : "Say \u{201C}\(word)\u{201D} or \u{201C}no\u{201D}"
+        case .open: !choices.isEmpty ? "Say it, or pick one" : onlyYou && sends ? "Say \u{201C}yes, send it\u{201D} or \u{201C}no\u{201D}" : "Say \u{201C}\(word)\u{201D} or \u{201C}no\u{201D}"
         case .notYou: sends ? "Was that you? Say \u{201C}yes, send it\u{201D}" : "Was that you? Say it again, or press"
         case .byHand: "Your voice can't do this one"
         case .soon: "Say \u{201C}stop\u{201D} if you changed your mind"
@@ -162,19 +162,19 @@ struct AskButtons: View {
 
 /// The question on the Lock Screen and in the Dynamic Island. The whole message is there, or no question at all.
 public struct GlanceAsk: View {
-    let ask: Ask, isCentered: Bool
-    public init(_ ask: Ask, isCentered: Bool = false) { (self.ask, self.isCentered) = (ask, isCentered) }
+    let ask: Ask
+    public init(_ ask: Ask) { self.ask = ask }
 
     public var body: some View {
-        VStack(alignment: isCentered ? .center : .leading, spacing: 1.5) {
+        VStack(alignment: .leading, spacing: 1.5) {
             HStack(spacing: 6) {
-                if !isCentered, let place = ask.place { AppTile(place, size: 18) }
+                if let place = ask.place { AppTile(place, size: 18) }
                 Text(ask.line).font(.callout.weight(.semibold)).foregroundStyle(.white.opacity(0.97)).lineLimit(1)
             }
             if ask.ears != .soon, !ask.message.isEmpty { Text(ask.message).font(.footnote).foregroundStyle(.white.opacity(0.78)).lineLimit(4) }
             if let hint = ask.hint { Text(hint).font(.footnote.weight(.medium)).foregroundStyle(Light.amber.color(0.95)).lineLimit(1) }
         }
-        .multilineTextAlignment(isCentered ? .center : .leading).minimumScaleFactor(0.8)
+        .minimumScaleFactor(0.8)
     }
 }
 

@@ -304,9 +304,9 @@ extension BarState { var isTall: Bool { if case .asking = self { true } else { f
         bar.voice = 0.6
         bar.show(.asking(ask))
         for _ in 0..<(ask.ears == .soon ? 50 : 160) { bar.step(1 / 60) }
-        return BarView(bar, glass: .drawn) { desk.blur(radius: 20) }.frame(width: 460, height: 230).frame(height: 150, alignment: .bottom).clipped()
+        return BarView(bar, glass: .drawn) { desk.blur(radius: 20) }.frame(width: 460, height: 230).frame(height: 176, alignment: .bottom).clipped()
     }
-    let size = CGSize(width: 940, height: 640)
+    let size = CGSize(width: 940, height: 730)
     shoot(LazyVGrid(columns: [GridItem(.fixed(460)), GridItem(.fixed(460))], spacing: 6) { ForEach(all, id: \.self) { pill($0) } }.frame(width: size.width, height: size.height).background(desk), "pill-asks", size, night: true)
 }
 if only.first == "pills" { pills(); exit(0) }

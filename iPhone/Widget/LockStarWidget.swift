@@ -9,7 +9,7 @@ struct LockStarWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StarActivity.self) { context in
             let glance = Self.now(context)
-            GlancePill(glance, words: Self.words(context), trail: Self.trail(context), turns: context.state.turns, form: .card, ask: Self.ask(context), buttons: Self.ask(context).map { AnyView(AnswerButtons(ask: $0, question: context.state.question)) })
+            GlancePill(Self.ask(context) == nil ? glance : .asking, words: Self.words(context), trail: Self.trail(context), turns: context.state.turns, form: .card, ask: Self.ask(context), buttons: Self.ask(context).map { AnyView(AnswerButtons(ask: $0, question: context.state.question)) })
                 .activityBackgroundTint(GlancePill.night)
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(Self.link(glance))
@@ -17,9 +17,14 @@ struct LockStarWidget: Widget {
             let glance = Self.now(context), turns = context.state.turns
             return DynamicIsland {
                 // Beside the camera, so that the open island stays low.
-                DynamicIslandExpandedRegion(.leading) { GlanceStar(glance: glance, turns: turns, size: 24).padding(.top, 9) }
-                DynamicIslandExpandedRegion(.trailing) { if let ask = Self.ask(context) { AnswerButtons(ask: ask, question: context.state.question).padding(.top, 8) } else { GlanceMark(glance: glance, turns: turns).padding(.top, 11) } }
-                DynamicIslandExpandedRegion(.center) { if let ask = Self.ask(context) { GlanceAsk(ask) } else if let trail = Self.trail(context), GlanceTrip.fits(glance) { GlanceTrip(glance: glance, trail: trail, turns: turns) } else { GlanceWords(glance: glance, words: Self.words(context), isCentered: true) } }
+                DynamicIslandExpandedRegion(.leading, priority: 1) {
+                    // A question needs the room for its message, so its words stand right beside the star.
+                    if let ask = Self.ask(context) {
+                        HStack(spacing: 8) { GlanceStar(glance: .asking, turns: turns, size: 24); GlanceAsk(ask) }.padding(.leading, 2).dynamicIsland(verticalPlacement: .belowIfTooWide)
+                    } else { GlanceStar(glance: glance, turns: turns, size: 24).padding(.top, 9) }
+                }
+                DynamicIslandExpandedRegion(.trailing) { if let ask = Self.ask(context) { AnswerButtons(ask: ask, question: context.state.question).padding(.top, 20) } else { GlanceMark(glance: glance, turns: turns).padding(.top, 11) } }
+                DynamicIslandExpandedRegion(.center) { if Self.ask(context) != nil { EmptyView() } else if let trail = Self.trail(context), GlanceTrip.fits(glance) { GlanceTrip(glance: glance, trail: trail, turns: turns) } else { GlanceWords(glance: glance, words: Self.words(context), isCentered: true) } }
             } compactLeading: { GlanceStar(glance: glance, turns: turns, size: 15) } compactTrailing: { GlanceSign(glance: glance, turns: turns, trail: Self.trail(context)) } minimal: { GlanceStar(glance: glance, turns: turns, size: 15) }
                 .widgetURL(Self.link(glance)).keylineTint(glance.light.color(1))
         }
