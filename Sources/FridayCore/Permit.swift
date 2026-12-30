@@ -116,6 +116,28 @@ public struct Question: Equatable, Sendable, CustomStringConvertible {
     public let description: String
 
     public init(risk: Risk?, description: String) { (self.risk, self.description) = (risk, description) }
+
+    /// The question alone, for the pill.
+    public var short: String { who.map { "Send to \($0)?" } ?? parts.short }
+    /// What your yes is for: the message, or what exactly would happen.
+    public var detail: String { what ?? (who == nil ? parts.detail : description.range(of: "It says: ").map { String(description[$0.upperBound...]) } ?? "") }
+    /// The word on the button.
+    public var yes: String {
+        switch risk {
+        case .send: "Send"
+        case .delete: "Delete"
+        case .pay: "Pay"
+        case .signIn: "Sign in"
+        case .system, nil: "Yes"
+        }
+    }
+
+    private var parts: (short: String, detail: String) {
+        if let end = description.range(of: "? ") { return (String(description[..<end.lowerBound]) + "?", String(description[end.upperBound...])) }
+        // "A button has no name. May I press it?"
+        if description.count > 44, let end = description.range(of: ". ", options: .backwards) { return (String(description[end.upperBound...]), String(description[..<end.lowerBound]) + ".") }
+        return (description, "")
+    }
 }
 
 /// Whether one press may go ahead, judged on the screen as it is now.
