@@ -266,6 +266,7 @@ struct BrainPage: View {
                         }
                     }
                 }
+                one("chatgpt", "ChatGPT", "Its iPhone app takes no questions from other apps. Connect your Mac, and pick your ChatGPT plan there.", canPick: false)
             } footer: { Foot { Text("Reminders, events, timers, alarms and messages need no AI. I do those myself.") } }
             Section {
                 ForEach(Phone.companies, id: \.0) { id, name in

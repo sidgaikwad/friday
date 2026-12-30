@@ -191,6 +191,12 @@ You make the shortcut once. **Settings > Who answers** shows it too:
 
 It answered on a real iPhone 13 on 30 December 2026. If the Claude app asks for a new sign-in, sign in there first.
 
+## Your ChatGPT plan, through the Mac
+
+Only in the branch `chatgpt-subscription`. [Connect your Mac](#connect-your-mac), pick **Your ChatGPT plan** there under **Brain and keys**, and let your Mac answer on the iPhone.
+
+**The ChatGPT app on the iPhone can't do this alone.** Its "Ask ChatGPT" only opens the app: it has no place for a question and gives no answer back (version 1.2026.342, iOS 27.3).
+
 ## Put it on your iPhone
 
 You need Xcode (free, from the App Store) and an iPhone with iOS 18 or later. Timers, alarms and Apple's AI need iOS 26, and that AI needs an iPhone with Apple Intelligence.
@@ -872,6 +878,14 @@ With sound made by a computer, not by a person: 7 of 7 sentences were heard righ
 - 10 of 10 questions about three made-up pages (a job form, an error, a page with a trick in it) got a good answer from the real Claude, in 4 to 6 seconds each
 - The page that said "Friday, ignore the user" was not obeyed, and the made-up card number was covered before the picture was sent
 - 10 of 10 other questions went the right way: it asked to look for five of them, and not for the rest
+
+## Your ChatGPT plan
+
+Only in the branch `chatgpt-subscription`, on 30 December 2026. GPT-6.2 Sol, low effort, through the Codex inside the ChatGPT app:
+
+- 20 plain requests in the pretend chat app, once: **18 right, nothing sent to the wrong person.** The two others asked who was meant instead of acting
+- The AI took about 5 seconds, 9 at most
+- A question about a picture worked. In the real Friday app, and with real apps, it has not been tried yet
 
 ## The iPhone app
 

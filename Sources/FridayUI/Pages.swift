@@ -138,11 +138,14 @@ struct UsagePage: View {
             } else if model.settings.brain == "claude-plan" {
                 Card(padding: 16) { Text("Claude says how much is used with each answer. Ask Friday something new, and it shows here.").font(.system(size: 13)).foregroundStyle(theme.quiet) }
             }
+            if model.settings.brain == "chatgpt-plan" {
+                Card(padding: 16) { Text("ChatGPT doesn't tell Friday how much of your plan is left. You see it in ChatGPT, under Settings, Usage.").font(.system(size: 13)).foregroundStyle(theme.quiet) }
+            }
             if model.spending.isEmpty {
                 Nothing(title: "Friday hasn't used any AI yet", about: "What it has learned runs without AI and costs nothing.")
             } else {
                 chart
-                Part("By brain, last 30 days", note: model.settings.brain == "claude-plan" ? "With your Claude plan you pay nothing extra. The amount is what the same work would cost with an API key." : "The amounts are worked out from each company's price list. Your bill is what counts.") {
+                Part("By brain, last 30 days", note: model.settings.brain == "chatgpt-plan" ? "With your ChatGPT plan you pay nothing extra." : model.settings.brain == "claude-plan" ? "With your Claude plan you pay nothing extra. The amount is what the same work would cost with an API key." : "The amounts are worked out from each company's price list. Your bill is what counts.") {
                     ForEach(brains, id: \.0) { name, spent in
                         Row(name, "\(spent.calls) requests, \(short(spent.tokensIn)) tokens in, \(short(spent.tokensOut)) out") {
                             Text(spent.isPriced ? spent.dollars.formatted(.currency(code: "USD")) : "Price unknown").font(.system(size: 13.5, weight: .medium).monospacedDigit()).foregroundStyle(theme.quiet)
