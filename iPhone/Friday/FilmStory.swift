@@ -18,7 +18,7 @@ import UIKit
             #"{"do": [], "say": "", "ask": "Where are you flying from?"}"#,
             #"{"do": [], "say": "Ten days is enough for Paris and Nice. Fly into Paris, take the train south after five nights, and fly home from Nice.", "ask": ""}"#,
         ]),
-        "alarm": Talk(said: ["Set an alarm", "Seven in the morning"]),
+        "alarm": Talk(said: ["Set an alarm", "seven in the morning"]),
         "two": Talk(said: ["Remind me to call mom at 6 pm and set a timer for 10 minutes"]),
         "sky": Talk(said: ["Why is the sky blue?"], ai: [#"{"do": [], "say": "Sunlight is a mix of all colours. The air scatters the short blue waves much more than the long red ones, so blue reaches your eyes from every side.", "ask": ""}"#]),
     ]
