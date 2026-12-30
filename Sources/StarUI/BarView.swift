@@ -16,6 +16,7 @@ public struct BarView<Behind: View>: View {
     let glass: BarGlass
     let onStop: () -> Void
     let onAnswer: (Bool) -> Void
+    let onChoose: (String) -> Void
     let behind: Behind
 
     /// Bigger than the bar, so that its light and shadow aren't cut off.
@@ -25,12 +26,13 @@ public struct BarView<Behind: View>: View {
 
     public init(
         _ model: BarModel, glass: BarGlass = .real, onStop: @escaping () -> Void = {},
-        onAnswer: @escaping (Bool) -> Void = { _ in }, @ViewBuilder behind: () -> Behind = { EmptyView() }
+        onAnswer: @escaping (Bool) -> Void = { _ in }, onChoose: @escaping (String) -> Void = { _ in }, @ViewBuilder behind: () -> Behind = { EmptyView() }
     ) {
         self.model = model
         self.glass = glass
         self.onStop = onStop
         self.onAnswer = onAnswer
+        self.onChoose = onChoose
         self.behind = behind()
     }
 
@@ -47,7 +49,7 @@ public struct BarView<Behind: View>: View {
                 y: bar.minY + model.starY.value * bar.height / model.height.value)
     }
 
-    private var radius: Double { min(bar.height / 2, 19) }
+    private var radius: Double { min(bar.height / 2, 19 + 5 * model.card.value) }
 
     public var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .circular)
@@ -63,7 +65,7 @@ public struct BarView<Behind: View>: View {
             if model.note.value > 0.01 { note }
             if model.stars.value > 0.01, let trail = model.trail { stars(trail) }
             if model.stop.value > 0.01 { stopButton }
-            if model.card.value > 0.01, case .asking(_, let message, let yes) = model.asked { question(message, yes) }
+            if model.card.value > 0.01, let ask = model.asked, let plan = model.plan { question(ask, plan) }
         }
         .frame(width: Self.space.width, height: Self.space.height)
         .environment(\.colorScheme, .dark)
@@ -118,7 +120,7 @@ public struct BarView<Behind: View>: View {
         let move = model.calm ? 0 : (1 - come) * 7 - go * 7
         let tile = line.place == nil ? 0 : BarModel.tileRoom
         let start = bar.minX + (model.card.value * 4 + BarModel.words)
-        let room = line.isPage ? BarModel.pageRoom : min(model.room, BarModel.measure(line.words)) + 2 + tile
+        let room = line.isPage ? BarModel.pageRoom : min(model.state.isAsking ? AskPlan.widest : model.room, BarModel.measure(line.words)) + 2 + tile
         let high = line.isPage ? BarModel.pageHeight(line.words) - 20 : 20
         return HStack(spacing: BarModel.tileRoom - BarModel.tile) {
             if let place = line.place { AppTile(place, size: BarModel.tile, icon: model.icon(place)) }
@@ -130,7 +132,7 @@ public struct BarView<Behind: View>: View {
             .frame(width: room, height: high, alignment: line.isPage ? .topLeading : .leading)
             .blur(radius: model.calm ? 0 : ((1 - come) + go) * 4)
             .opacity(come * (1 - go) * model.glass.value)
-            .position(x: start + room / 2, y: (line.isPage ? bar.minY + 10 + high / 2 : center.y) + move)
+            .position(x: start + room / 2, y: (line.isPage ? bar.minY + 10 + high / 2 : center.y - model.lift.value) + move)
             // The bar uncovers the words as it opens.
             .mask(LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing)
                 .frame(width: 14).position(x: bar.maxX - 9 - model.stop.value * 18, y: bar.midY)
@@ -207,47 +209,35 @@ public struct BarView<Behind: View>: View {
         .accessibilityLabel("Stop")
     }
 
-    private func question(_ message: String, _ yes: String) -> some View {
-        let show = model.card.value * model.glass.value
-        let w = BarModel.cardSize.width
-        // Laid out for the open card, and uncovered as the card opens.
-        return VStack(alignment: .leading, spacing: 0) {
-            Text(message)
-                .font(.system(size: 13))
-                .foregroundStyle(.white.opacity(0.82))
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                .padding(.leading, 38)
-                .padding(.trailing, 16)
-            Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                choice("Cancel", main: false) { onAnswer(false) }
-                choice(yes, main: true) { onAnswer(true) }
+    /// Under the title: what your yes is for, and what you can say. Then the buttons.
+    private func question(_ ask: Ask, _ plan: AskPlan) -> some View {
+        let show = model.card.value * model.glass.value, there = max(0, show * 1.6 - 0.6)
+        let left = bar.minX + AskPlan.start, top = center.y - model.lift.value + 10
+        let high = plan.texts.reduce(0) { $0 + $1.height + 1.5 }, wide = AskPlan.controls(ask)
+        return ZStack {
+            VStack(alignment: .leading, spacing: 1.5) {
+                ForEach(Array(plan.texts.enumerated()), id: \.offset) { _, text in
+                    Text(text.words).font(.system(size: AskPlan.small, weight: text.isHint ? .medium : .regular))
+                        .foregroundStyle(text.isHint ? AnyShapeStyle(Light.amber.color(0.92)) : AnyShapeStyle(.white.opacity(0.74)))
+                        .lineLimit(AskPlan.mostLines).frame(width: plan.textWidth + 2, height: text.height, alignment: .topLeading)
+                }
             }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 10)
+            .position(x: left + (plan.textWidth + 2) / 2, y: top + high / 2)
+            .allowsHitTesting(false)
+            if let hint = plan.hint {
+                Text(hint).font(.system(size: AskPlan.small, weight: .medium)).foregroundStyle(Light.amber.color(0.92)).fixedSize()
+                    .frame(width: plan.textWidth, alignment: .leading)
+                    .position(x: left + plan.textWidth / 2, y: bar.maxY - AskPlan.end - AskPlan.button / 2)
+                    .allowsHitTesting(false)
+            }
+            AskButtons(ask: ask, light: model.light, voice: model.voice, time: model.time, left: max(0, 1 - model.askAge / Ask.moment), held: model.yesHeld, calm: model.calm, onAnswer: onAnswer, onChoose: onChoose)
+                .frame(width: wide, height: AskPlan.button, alignment: .trailing)
+                .position(x: bar.maxX - AskPlan.end - wide / 2, y: plan.isRow ? bar.midY : bar.maxY - AskPlan.end - AskPlan.button / 2)
         }
-        .frame(width: w, height: BarModel.cardSize.height - 38)
-        .opacity(max(0, show * 1.6 - 0.6))
+        .opacity(there)
         .blur(radius: model.calm ? 0 : (1 - show) * 6)
-        .position(x: bar.midX, y: bar.minY + 38 + (BarModel.cardSize.height - 38) / 2)
-        .mask(RoundedRectangle(cornerRadius: radius, style: .circular)
-            .frame(width: bar.width, height: bar.height).position(x: bar.midX, y: bar.midY))
+        .mask(RoundedRectangle(cornerRadius: radius, style: .circular).frame(width: bar.width, height: bar.height).position(x: bar.midX, y: bar.midY))
         .allowsHitTesting(model.state.isAsking)
-    }
-
-    private func choice(_ name: String, main: Bool, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            Text(name)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(main ? Self.night : .white.opacity(0.92))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .frame(height: 27)
-                .background(Capsule().fill(.white.opacity(main ? 0.95 : 0.13)))
-                .contentShape(Capsule())
-        }
-        .buttonStyle(Pressed(held: main && model.yesHeld))
     }
 }
 

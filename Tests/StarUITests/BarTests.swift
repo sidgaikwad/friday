@@ -138,8 +138,35 @@ import Testing
 }
 
 @Test @MainActor func withReduceMotionNothingMoves() {
-    let model = after(0, .asking("Send?", message: "hi", yes: "Send"), calm: true)
-    #expect(model.size.width == BarModel.cardSize.width && model.size.height == BarModel.cardSize.height)
+    let ask = Ask("Send?", message: "hi", yes: "Send", sends: true), plan = AskPlan(ask)
+    let model = after(0, .asking(ask), calm: true)
+    #expect(model.size.width == plan.width && model.size.height == plan.height)
     let thinking = after(3, .thinking("hi"), calm: true)
     #expect(thinking.turn.value == 0)
+}
+
+@Test @MainActor func aShortQuestionStaysLean() {
+    for ask in [Ask("Move dinner to 8 pm?", ears: .open), Ask("Which day?", choices: ["Monday", "Tuesday"], place: "Calendar", ears: .open), Ask("Send to Maya?", message: "Hi", yes: "Send", sends: true, place: "WhatsApp")] {
+        let plan = AskPlan(ask)
+        #expect(plan.isRow && plan.height <= 50 && plan.width <= AskPlan.widest, "\(ask.title): \(plan.width) × \(plan.height)")
+    }
+}
+
+@Test @MainActor func everythingToAgreeToIsShown() {
+    let long = "I land in Paris on 3 March at 11:55 with Air France and stay until the 7th. Can you pick me up, or shall I take the train to your place? I bring the coffee you asked for, and the book about the sea that you left here last summer."
+    for ears in [Ask.Ears.off, .open, .notYou] {
+        let plan = AskPlan(Ask("Send to Maya?", message: long, yes: "Send", sends: true, place: "WhatsApp", ears: ears, onlyYou: true))
+        #expect(!plan.isRow && plan.texts[0].words == long && plan.texts[0].height >= BarModel.high(long, size: AskPlan.small, width: plan.textWidth))
+        #expect((plan.hint == nil) == (ears == .off) && plan.height < 210 && plan.width <= AskPlan.widest)
+    }
+    // With a very long word nothing leaves the pill either.
+    #expect(AskPlan(Ask("Send to " + String(repeating: "Maximilian ", count: 9) + "?", yes: "Send", sends: true)).width <= AskPlan.widest)
+}
+
+@Test func theHintSaysWhatCounts() {
+    #expect(Ask("Send to Maya?", yes: "Send", sends: true, ears: .open).hint == "Say \u{201C}send\u{201D} or \u{201C}no\u{201D}")
+    #expect(Ask("Send to Maya?", yes: "Send", sends: true, ears: .open, onlyYou: true).hint == "Say \u{201C}yes, send it\u{201D} or \u{201C}no\u{201D}")
+    #expect(Ask("Pay?", yes: "Pay", ears: .byHand).hint == "Your voice can't do this one")
+    #expect(Ask("Pay?", yes: "Pay").hint == nil, "it doesn't listen, so it doesn't say that it does")
+    #expect(Ask("Send to Maya?", yes: "Send", sends: true, ears: .soon).line == "Sending")
 }

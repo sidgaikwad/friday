@@ -58,7 +58,9 @@ public struct StarActivity: ActivityAttributes {
         public var words: String?
         /// Several things from one wish: a star for each.
         public var trail: Trail?
-        public init(_ glance: StarGlance, turns: Int, words: String? = nil, trail: Trail? = nil) { (self.glance, self.turns, self.words, self.trail) = (glance, turns, words, trail) }
+        /// A yes or no with its two buttons, and which question it is.
+        public var ask: Ask?, question = 0
+        public init(_ glance: StarGlance, turns: Int, words: String? = nil, trail: Trail? = nil, ask: Ask? = nil, question: Int = 0) { (self.glance, self.turns, self.words, self.trail, self.ask, self.question) = (glance, turns, words, trail, ask, question) }
     }
     public init() {}
 }

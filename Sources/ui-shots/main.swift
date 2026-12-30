@@ -272,7 +272,7 @@ let desk = LinearGradient(colors: [Color(red: 0.16, green: 0.22, blue: 0.42), Co
     let fine = trip(100).map { line in var line = line; line.state = .done; return line }
     shoot(VStack(spacing: 6) {
         mac(now(1), trip(1)); mac(now(4), trip(4)); mac(now(7), trip(7))
-        mac(.asking("Send this to Maya?", message: "I land in Paris on 3 March at 11:55", yes: "Send"), trip(9))
+        mac(.asking(Ask("Send to Maya?", message: "I land in Paris on 3 March at 11:55", yes: "Send", sends: true, place: "WhatsApp", ears: .open)), trip(9))
         mac(.done("All 9 steps are done"), fine)
     }.frame(width: 560, height: 480).background(desk), "pill-mac", CGSize(width: 560, height: 480), night: true)
     var written = fine
@@ -287,7 +287,30 @@ let desk = LinearGradient(colors: [Color(red: 0.16, green: 0.22, blue: 0.42), Co
     }
 }
 extension BarState { var isTall: Bool { if case .asking = self { true } else { false } } }
+/// Every way the pill asks.
+@MainActor func asks() {
+    let model = made(true)
+    model.apps = [("com.apple.iCal", "Calendar"), ("com.apple.Notes", "Notes"), ("net.whatsapp.WhatsApp", "WhatsApp")]
+    let long = "I land in Paris on 3 March at 11:55 with Air France and stay until the 7th. Can you pick me up, or shall I take the train to your place? I bring the coffee you asked for."
+    let all: [Ask] = [
+        Ask("Move dinner to 8 pm?", place: "Calendar", ears: .open), Ask("Send to Maya?", message: "I land in Paris on 3 March", yes: "Send", sends: true, place: "WhatsApp", ears: .open),
+        Ask("Send to Maya?", message: "I land in Paris on 3 March", yes: "Send", sends: true, place: "WhatsApp", ears: .notYou, onlyYou: true), Ask("Send to Maya?", message: "I land in Paris on 3 March", yes: "Send", sends: true, place: "WhatsApp", ears: .soon),
+        Ask("Send to Maya?", message: long, yes: "Send", sends: true, place: "WhatsApp", ears: .open), Ask("Which day?", choices: ["Monday", "Tuesday"], place: "Calendar", ears: .open),
+        Ask("May I delete?", message: "I would press button \u{201C}Delete\u{201D} in \u{201C}Notes\u{201D}. It says: \u{201C}Shopping list\u{201D}", yes: "Delete", place: "Notes", ears: .byHand), Ask("Where are you flying from?", message: "Your iPhone asks you too", yes: "Answer", place: "Web"),
+    ]
+    func pill(_ ask: Ask) -> some View {
+        let bar = BarModel()
+        bar.icon = { model.icon(of: $0) }
+        bar.voice = 0.6
+        bar.show(.asking(ask))
+        for _ in 0..<(ask.ears == .soon ? 50 : 160) { bar.step(1 / 60) }
+        return BarView(bar, glass: .drawn) { desk.blur(radius: 20) }.frame(width: 460, height: 230).frame(height: 150, alignment: .bottom).clipped()
+    }
+    let size = CGSize(width: 940, height: 640)
+    shoot(LazyVGrid(columns: [GridItem(.fixed(460)), GridItem(.fixed(460))], spacing: 6) { ForEach(all, id: \.self) { pill($0) } }.frame(width: size.width, height: size.height).background(desk), "pill-asks", size, night: true)
+}
 if only.first == "pills" { pills(); exit(0) }
+if only.first == "asks" { asks(); exit(0) }
 
 let size = CGSize(width: 800, height: 560)
 for night in [true, false] {
@@ -304,7 +327,7 @@ for night in [true, false] {
         model.steps = [.init(id: 1, words: "Opened WhatsApp", seconds: 0.8), .init(id: 2, words: "Opened Maya", seconds: 1.1)]
         model.next = "Typing the message"
         shoot(MainWindow(model), "working", size, night: night)
-        model.bar = .asking("Send this to Maya?", message: "I'll be late", yes: "Send")
+        model.bar = .asking(Ask("Send to Maya?", message: "I'll be late", yes: "Send", sends: true, place: "WhatsApp", ears: .open))
         model.steps.append(.init(id: 3, words: "Typed in Message", seconds: 0.4))
         var question = Question(risk: .send, description: "")
         (question.who, question.what) = ("Maya", "I'll be ten minutes late")
@@ -323,7 +346,7 @@ for night in [true, false] {
                 if going == 9 {
                     var question = Question(risk: .send, description: "")
                     (question.who, question.what) = ("Maya", "I land in Paris on 3 March at 11:55")
-                    (model.question, model.bar) = (question, .asking("Send this to Maya?", message: question.what!, yes: "Send"))
+                    (model.question, model.bar) = (question, .asking(Ask("Send to Maya?", message: question.what!, yes: "Send", sends: true, place: "WhatsApp", ears: .open)))
                 }
                 if going == 6 { model.steps = [.init(id: 0, words: "Typed 09:40 as the start", seconds: 1)] }
             } else {

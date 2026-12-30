@@ -33,7 +33,7 @@ struct Story {
         add(.working("Opening Maya's chat", proven: 0, of: 4), 0.8)
         add(.working("Opening Maya's chat", proven: 1, of: 4), 0.5)
         add(.working("Typing the message", proven: 2, of: 4), 1.0)
-        let ask = BarState.asking("Send this to Maya?", message: "I'll be late", yes: "Send")
+        let ask = BarState.asking(Ask("Send to Maya?", message: "I'll be late", yes: "Send", sends: true, place: "WhatsApp", ears: .open))
         add(ask, 2.4)
         add(ask, 0.16, held: true)
         add(.working("Sending", proven: 3, of: 4), 0.9)

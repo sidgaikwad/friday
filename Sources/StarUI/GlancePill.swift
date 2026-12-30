@@ -17,11 +17,13 @@ public struct GlancePill: View {
     }
 
     let glance: StarGlance, words: String?, trail: Trail?, turns: Int, form: Form
+    /// A yes or no, and its buttons: only whoever shows the pill can say what they do.
+    let ask: Ask?, buttons: AnyView?
     /// A smooth turn, where Friday draws every picture itself. Else one quarter with each step.
     let angle: Double?
 
-    public init(_ glance: StarGlance, words: String? = nil, trail: Trail? = nil, turns: Int = 0, form: Form, angle: Double? = nil) {
-        (self.glance, self.words, self.trail, self.turns, self.form, self.angle) = (glance, words, trail, turns, form, angle)
+    public init(_ glance: StarGlance, words: String? = nil, trail: Trail? = nil, turns: Int = 0, form: Form, angle: Double? = nil, ask: Ask? = nil, buttons: AnyView? = nil) {
+        (self.glance, self.words, self.trail, self.turns, self.form, self.angle, self.ask, self.buttons) = (glance, words, trail, turns, form, angle, ask, buttons)
     }
 
     private static let star = 25.0, lead = 17.0
@@ -31,15 +33,15 @@ public struct GlancePill: View {
     public var body: some View {
         HStack(spacing: 9) {
             GlanceStar(glance: glance, turns: turns, size: Self.star, angle: angle)
-            if let trail, GlanceTrip.fits(glance) { GlanceTrip(glance: glance, trail: trail, turns: turns).layoutPriority(1) } else { GlanceWords(glance: glance, words: words) }
+            if let ask { GlanceAsk(ask) } else if let trail, GlanceTrip.fits(glance) { GlanceTrip(glance: glance, trail: trail, turns: turns).layoutPriority(1) } else { GlanceWords(glance: glance, words: words) }
             Spacer(minLength: 0)
-            GlanceMark(glance: glance, turns: turns, isYours: trail?.marks.contains(.yours) == true)
+            if let buttons { buttons } else { GlanceMark(glance: glance, turns: turns, isYours: trail?.marks.contains(.yours) == true) }
         }
         .padding(.leading, Self.lead - 6).padding(.trailing, 13).padding(.vertical, 6)
         .frame(maxWidth: .infinity, minHeight: form.least, maxHeight: form == .window ? .infinity : nil).fixedSize(horizontal: false, vertical: form == .pill)
         .background { ground }
         .animation(.spring(duration: 0.5, bounce: 0.12), value: glance)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: buttons == nil ? .combine : .contain)
     }
 
     @ViewBuilder private var ground: some View {
