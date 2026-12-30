@@ -50,6 +50,13 @@ extension Plan {
         else { return nil }
         return text
     }
+
+    /// Reads a line of one word and then only quotes, such as `app "Notes" "make a note"`. `nil` if it is anything else.
+    static func quotes(in line: String) -> (word: String, quotes: [String])? {
+        guard let pieces = try? split(Substring(line)), case .word(let word)? = pieces.first else { return nil }
+        let quotes = pieces.dropFirst().compactMap { piece -> String? in if case .quote(let text) = piece, text.contains(where: { !$0.isWhitespace }) { text } else { nil } }
+        return quotes.count == pieces.count - 1 ? (word, quotes) : nil
+    }
 }
 
 private func brokenRules(_ lines: [(number: Int, step: Step?)], mayLook: Bool) -> [PlanRefused.Problem] {

@@ -1,0 +1,245 @@
+import Foundation
+
+/// One wish that needs several apps, cut into jobs. Each job stays in one app, and is done and proven like any other task.
+public struct Errand: Codable, Equatable, Sendable {
+    public struct Job: Codable, Equatable, Sendable {
+        public enum Place: Codable, Equatable, Sendable {
+            /// In this app, as if the job's words were all you had said.
+            case app(String)
+            /// Only opens the page.
+            case site(String)
+            /// Finds something out from the window in front. You are asked first, because one picture of it goes to the AI.
+            case look
+            /// A question for you.
+            case ask
+        }
+
+        public let place: Place
+        /// What to do, to find out or to ask. In it, {2} stands for what came of the second job.
+        public let words: String
+
+        public init(_ place: Place, _ words: String) { (self.place, self.words) = (place, words) }
+
+        /// The jobs whose result this one needs, counting from 1.
+        public var needs: [Int] { words.matches(of: /\{(\d{1,2})\}/).compactMap { Int($0.output.1) } }
+    }
+
+    public let jobs: [Job]
+    public init(_ jobs: [Job]) { self.jobs = jobs }
+
+    /// The apps in it, each once.
+    public var apps: [String] {
+        jobs.reduce(into: []) { if case .app(let name) = $1.place, !$0.contains(name) { $0.append(name) } }
+    }
+}
+
+/// Why a list of jobs can't be followed. Then nothing of it is started.
+public struct ErrandRefused: Error, Equatable, CustomStringConvertible {
+    public let description: String
+}
+
+// MARK: Reading what the AI wrote
+
+extension Errand {
+    static let most = 20
+
+    /// `nil` if it isn't a list of jobs at all.
+    init?(reading text: String) throws {
+        var lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if lines.count > 2, lines[0].hasPrefix("```"), lines[lines.count - 1] == "```" { lines = Array(lines.dropFirst().dropLast()) }
+        guard let first = lines.first, Self.job(in: first) != nil else { return nil }
+        var jobs: [Job] = []
+        for (place, line) in lines.enumerated() {
+            guard let job = Self.job(in: line) else { throw ErrandRefused(description: "I can't read line \(place + 1) of the AI's list") }
+            // Only what is known by then, and only from a job that finds something out or says what it did.
+            for number in job.needs {
+                guard number >= 1, number <= place else { throw ErrandRefused(description: "line \(place + 1) of the AI's list needs something that isn't known yet") }
+                if case .site = jobs[number - 1].place { throw ErrandRefused(description: "line \(place + 1) of the AI's list needs something from a page that nobody read") }
+            }
+            jobs.append(job)
+        }
+        guard jobs.count <= Self.most else { throw ErrandRefused(description: "that would be \(jobs.count) steps, and I do at most \(Self.most) at once") }
+        self.init(jobs)
+    }
+
+    private static func job(in line: String) -> Job? {
+        guard let pieces = Plan.quotes(in: line) else { return nil }
+        switch (pieces.word, pieces.quotes.count) {
+        case ("app", 2): return Job(.app(pieces.quotes[0]), pieces.quotes[1])
+        case ("site", 2): return Job(.site(pieces.quotes[0]), pieces.quotes[1])
+        case ("look", 1): return Job(.look, pieces.quotes[0])
+        case ("ask", 1): return Job(.ask, pieces.quotes[0])
+        default: return nil
+        }
+    }
+}
+
+// MARK: Whether it may be one
+
+extension Errand {
+    /// Whether what you said may need more than one app. Plain code, and only a guess: then the AI is asked, and it may
+    /// still say that one app is enough. `app` finds the app that some words mean.
+    public static func maybe(_ said: String, app: (String) -> String?) -> Bool {
+        var said = said.replacing("’", with: "'")
+        // What comes after "make a note:" is the note.
+        if let colon = said.firstIndex(of: ":"), app(String(said[..<colon])) != nil { said = String(said[..<colon]) }
+        said.replace(/"[^"]*"|“[^”]*”/, with: "it")
+        let cut = said.replacing(/(?i)[,;.!?]?\s+(?:and then|and also|after that|and|then|also)\s+|[,;.!?]\s+/, with: "\n")
+        let parts = cut.split(separator: "\n").map(String.init)
+        guard parts.count > 1 else { return false }
+        let apps = parts.map(app)
+        if Set(apps.compactMap(\.self)).count > 1 { return true }
+        // "Plan my trip, and remind me to pack": the first half is a wish of its own.
+        return zip(parts, apps).contains { part, app in app == nil && startsLikeAWish(part) } && apps.contains { $0 != nil }
+    }
+
+    private static func startsLikeAWish(_ part: String) -> Bool {
+        var words = Words(part).list[...]
+        while let first = words.first, ["please", "hey", "friday", "can", "could", "you", "just", "ok", "okay", "i", "want", "to", "need", "help", "me"].contains(first) { words.removeFirst() }
+        guard let verb = words.first else { return false }
+        return ["plan", "prepare", "organize", "organise", "arrange", "open", "start", "play", "find", "search", "look", "show", "book", "tell", "text", "message", "send", "write", "email", "mail", "remind", "schedule", "add", "put", "make", "create", "set", "check"].contains(verb)
+    }
+}
+
+// MARK: Doing it
+
+extension Errand {
+    /// One line of the list you see while it works.
+    public struct Line: Codable, Equatable, Identifiable, Sendable {
+        public enum State: String, Codable, Sendable {
+            case waiting, going, done, failed
+            /// Not done, because you said no, or because something before it is missing.
+            case left
+        }
+        public let id: Int
+        /// "Calendar", "Web", "Screen" or "You".
+        public var place: String
+        public var words: String
+        public var state = State.waiting
+        /// What came of it.
+        public var proof: String?
+
+        public init(id: Int, place: String, words: String, state: State = .waiting, proof: String? = nil) {
+            (self.id, self.place, self.words, self.state, self.proof) = (id, place, words, state, proof)
+        }
+        public var isOver: Bool { state != .waiting && state != .going }
+    }
+
+    public enum Came: Equatable, Sendable {
+        case done(String)
+        /// Something a later job may need, from you or from the screen.
+        case got(String)
+        case failed(String)
+        /// You said no, or didn't answer.
+        case left(String)
+    }
+
+    /// The whole list, before anything was done.
+    public var lines: [Line] {
+        jobs.enumerated().map { place, job in
+            let name = switch job.place { case .app(let name): name; case .site: "Web"; case .look: "Screen"; case .ask: "You" }
+            return Line(id: place + 1, place: name, words: job.words.replacing(/\{\d{1,2}\}/, with: "…"))
+        }
+    }
+
+    /// One job after the other. If one fails, those that need it are left out, and the others go on.
+    /// `one` gets the job with its words filled in. If it throws a `CancellationError`, everything ends there.
+    public func run(show: ([Line]) -> Void, one: (Int, Job) async throws -> Came) async -> [Line] {
+        var lines = lines, known: [Int: String] = [:]
+        show(lines)
+        for (place, job) in jobs.enumerated() {
+            if let missing = job.needs.first(where: { known[$0] == nil }) {
+                (lines[place].state, lines[place].proof) = (.left, "It needs step \(missing)")
+                show(lines)
+                continue
+            }
+            let job = Job(job.place, job.words.replacing(/\{(\d{1,2})\}/) { known[Int($0.output.1) ?? 0] ?? "" })
+            (lines[place].words, lines[place].state) = (job.words, .going)
+            show(lines)
+            do {
+                try Task.checkCancellation()
+                switch try await one(place + 1, job) {
+                case .done(let words):
+                    known[place + 1] = Self.carried(words)
+                    (lines[place].state, lines[place].proof) = (.done, words)
+                case .got(let words):
+                    known[place + 1] = Self.carried(words)
+                    (lines[place].state, lines[place].proof) = (.done, job.place == .ask ? "You said \(words)" : words)
+                case .failed(let why): (lines[place].state, lines[place].proof) = (.failed, why)
+                case .left(let why): (lines[place].state, lines[place].proof) = (.left, why)
+                }
+                try Task.checkCancellation()
+            } catch is CancellationError {
+                for place in lines.indices where !lines[place].isOver { (lines[place].state, lines[place].proof) = (.left, "Stopped") }
+                show(lines)
+                return lines
+            } catch { (lines[place].state, lines[place].proof) = (.failed, "\(error)") }
+            show(lines)
+        }
+        return lines
+    }
+
+    /// One short line of text. It can't stand for another job's result again.
+    static func carried(_ words: String) -> String {
+        let plain = words.split(whereSeparator: \.isNewline).joined(separator: " ").filter { $0 != "{" && $0 != "}" }.trimmingCharacters(in: .whitespaces)
+        return plain.count > 400 ? String(plain.prefix(399)) + "…" : plain
+    }
+
+    /// What is said at the end. `went`: nothing went wrong. What you said no to isn't wrong.
+    public static func ending(_ lines: [Line]) -> (words: String, went: Bool) {
+        let done = lines.filter { $0.state == .done }, wrong = lines.filter { $0.state == .failed }, left = lines.filter { $0.state == .left }
+        guard let first = wrong.first else {
+            if left.isEmpty { return ("All \(lines.count) steps are done", true) }
+            let what = left.count == 1 ? "I left out one: \(left[0].words.bare)" : "I left out \(left.count)"
+            return ("\(done.count) of \(lines.count) steps are done. \(what)", !left.contains { $0.proof?.hasPrefix("It needs") == true || $0.proof == "Stopped" })
+        }
+        var words = done.isEmpty ? "That didn't work" : "\(done.count) of \(lines.count) steps are done"
+        words += ". In \(first.place), \(first.words.bare.lowercasedFirst) didn't work: \((first.proof ?? "I don't know why").bare)"
+        let others = wrong.count + left.count - 1
+        if others > 0 { words += ". \(others) more \(others == 1 ? "isn't" : "aren't") done" }
+        return (words, false)
+    }
+}
+
+extension String {
+    fileprivate var bare: String { trimmingCharacters(in: CharacterSet(charactersIn: " .!?")) }
+    /// "Add the flight" within a sentence. A name or "WhatsApp" stays as it is.
+    fileprivate var lowercasedFirst: String {
+        guard let first = split(separator: " ").first, first.dropFirst().allSatisfy(\.isLowercase), count > first.count else { return self }
+        return prefix(1).lowercased() + dropFirst()
+    }
+}
+
+// MARK: Again, without asking the AI
+
+/// Lists that worked, by the words you said. The same words need no AI to be cut up again.
+public struct Errands: Codable, Equatable, Sendable {
+    public struct Known: Codable, Equatable, Sendable {
+        public let words: String, errand: Errand
+    }
+    public private(set) var list: [Known] = []
+    public init() {}
+
+    /// False if it can't be repeated: "tomorrow" is another day the next time.
+    public mutating func learn(_ said: String, _ errand: Errand) -> Bool {
+        guard !Self.dependsOnToday(said), !errand.jobs.contains(where: { $0.words.contains(/\b20\d\d\b/) }) else { return false }
+        list.removeAll { Self.plain($0.words) == Self.plain(said) }
+        list.append(Known(words: said, errand: errand))
+        if list.count > 100 { list.removeFirst() }
+        return true
+    }
+
+    public func find(_ said: String) -> Errand? { list.first { Self.plain($0.words) == Self.plain(said) }?.errand }
+    public mutating func forget(_ place: Int) { if list.indices.contains(place) { list.remove(at: place) } }
+
+    private static func plain(_ text: String) -> String { Words(text).list.filter { !["please", "hey", "friday"].contains($0) }.joined(separator: " ") }
+
+    static func dependsOnToday(_ said: String) -> Bool {
+        // "Hey Friday" isn't the day.
+        let words = Set(Words(said).list.drop { ["hey", "friday", "please", "ok", "okay"].contains($0) })
+        return !words.isDisjoint(with: [
+            "today", "tonight", "tomorrow", "yesterday", "now", "next", "this", "coming", "last", "later", "ago", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+            "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "it", "that", "him", "her", "them",
+        ])
+    }
+}
