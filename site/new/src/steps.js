@@ -14,8 +14,6 @@ const moments = [
   { id: "message", name: "Message", n: 4, line: "It asks before it sends.", more: "The words to Maya wait for your yes. Then they go out, once.", alt: "An iPhone on its stand. Friday asks: Send this to Maya?" },
 ];
 let sum = 0; for (const m of moments) { m.from = sum; sum += m.n; }
-/// Which pictures there are already.
-const drawn = new Set(["week", "plan", "message"]);
 const picture = m => { const set = kind => ["-1", "-2"].map((s, i) => `assets/trip/${m.id}${kind}${s}.webp ${(kind ? [720, 1240] : [1360, 2560])[i]}w`).join(", "); return h("picture", {}, h("source", { media: "(max-aspect-ratio: 1/1)", srcset: set("-tall"), sizes: "max(100vw, 65vh)" }), h("img", { srcset: set(""), sizes: "max(100vw, 175vh)", src: `assets/trip/${m.id}-1.webp`, alt: m.alt, decoding: "async" })); };
 
 /// All 28 steps, over the page. Escape, the cross and a press beside it close it.
@@ -36,7 +34,7 @@ export class Steps {
   /// Where it is on the page, and how far you scroll for one moment.
   resize(calm) { this.calm = calm; const r = this.box.getBoundingClientRect(); this.top = r.top + scrollY; this.tall = r.height; this.long = (r.height - innerHeight) / moments.length; this.room = this.path.clientHeight; this.key = ""; }
   /// The picture of a moment is only fetched when you come near it, and only shown when it is unpacked, so that the scrolling never waits for it.
-  fetch(k) { const m = moments[k], shot = this.shots[k]; if (!m || m.asked || !drawn.has(m.id)) return; m.asked = true; const p = picture(m), show = () => { shot.append(p); requestAnimationFrame(() => shot.classList.add("here")); }; p.lastChild.decode().then(show, show); }
+  fetch(k) { const m = moments[k], shot = this.shots[k]; if (!m || m.asked) return; m.asked = true; const p = picture(m), show = () => { shot.append(p); requestAnimationFrame(() => shot.classList.add("here")); }; p.lastChild.decode().then(show, show); }
   frame(step, lean) {
     const H = innerHeight, top = this.top - scrollY; if (top > H * 1.6 || top + this.tall < -H) return; if (top > H) { this.fetch(0); return; }
     const p = clamp(-top / this.long, 0, moments.length - .0001), k = Math.floor(p), f = p - k, key = [p.toFixed(4), top.toFixed(0), lean.map(v => v.toFixed(3))].join(); if (key === this.key) return; this.key = key; for (const j of [k, k + 1, k - 1]) this.fetch(j);
