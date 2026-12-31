@@ -41,8 +41,9 @@ const plan = [`open "WhatsApp"`, `see field "Search"`, `press row "Maya"`, `see 
 const steps = [["Open WhatsApp", "It is in front"], ["Find Maya", "The title says Maya"], ["Write the message", "The box says exactly that"]];
 
 export class Map1 {
-  constructor() {
-    this.canvas = h("canvas.ways1"); this.c = this.canvas.getContext("2d"); this.star = h("i.star1", {}, sign("star")); this.time = 0; this.maps = maps; this.bars = Array.from({ length: 46 }, () => h("i")); this.places = this.build();
+  /// `story`: what another map wants to put into the places.
+  constructor(story) {
+    this.story = story; this.canvas = h("canvas.ways1"); this.c = this.canvas.getContext("2d"); this.star = h("i.star1", {}, sign("star")); this.time = 0; this.maps = maps; this.bars = Array.from({ length: 46 }, () => h("i")); this.places = this.build();
     this.tags = { no: h("span.tag1", {}, h("b", {}, "No"), h("em", {}, " ask an AI, once")), yes: h("span.tag1", {}, h("b", {}, "Yes"), h("em", {}, " no AI")), sends: h("span.tag1.dim1", {}, "your words, button names"), plan: h("span.tag1.dim1", {}, this.planned ?? "the plan, 10 lines"), keep: h("span.tag1.dim1", {}, "saved", h("em", {}, ", with blanks")) }; this.sides = [h("span.side1", {}, "Outside your Mac"), h("span.side1", {}, "On your Mac")];
     for (const [k, el] of Object.entries(this.tags)) el.dataset.way = k; this.el = h("div.map1", { "aria-hidden": "true" }, this.canvas, this.sides, this.star, Object.values(this.tags), Object.values(this.places).map(p => p.el));
   }
@@ -58,9 +59,11 @@ export class Map1 {
   /// `rooms`: where on the page one place may be (`near`), and where the whole map (`far`): left, top, right, bottom.
   resize(W, H, kind, near, far) {
     const tall = kind === "tall", m = this.m = this.maps[kind], fit = (w, h, [l, t, r, b], most = 9) => Math.min((r - l) / w, (b - t) / h, most), mid = ([l, t, r, b]) => [(l + r) / 2, (t + b) / 2]; Object.assign(this, { W, H, tall, near }); this.dots = Math.min(devicePixelRatio || 1, 2); this.canvas.width = W * this.dots; this.canvas.height = H * this.dots; this.ways = Object.fromEntries(Object.entries(m.ways).map(([k, p]) => [k, bent(p)])); this.edge = bent(m.out, 90); this.el.classList.toggle("tall1", tall); this.el.classList.toggle("low1", kind === "low"); this.low = kind === "low"; this.whole = rect => { const [l, t, r, b] = m.box; return [(l + r) / 2, (t + b) / 2, fit(r - l, b - t, rect), ...mid(rect)]; };
-    this.eyes = places.map(k => { const [x, y, w, h] = m.at[k], z = fit(w, h, near, 1.7); return [x, y, z, ...mid(near)]; }); this.far = this.whole(far); this.tiny = tall && this.far[2] < .135; this.el.classList.toggle("tiny1", this.tiny);
-    for (const [i, k] of places.entries()) { const p = this.places[k], [, , w, h] = m.at[k], z = this.eyes[i][2]; p.z = z; p.card.style.cssText = `width:${w}px;height:${h}px;left:${-w / 2}px;top:${-h / 2}px;zoom:${z.toFixed(4)}`; p.title.style.fontSize = m.name + "px"; } this.key = "";
+    this.eyes = []; places.forEach((_, i) => this.seat(i)); this.far = this.whole(far); this.tiny = tall && this.far[2] < .135; this.el.classList.toggle("tiny1", this.tiny);
+    this.key = "";
   }
+  /// How big one place is when you stand in front of it.
+  seat(i) { const k = places[i], p = this.places[k], [x, y, w, h] = this.m.at[k], [l, t, r, b] = this.near, z = p.z = Math.min((r - l) / w, (b - t) / h, 1.7); this.eyes[i] = [x, y, z, (l + r) / 2, (t + b) / 2]; p.card.style.cssText = `width:${w}px;height:${h}px;left:${-w / 2}px;top:${-h / 2}px;zoom:${z.toFixed(4)}`; p.title.style.fontSize = this.m.name + "px"; this.key = ""; }
   /// Where to look from at `f`: 0 is the whole map in `start`, then one place after the other, and from 7 on the whole map again.
   eye(f, start) { const all = [start ?? this.far, ...this.eyes, this.far, this.far], k = clamp(Math.floor(f), 0, all.length - 2), s = clamp(f - k), a = all[k], b = all[k + 1], back = k > 0 && k < 6 ? 1 - .16 * Math.sin(Math.PI * s) : 1; return [lerp(a[0], b[0], s), lerp(a[1], b[1], s), Math.exp(lerp(Math.log(a[2]), Math.log(b[2]), s)) * back, lerp(a[3], b[3], s), lerp(a[4], b[4], s)]; }
   see(el, a) { a = +a.toFixed(3); if (el.a !== a) { el.a = a; el.style.opacity = a; el.style.visibility = a ? "" : "hidden"; } }
