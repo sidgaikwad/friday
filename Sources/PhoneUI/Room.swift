@@ -48,7 +48,7 @@ public struct PhoneRoom: View {
             .sensoryFeedback(.error, trigger: phone.failed) { _, _ in phone.settings.haptics }
             .sensoryFeedback(.impact(weight: .light), trigger: phone.isListening) { _, _ in phone.settings.haptics }
             .task {
-                PhoneVoices.shared.warmUp(phone.settings.voice)
+                phone.getVoiceReady()
                 phone.cameBack()
                 guard !calm else { return }
                 while !Task.isCancelled {

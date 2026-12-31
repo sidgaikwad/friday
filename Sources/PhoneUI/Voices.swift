@@ -44,6 +44,9 @@ final class PhoneVoices {
         return (model, parts[1])
     }
 
+    /// What to call it in a sentence.
+    static func name(_ voice: String) -> String { read(voice).flatMap { (model, id) in model.voices.first { $0.id == id }?.name } ?? "Apple's voice" }
+
     func get(_ model: LocalVoice, then: @escaping () -> Void) {
         guard states[model] == .absent, getting == nil else { return }
         states[model] = .coming(nil); tryAgain()
@@ -144,6 +147,7 @@ struct VoicesPage: View {
     private let voices = PhoneVoices.shared
     @State private var apple: [(id: String, name: String, about: String)] = []
     @State private var leaving: LocalVoice?
+    @State private var showsMac = false
 
     var body: some View {
         Page(name: "Friday's voice") {
@@ -162,6 +166,16 @@ struct VoicesPage: View {
                     }
                 } header: { Text(one.name) } footer: { Foot { Text(one.about) } }
             }
+            if !phone.macVoices.isEmpty {
+                Section {
+                    // There can be dozens.
+                    DisclosureGroup(isExpanded: $showsMac) {
+                        ForEach(phone.macVoices) { row(PhoneSettings.mac + $0.id, $0.name, $0.about) }
+                    } label: { Text(phone.macVoices.first { PhoneSettings.mac + $0.id == phone.settings.voice }?.name ?? "\(phone.macVoices.count) voices").foregroundStyle(theme.words) }
+                } header: { Text("On your Mac") } footer: {
+                    Foot { Text(phone.macVoiceTrouble ?? "Too big for an iPhone, so your Mac speaks and this iPhone plays it. The words go to your Mac and nowhere else. When it can't be reached, \(PhoneVoices.name(phone.settings.macVoice == nil ? phone.settings.voice : phone.settings.spareVoice)) speaks.") }
+                }
+            }
             Section {
                 row("", "The best one here", "Apple")
                 ForEach(apple, id: \.id) { row($0.id, $0.name, $0.about) }
@@ -172,12 +186,13 @@ struct VoicesPage: View {
             Button("Remove", role: .destructive) {
                 guard let leaving else { return }
                 if phone.settings.voice.hasPrefix(leaving.rawValue + ":") { phone.settings.voice = "" }
+                if phone.settings.spareVoice.hasPrefix(leaving.rawValue + ":") { phone.settings.spareVoice = "" }
                 voices.remove(leaving)
             }
         } message: { Text("You can download it again.") }
     }
 
-    private func pick(_ id: String) { voices.tryAgain(); phone.settings.voice = id; phone.sample() }
+    private func pick(_ id: String) { voices.tryAgain(); phone.pick(voice: id) }
 
     private func row(_ id: String, _ name: String, _ about: String) -> some View {
         Button { pick(id) } label: {

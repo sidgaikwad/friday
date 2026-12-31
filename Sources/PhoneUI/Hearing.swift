@@ -102,6 +102,16 @@ public final class Hearing: PhoneEars {
     }
 }
 
+extension AsyncThrowingStream where Element == VoicePiece, Failure == any Error {
+    /// The same, the way the loudspeaker wants it.
+    var sounds: AsyncThrowingStream<Sound, any Error> {
+        let (stream, out) = AsyncThrowingStream<Sound, any Error>.makeStream()
+        let work = Task { do { for try await one in self { out.yield((one.samples, one.rate)) }; out.finish() } catch { out.finish(throwing: error) } }
+        out.onTermination = { _ in work.cancel() }
+        return stream
+    }
+}
+
 /// The last 8 seconds of sound, in memory only.
 final class Kept: Sendable {
     private let all = Mutex<[Float]>([])
@@ -158,15 +168,7 @@ public final class Speaking: NSObject, PhoneMouth, AVSpeechSynthesizerDelegate {
     }
 
     public func say(_ words: String, voice: String, speed: Double) async {
-        hush()
-        #if os(iOS)
-        // While it listens for its name, the way sound works stays as it is.
-        if !PhoneMic.shared.isKept {
-            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
-            try? AVAudioSession.sharedInstance().setActive(true)
-        }
-        #endif
-        turn += 1
+        openUp()
         let mine = turn
         if let sound = await PhoneVoices.shared.sound(words, voice, speed: speed, isInFront: isInFront) {
             guard turn == mine else { return }
@@ -191,6 +193,27 @@ public final class Speaking: NSObject, PhoneMouth, AVSpeechSynthesizerDelegate {
     }
 
     public func getReady(_ voice: String) { PhoneVoices.shared.warmUp(voice) }
+
+    public func play(_ pieces: AsyncThrowingStream<VoicePiece, any Error>) async -> Bool {
+        openUp()
+        let mine = turn
+        do { try await loud.play(pieces.sounds) } catch { if turn == mine { return false } }
+        if turn == mine { quiet() }
+        return true
+    }
+
+    /// What was said before ends, and this may be heard.
+    private func openUp() {
+        hush()
+        #if os(iOS)
+        // While it listens for its name, the way sound works stays as it is.
+        if !PhoneMic.shared.isKept {
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
+            try? AVAudioSession.sharedInstance().setActive(true)
+        }
+        #endif
+        turn += 1
+    }
 
     private var isInFront: Bool {
         #if os(iOS)

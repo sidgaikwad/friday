@@ -165,6 +165,7 @@ struct VoicePage: View {
 
 extension VoicePage {
     private var voiceName: String {
+        if let voice = phone.settings.macVoice { return phone.macVoices.first { $0.id == voice }?.name ?? "On your Mac" }
         if let (model, id) = PhoneVoices.read(phone.settings.voice) { return model.voices.first { $0.id == id }?.name ?? "" }
         return voices.first { $0.id == phone.settings.voice }?.name ?? "Apple"
     }

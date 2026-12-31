@@ -33,9 +33,17 @@ import Testing
     func stop() { open?.finish() }
 }
 @MainActor private final class FakeMouth: PhoneMouth {
-    var said: [String] = [], isSlow = false
-    func say(_ words: String, voice: String, speed: Double) async { said.append(words); if isSlow { try? await Task.sleep(for: .milliseconds(40)) } }
-    func hush() {}
+    var said: [String] = [], isSlow = false, voice = ""
+    func say(_ words: String, voice: String, speed: Double) async { self.voice = voice; said.append(words); if isSlow { try? await Task.sleep(for: .milliseconds(40)) } }
+    /// How much it played of what the Mac said.
+    var played: [Int] = [], isHushed = false
+    func play(_ pieces: AsyncThrowingStream<VoicePiece, any Error>) async -> Bool {
+        isHushed = false
+        played.append(0)
+        do { for try await piece in pieces { played[played.count - 1] += piece.samples.count; if isHushed { break } } } catch { return isHushed }
+        return true
+    }
+    func hush() { isHushed = true }
     var sounds: [PhoneSound] = []
     func play(_ sound: PhoneSound) { sounds.append(sound) }
 }
@@ -1224,4 +1232,75 @@ private let trip = """
     one.waker.isMine = true
     one.ears.says = ["what's 5 plus 5"]
     #expect(await one.phone.calledFromOutside(stays: 0.2) == false && one.phone.turns.last?.answer == "That's 10")
+}
+
+// MARK: A voice on the Mac
+
+/// A Mac with a voice of its own.
+@MainActor private final class SpeakingMac {
+    let host: LinkHost
+    private(set) var asked: [String] = [], hushed: [Int] = []
+    enum Way { case well, silent, never, halfway }
+    init(_ pairing: Pairing, _ way: Way, voices: [MacVoice] = [MacVoice(id: "ava", name: "Ava", about: "Woman")]) async throws {
+        let (open, opened) = AsyncStream.makeStream(of: Bool.self), (heard, feed) = AsyncStream.makeStream(of: ToMac.self)
+        host = try LinkHost(pairing, isOpen: { opened.yield($0) }) { line in
+            Task {
+                for await one in line.incoming {
+                    feed.yield(one)
+                    switch one {
+                    case .hello(_, _, let plays): line.send(.hello(version: 2, mac: "Mac", brain: "Claude")); if plays == true { line.send(.voices(voices)) }
+                    case .say(let id, let words, _, _) where !words.isEmpty:
+                        if way == .silent { line.send(.said(id: id, went: false)) }
+                        guard way == .well || way == .halfway else { break }
+                        line.send(.sound(id: id - 1, SmallSound.pack([0.1]), rate: 24000))
+                        for _ in 0..<3 { line.send(.sound(id: id, SmallSound.pack([0.1, 0.2]), rate: 24000)) }
+                        line.send(.said(id: id, went: way == .well))
+                    default: break
+                    }
+                }
+            }
+        }
+        for await isOpen in open where isOpen { break }
+        Task { for await one in heard { switch one { case .say(_, let words, let voice, _): asked.append("\(voice): \(words)"); case .hush(let id): hushed.append(id); default: break } } }
+    }
+}
+
+@MainActor private func withRu(_ way: SpeakingMac.Way, _ then: (Stage, SpeakingMac) async -> Void) async throws {
+    let pairing = Pairing(mac: "Mac"), mac = try await SpeakingMac(pairing, way)
+    defer { mac.host.close() }
+    let one = Stage()
+    (one.phone.macPort, one.phone.macPatience, one.phone.settings.alwaysSpeaks, one.phone.settings.voice) = (mac.host.port, 0.3, true, "kokoro:af_nicole")
+    try one.phone.pair(pairing.code)
+    await one.until { one.phone.macVoices.map(\.name) == ["Ava"] }
+    one.phone.pick(voice: "ru:ava")
+    #expect(one.phone.settings.macVoice == "ava" && one.phone.settings.spareVoice == "kokoro:af_nicole")
+    await one.until { !one.phone.isSpeaking && mac.asked.contains("ava: Hi, I'm Friday. This is how I sound.") }
+    await then(one, mac)
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func theMacSpeaksForTheIPhone() async throws {
+    try await withRu(.well) { one, mac in
+        #expect(one.mouth.said.isEmpty && one.mouth.played == [6] && one.phone.macVoiceTrouble == nil, "only what belongs to it")
+        _ = await one.say("what's 5 plus 5")
+        await one.until { one.mouth.played == [6, 6] && !one.phone.isSpeaking }
+        #expect(mac.asked.last == "ava: That's 10" && one.mouth.said.isEmpty)
+        // It is still there after Friday was closed, and gone with the Mac.
+        #expect(PhoneStore(one.folder).read([MacVoice].self, "voices.json")?.first?.id == "ava")
+        one.phone.forgetMac()
+        #expect(one.phone.macVoices.isEmpty && one.phone.settings.voice == "kokoro:af_nicole")
+    }
+}
+
+@Test(.timeLimit(.minutes(1)), arguments: [true, false]) @MainActor func ifTheMacCantYourOtherVoiceSpeaks(_ saysSo: Bool) async throws {
+    try await withRu(saysSo ? .silent : .never) { one, mac in
+        #expect(one.mouth.said == ["Hi, I'm Friday. This is how I sound."] && one.mouth.voice == "kokoro:af_nicole" && one.phone.macVoiceTrouble != nil)
+        #expect(saysSo || mac.hushed.count == 1, "nobody waits for it any more")
+        // Without the Mac nobody waits at all.
+        mac.host.close()
+        one.phone.hangUp()
+    }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func whatBeganIsntSaidTwice() async throws {
+    try await withRu(.halfway) { one, _ in #expect(one.mouth.played == [6] && one.mouth.said.isEmpty) }
 }
