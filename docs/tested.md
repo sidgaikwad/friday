@@ -60,6 +60,7 @@ With sound made by a computer, not by a person: 7 of 7 sentences were heard righ
 - 136 short answers, such as "Opened Safari", in its ten English voices: none ran on into words that weren't there, and none lost a word that we could tell. The whispering voice was hard to understand twice. Before we changed how it speaks, about one in four ran on
 - 34 short answers in the 17 other voices were as long as they should be. Nobody has checked their words
 - A short answer begins after about a second, a long one after 0.3. Kokoro begins sooner with short ones
+- For the iPhone, on 1 January 2027: three sentences went through the real line, on one Mac, and Parakeet wrote down all three right. The first took 5.1 seconds, because the voice had to wake up. Then a short answer began after 1.2 seconds and a long one after 0.4, with no gap over 0.04. Not yet with a real iPhone
 - Talking over it works: it stopped at once, and the next answer was said to its end. Tried without sound; nobody has judged how human it sounds
 
 ## Looking at your screen
@@ -101,6 +102,12 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
   - Not tried: a real iPhone, the real Mac app together with an iPhone, a whole task, the Dynamic Island, and the note. That a locked iPhone hides the words is only proven by a test, because the simulator has no passcode
 - Zepto: only in tests, with made-up hands, that 16 ways to say it become the right search link. On a real iPhone, such a link, tapped once in WhatsApp on 31 December 2026, opened the Zepto app on the search, with the right can in it. Not tried: saying it to Friday on that iPhone
 - Connecting Zepto: only with a made-up Zepto, in tests and in the iPhone simulator. The login page came back to Friday by itself, also after 40 seconds on the Home Screen. Checking, disconnecting and closing the page halfway worked too. **Not tried: the real Zepto's login, and any of this on a real iPhone.** The real one may refuse Friday, or its page may not find the way back
+- **What went wrong on a real iPhone 13, and what was done,** on 31 December 2026 and 1 January 2027. The repairs are only tried in tests and in the simulator so far:
+  - "Hey Friday" with Friday closed ended the app after some 14 seconds, three times in one day. iOS does that when sound is still open and the star has just gone. In the simulator the old way ended it after 11 seconds with the very same message; with the repair it was still there after 18, when we stopped looking
+  - It woke up although nobody called. Its ears were told to expect "Friday", and then they find it in a noise; the iPhone's own Vocal Shortcuts do the same and nobody checked them. Now both are checked, in tests with made-up sentences. How often it still happens in a real room isn't measured
+  - Apple's voice spoke instead of the chosen one. Five causes, among them a voice that wasn't awake yet, and settings that can't be read while the iPhone is locked. How long Kokoro needs on an iPhone 13 isn't measured
+  - The pill came back every 7 seconds after it was swiped away. In the simulator it now stayed away for the 14 seconds Friday went on listening, and came up once with the answer
+  - "Search for lassi" after "open Zepto" went to the web. 9 ways to say it go to the right place now, and 13 others stay what they were
 - Not tried: on that iPhone, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real
@@ -116,7 +123,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 ## Running it yourself
 
 ```bash
-./test                 # 459 tests: no network, no key, nothing is pressed
+./test                 # 472 tests: no network, no key, nothing is pressed
 ./practice             # the pretend chat app, in the Terminal
 ./friday sums          # 10 sums with Calculator's real buttons
 ./friday notes-ten     # 10 test notes; you delete them after

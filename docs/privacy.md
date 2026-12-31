@@ -28,6 +28,7 @@ What each company keeps, and for how long, is in its own terms.
 | A question or photo, with your own key | that company | Your words, the date, what you two said just before, and the photo |
 | A question, when the Claude app answers | Apple's Shortcuts on the iPhone, then that app, so Anthropic | Your words, the date and what you two said just before. Of a photo, only its words. That app may keep it as a chat |
 | "On my Mac..." or "Your Mac" answers | your Mac, over an encrypted line with no server in between | Your words, or the photo. From there, the first table counts |
+| You picked a voice that lives on your Mac | your Mac, over the same line | What Friday says, so that the Mac can say it. It sends back the sound and keeps neither |
 | "Add milk to my Zepto cart" | Zepto, in its app or on its website | What to search for, as if you had typed it there. No login and nothing else |
 | **Settings > Zepto > Connect Zepto,** only if you want it | Zepto | Your number and the code, which you type on Zepto's own page. Friday doesn't see them. Zepto also learns that an app called Friday asks. Zepto gives Friday a key that can only read, such as products and your past orders. So far Friday only checks that the key works |
 

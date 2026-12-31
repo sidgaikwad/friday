@@ -36,6 +36,7 @@ Zepto also has a [connection for AI apps](https://github.com/zeptonow/mcp), but 
 
 - **"Hey Friday"**: turn it on in **Settings > Voice**. It works while Friday is open. A second switch keeps it listening in other apps and while the iPhone is locked. A breath after its name is fine. **Friday on your Mac hears it too:** if both are near, both answer, so turn it off on one of them
 - **"Hey Friday" when Friday is closed**: only the iPhone itself can listen then. See below
+- **It goes on where you were.** "Open Zepto", and up to 10 minutes later "search for lassi": it looks in Zepto. The same with YouTube, Spotify, Amazon and the App Store. A question to an AI brings along what you two said in the last 30 minutes, also after Friday was closed. **New talk** begins from nothing. Without **Keep a history** it forgets as soon as Friday is closed
 
 With the second switch the orange dot stays on, and it uses more battery. If you swipe Friday away or restart the iPhone, open Friday once, or use the way below. While the iPhone is locked, it doesn't read your calendar, write or call anybody, or start anything on your Mac.
 
@@ -50,6 +51,14 @@ iOS lets no closed app use the microphone. But its own **Vocal Shortcuts** can l
 5. Type `Hey Friday` as the phrase, and say it when it asks.
 
 Say "Hey Friday", wait for the star, then say what you want. You stay in the app you are in. For "open WhatsApp", Friday comes to the front by itself and goes on, without a tap (iOS 26 or later). The same shortcut fits the Action button and Back Tap.
+
+**Friday's own switch counts here too.** With **Listen for "Hey Friday"** off, or without the microphone or speech recognition allowed, the iPhone may still show its sign, but Friday does nothing. That also goes for the Action button and Back Tap with this shortcut.
+
+**It starts although nobody called?** The iPhone takes some sounds for the phrase. Friday then checks:
+
+1. If its own ears were on and heard other words at that moment, it stays quiet.
+2. With **Follow only my voice** on, it does nothing for another voice.
+3. **Settings > Voice > When Friday is closed too** says when it was woken last, and by whom. If it was the iPhone: open its Settings, Accessibility, Vocal Shortcuts, and record the phrase again.
 
 **It worked on a real iPhone 13 on 30 December 2026:** with Friday closed, "Hey Friday", then "open WhatsApp", and WhatsApp opened without a tap.
 
@@ -68,6 +77,7 @@ A slim dark pill with round ends, like the one on your Mac. It turns while Frida
 | iPhone with a Dynamic Island | It grows out of the island | At rest only a small star stays there |
 | Small floating window | Where you put it | Off. **Settings > Voice > Star in a small window too** |
 
+- **Swipe it up, and it stays away.** It comes up once for each new thing: when it listens, when it asks, and with the answer. Inside Friday you can push the pill up too. While it listens, that stops it; while it works, it goes on.
 - iOS decides the width of the pill, about 95% of the screen, and shows it for some seconds.
 - The floating window is iOS's own, the one for videos. It has iOS's corners, and it stays on the screen while you are away from Friday: an app can't open it later. A tap on it can't open another app.
 - **On the Lock Screen it shows no words**, only whether Friday listens, thinks or is done. While the iPhone is unlocked, the pill shows what you said and the answer. iOS can be some seconds late in telling Friday that you locked it, so an answer from just before may stay readable that long.
@@ -79,7 +89,14 @@ On a real iPhone 13, "Hey Friday" works while Friday is open. With Friday not in
 
 ## Voices
 
-In **Settings > Voice > Friday's voice** you can download three more lifelike voices: Supertonic (220 MB, Hindi too), Phonon (175 MB) and Kokoro (750 MB, needs a newer iPhone). In the background, and until such a voice is ready, Apple's voice speaks. These have not been tried on a real iPhone yet.
+In **Settings > Voice > Friday's voice** you can download three more lifelike voices: Supertonic (220 MB, Hindi too), Phonon (175 MB) and Kokoro (750 MB, needs a newer iPhone). The answer is on the screen at once, and the voice you chose says it as soon as it is awake. **Apple's voice only steps in if yours can't speak:** after 20 seconds of waiting, if it ended the app twice, or with Kokoro behind another app before iOS 27. Then the page says why. How long each voice needs to wake up on a real iPhone isn't measured yet.
+
+**A voice that lives on your Mac,** such as Ru, is too big for an iPhone. Your Mac makes the sound, and the iPhone plays it:
+
+1. Connect your Mac, see [below](#connect-your-mac).
+2. **Settings > Voice > Friday's voice > On your Mac**, and pick one.
+
+The Mac must be awake and near, with Friday open. If it can't be reached, the voice you had before speaks.
 
 ## Your Claude app, without the Mac
 
