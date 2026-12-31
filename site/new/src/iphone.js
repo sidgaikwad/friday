@@ -2,16 +2,15 @@
 import * as THREE from "three";
 import { mm, outline, loft, face, merge, round, plate } from "./shape.js";
 import { grain } from "./macbook.js";
-import * as glass from "./glass.js";
 
-const wide = 71.9, high = 150, deep = 8.75, corner = 12.9;
+export const wide = 71.9, high = 150, deep = 8.75; const corner = 12.9;
 const screenOf = { w: 1206 / 460 * 25.4, h: 2622 / 460 * 25.4 };
 const mesh = (g, m, casts = false, takes = false) => { g.scale(mm, mm, mm); const one = new THREE.Mesh(g, m); one.castShadow = casts; one.receiveShadow = takes; return one; };
 
 export class IPhone {
-  /// It lies on its back; `turn(0)` lies on its face, and in between it is in the air.
+  /// Its middle is at the origin, and its screen looks to +z. Where it stands, lies or is carried is up to the room.
   constructor(screen) {
-    const g = this.group = new THREE.Group(), flat = this.flat = new THREE.Group(), body = this.body = new THREE.Group(); flat.rotation.x = -Math.PI / 2; g.add(flat); flat.add(body);
+    const body = this.group = new THREE.Group();
     const metal = new THREE.MeshPhysicalMaterial({ color: 0x481721, metalness: 1, roughness: .46, roughnessMap: grain(256, 160, 225), envMapIntensity: 1.5 }), pane = new THREE.MeshPhysicalMaterial({ color: 0x010102, roughness: .06, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: .9 });
     // Four thin lines in the frame let the radio through.
     metal.onBeforeCompile = s => {
@@ -30,9 +29,7 @@ export class IPhone {
     const button = (side, from, to, out = .55, high_ = 3.3) => { const long = to - from, k = plate(long, high_, high_ / 2, out + .5, .3, { corner: 8 }); k.rotateZ(Math.PI / 2); k.rotateY(side * Math.PI / 2); const one = mesh(k, metal, true); one.position.set(side * (wide / 2 - .5) * mm, (high / 2 - (from + to) / 2) * mm, 0); body.add(one); };
     button(-1, 30.6, 37.6); button(-1, 42.9, 53.6); button(-1, 57, 67.7); button(1, 46.6, 64.2); button(1, 88.5, 105.5, .08, 3.6);
     this.back(body, metal, options);
-    this.shade = glass.shade(wide * mm * 1.02, high * mm * 1.01, .14, .10, .85); this.shade.position.y = .003; g.add(this.shade); this.turn(1);
   }
-  turn(much) { const up = Math.sin(Math.PI * much), rest = deep / 2 + (much > .5 ? 2.2 : .3); this.flat.position.y = rest * mm + up * .95; this.flat.rotation.x = -Math.PI / 2 + (much > .5 ? .024 : -.006) + up * .10; this.body.rotation.y = Math.PI * (1 - much); this.shade.scale.setScalar(1 + up * .5); this.shade.material.uniforms.dark.value = .85 * (1 - up * .75); }
   /// The back, for when it turns around: the raised plate with its three cameras, and the glass under it. No maker's mark.
   back(body, metal, options) {
     const put = (g, m, x = 0, y = 0, z = 0) => { g.rotateY(Math.PI); const one = mesh(g, m, true, true); one.position.set(x * mm, y * mm, z * mm); body.add(one); return one; }, z = -deep / 2;

@@ -1,5 +1,6 @@
-// What else is in the room: the desk, the wall, and a notebook with a boarding card. All of it is made here, from numbers.
+// What else is in the room: the desk, the wall, and a notebook, and the iPhone's stand. All of it is made here, from numbers.
 import * as THREE from "three";
+import { City } from "./city.js";
 import * as glass from "./glass.js";
 import { own, boards } from "./wood.js";
 
@@ -31,7 +32,7 @@ export class Desk {
         #include <opaque_fragment>`);
     };
     own(material, boards(1.9, "at_.xy", { pores: .22 }), "desk");
-    this.mesh = mesh(new THREE.PlaneGeometry(17, 12), material, [0, 0, 2.6], [-Math.PI / 2, 0, 0]);
+    this.mesh = mesh(new THREE.PlaneGeometry(17, 20), material, [0, 0, 6.6], [-Math.PI / 2, 0, 0]);
     this.mesh.receiveShadow = true;
   }
   /// Looks from below the desk, as the mirror does.
@@ -56,27 +57,29 @@ export function wall(plaster) {
   own(m.material, "float up_ = max(0., at_.y + 4.4); diffuseColor.rgb *= mix(.05, 1., 1. - exp(-up_ * 5.5)) * mix(.72, 1., smoothstep(0., 1.4, up_));", "wall"); return m;
 }
 
-/// What is printed on the boarding card. It says what the evening is about.
-export function boarding() {
-  const c = document.createElement("canvas"); c.width = 1640; c.height = 728; const x = c.getContext("2d"), dark = "#182236", soft = "#6d7484", face = '-apple-system, "SF Pro Display", "Helvetica Neue", Inter, sans-serif';
-  x.fillStyle = "#eceae4"; x.fillRect(0, 0, 1640, 728); x.fillStyle = "#1c46a8"; x.fillRect(0, 0, 1640, 112);
-  const say = (t, a, b, s, w = 500, k = dark, gap = 0) => { x.font = `${w} ${s}px ${face}`; x.fillStyle = k; x.letterSpacing = gap + "px"; x.fillText(t, a, b); }, pair = (name, value, a, b, s = 46) => { say(name, a, b, 21, 500, soft, .6); say(value, a, b + s + 6, s, 600, dark, -s * .02); };
-  x.fillStyle = "#fff"; x.save(); x.translate(56, 36); x.scale(1.9, 1.9); x.fill(new Path2D("M0 20C9 19 15 9 24 3 18 14 13 19 6 21Z")); x.restore(); say("Blue Air", 116, 72, 40, 650, "#fff", -.6); say("Boarding pass", 870, 70, 29, 500, "rgb(255 255 255 / .86)");
-  say("HOM", 56, 262, 118, 700, dark, -4); say("CDG", 640, 262, 118, 700, dark, -4); say("Home", 60, 308, 26, 500, soft); say("Paris, Charles de Gaulle", 644, 308, 26, 500, soft); x.strokeStyle = "#a9b0bf"; x.lineWidth = 3; x.setLineDash([3, 11]); x.lineCap = "round"; x.beginPath(); x.moveTo(350, 222); x.lineTo(604, 222); x.stroke(); x.setLineDash([]); x.fillStyle = "#1c46a8"; x.save(); x.translate(500, 222); x.rotate(Math.PI / 2); x.scale(2.1, 2.1); x.fill(new Path2D("M0-15c1.500 0 2.200 2 2.200 4.500V-4.500L13 2.500V5.500L2.200 2V8.500L5.500 11.500V13.500L0 12-5.500 13.500V11.500L-2.200 8.500V2L-13 5.500V2.500L-2.200-4.500V-10.500C-2.200-13-1.500-15 0-15Z")); x.restore();
-  pair("Date", "3 March", 60, 410); pair("Boarding", "9:05", 330, 410); pair("Departs", "9:40", 540, 410); pair("Gate", "B22", 740, 410); pair("Seat", "14A", 920, 410); pair("Flight", "318", 60, 560, 36); pair("Class", "Economy", 330, 560, 36); pair("Group", "3", 540, 560, 36);
-  x.strokeStyle = "#b8b6ad"; x.lineWidth = 4; x.setLineDash([4, 14]); x.beginPath(); x.moveTo(1150, 130); x.lineTo(1150, 716); x.stroke(); x.setLineDash([]); say("CDG", 1200, 224, 74, 700, dark, -2); pair("Seat", "14A", 1200, 290, 40); pair("Gate", "B22", 1390, 290, 40);
-  // The code to scan. It says nothing.
-  x.fillStyle = dark; let seed = 11; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 30; i++) for (let j = 0; j < 30; j++) if (r() > .52 || i < 2 || j < 2) x.fillRect(1200 + i * 9.4, 410 + j * 9.4, 9.6, 9.6);
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 12; return map;
+/// A postcard from Paris: the same evening as behind the big table, in a white frame.
+export function postcard() {
+  const c = document.createElement("canvas"), w = 1000, h = 664; c.width = w; c.height = h; const x = c.getContext("2d"), photo = document.createElement("canvas"); for (const [k, v] of [["clientWidth", 940], ["clientHeight", 604]]) Object.defineProperty(photo, k, { value: v }); new City(photo).draw({ day: .06, soft: .04 }); x.fillStyle = "#efece4"; x.fillRect(0, 0, w, h); x.drawImage(photo, 30, 30, 940, 604);
+  x.fillStyle = "#fff"; x.font = "600 118px Georgia, serif"; x.letterSpacing = "-4px"; x.shadowColor = "rgb(20 20 50 / .5)"; x.shadowBlur = 26; x.fillText("Paris", 72, 168); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 12; return map;
 }
-/// A notebook with a boarding card between its pages. They say what the evening is about.
+/// A notebook with a postcard on it.
 export function papers() {
   const g = new THREE.Group(), cover = new THREE.MeshStandardMaterial({ color: 0x5c3222, roughness: .66, metalness: 0 }), page = new THREE.MeshStandardMaterial({ color: 0xb9b2a4, roughness: .95 });
   g.add(casts(mesh(slab(.98, 1.36, .022, .05, .007), cover, [0, .012, 0], [-Math.PI / 2, 0, 0]))); g.add(casts(mesh(slab(.93, 1.31, .075, .03, .004), page, [.012, .058, 0], [-Math.PI / 2, 0, 0]))); g.add(casts(mesh(slab(.98, 1.36, .022, .05, .007), cover, [0, .105, 0], [-Math.PI / 2, 0, 0])));
   g.add(glass.shade(.94, 1.3, .04, .16));
   // The band that holds it shut.
   g.add(mesh(new THREE.BoxGeometry(.034, .125, 1.375), new THREE.MeshStandardMaterial({ color: 0x0d1218, roughness: .7 }), [.34, .0605, 0]));
-  const map = boarding();
-  const card = casts(mesh(new THREE.BoxGeometry(1.02, .006, .453), [page, page, new THREE.MeshStandardMaterial({ map, roughness: .7, color: 0xc9c9c9 }), page, page, page], [.05, .1195, .02], [0, .32, 0])); g.add(card);
+  const map = postcard();
+  const card = casts(mesh(new THREE.BoxGeometry(.78, .006, .518), [page, page, new THREE.MeshStandardMaterial({ map, roughness: .7, color: 0xc9c9c9 }), page, page, page], [.05, .1195, .02], [0, .32, 0])); g.add(card);
   return g;
+}
+
+/// The iPhone's stand: a heavy foot, a thin arm, and a round holder behind its back. You see it whole only when the iPhone is away.
+export function stand() {
+  const g = new THREE.Group(), metal = new THREE.MeshPhysicalMaterial({ color: 0x9a9da4, metalness: 1, roughness: .38, envMapIntensity: 1.1 }), dark = new THREE.MeshPhysicalMaterial({ color: 0x15171c, roughness: .5, clearcoat: .3, clearcoatRoughness: .3 }), lean = -.235;
+  const turned = (points, n = 72) => new THREE.LatheGeometry([...points].reverse().map(p => new THREE.Vector2(...p)), n);
+  g.add(casts(mesh(turned([[0, .062], [.36, .062], [.385, .055], [.40, .038], [.40, .010], [.392, 0], [0, 0]]), metal, [0, 0, -.20]))); const under = glass.shade(.74, .74, .37, .22); under.position.z = -.20; g.add(under);
+  const way = new THREE.CatmullRomCurve3([[0, .04, -.36], [0, .34, -.385], [0, .74, -.345], [0, .985, -.225], [0, 1.015, -.12]].map(p => new THREE.Vector3(...p))); g.add(casts(mesh(new THREE.TubeGeometry(way, 48, .034, 16), metal)));
+  const puck = new THREE.Group(); puck.position.set(0, .985, 0); puck.rotation.x = lean; const round = (r, deep, z, m, soft = .012) => { const one = casts(mesh(turned([[0, deep], [r - soft, deep], [r, deep - soft], [r, soft], [r - soft, 0], [0, 0]]), m)); one.rotation.x = Math.PI / 2; one.position.z = z; puck.add(one); };
+  round(.31, .06, -.118, metal); round(.282, .012, -.060, dark, .004); const ring = mesh(new THREE.RingGeometry(.206, .236, 64), new THREE.MeshPhysicalMaterial({ color: 0xc8ccd4, metalness: .9, roughness: .3 }), [0, 0, -.0465]); puck.add(ring); g.add(puck); return g;
 }
