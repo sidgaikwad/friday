@@ -40,7 +40,7 @@ export class Trip {
     // What you say. The words light up one by one, as if you were saying them now.
     const said = box.querySelector("h2"), text = said.textContent.trim(); said.setAttribute("aria-label", text); said.replaceChildren(...text.split(" ").flatMap(w => { const s = h("span", { "aria-hidden": "true" }, w); this.words.push(s); return [s, " "]; }));
     this.lines = [...box.querySelectorAll(".saying > *")]; this.city = new City(box.querySelector(".paris canvas")); this.wrap = box.querySelector(".table"); this.dusk = box.querySelector(".dusk"); this.only = null;
-    const heads = lanes.map((a, i) => h("button", { style: { "--a": i }, "aria-pressed": "false", title: `Only ${names[a]}`, onclick: () => this.show(a) }, tile(a), h("span", {}, names[a])));
+    const heads = lanes.map((a, i) => h("button", { style: { "--a": i }, "aria-pressed": "false", "aria-label": `Only ${names[a]}`, onclick: () => this.show(a) }, tile(a), h("span", {}, names[a])));
     this.heads = heads; this.head = h("div.heads", { role: "row" }, h("span", { role: "columnheader" }, "Step"), h("div.lane", { role: "columnheader", "aria-label": "App" }, heads), h("span", { role: "columnheader" }, "What is there now"));
     this.rows = rows.map((r, i) => {
       const l = lines[i], a = lanes.indexOf(l.app), proof = h("small"), there = h("div.holds"), takes = h("span.takes");
