@@ -4,14 +4,15 @@ import { mm, outline, loft, face, merge, round, plate } from "./shape.js";
 import { grain } from "./macbook.js";
 import * as glass from "./glass.js";
 
-const wide = 71.9, high = 150, deep = 8.75, corner = 12.9, lift = 36;
-export const screenOf = { w: 1206 / 460 * 25.4, h: 2622 / 460 * 25.4 };
+const wide = 71.9, high = 150, deep = 8.75, corner = 12.9;
+const screenOf = { w: 1206 / 460 * 25.4, h: 2622 / 460 * 25.4 };
 const mesh = (g, m, casts = false, takes = false) => { g.scale(mm, mm, mm); const one = new THREE.Mesh(g, m); one.castShadow = casts; one.receiveShadow = takes; return one; };
 
 export class IPhone {
+  /// It lies on its back; `turn(0)` lies on its face, and in between it is in the air.
   constructor(screen) {
-    const g = this.group = new THREE.Group(), body = this.body = new THREE.Group(); body.position.set(0, (high / 2 + lift) * mm, 0); body.rotation.x = -.22; g.add(body);
-    const metal = new THREE.MeshPhysicalMaterial({ color: 0x6b383d, metalness: 1, roughness: .5, roughnessMap: grain(256, 160, 225), envMapIntensity: 1.5 }), pane = new THREE.MeshPhysicalMaterial({ color: 0x010102, roughness: .06, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: .9 });
+    const g = this.group = new THREE.Group(), flat = this.flat = new THREE.Group(), body = this.body = new THREE.Group(); flat.rotation.x = -Math.PI / 2; g.add(flat); flat.add(body);
+    const metal = new THREE.MeshPhysicalMaterial({ color: 0x481721, metalness: 1, roughness: .46, roughnessMap: grain(256, 160, 225), envMapIntensity: 1.5 }), pane = new THREE.MeshPhysicalMaterial({ color: 0x010102, roughness: .06, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: .9 });
     // Four thin lines in the frame let the radio through.
     metal.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 at_;").replace("#include <begin_vertex>", "#include <begin_vertex>\nat_ = position;");
@@ -29,17 +30,13 @@ export class IPhone {
     const button = (side, from, to, out = .55, high_ = 3.3) => { const long = to - from, k = plate(long, high_, high_ / 2, out + .5, .3, { corner: 8 }); k.rotateZ(Math.PI / 2); k.rotateY(side * Math.PI / 2); const one = mesh(k, metal, true); one.position.set(side * (wide / 2 - .5) * mm, (high / 2 - (from + to) / 2) * mm, 0); body.add(one); };
     button(-1, 30.6, 37.6); button(-1, 42.9, 53.6); button(-1, 57, 67.7); button(1, 46.6, 64.2); button(1, 88.5, 105.5, .08, 3.6);
     this.back(body, metal, options);
-    // A stand of aluminium. Its magnet holds the phone from behind.
-    const silver = new THREE.MeshPhysicalMaterial({ color: 0xb9bcc2, metalness: 1, roughness: .42, envMapIntensity: 1.1 }), foot = mesh(plate(62, 62, 31, 4.2, .9, { corner: 28, circle: true }), silver, true, true); foot.rotation.x = -Math.PI / 2; foot.position.set(0, 0, -.16); g.add(foot);
-    const post = mesh(new THREE.CylinderGeometry(4.6, 4.6, high * .44 + lift, 28).translate(0, (high * .44 + lift) / 2, 0), silver, true, true); post.position.z = -24 * mm; g.add(post);
-    // Its round head holds the phone from behind.
-    const back = merge([plate(54, 54, 27, 5.4, 1.2, { corner: 30, circle: true }), new THREE.CylinderGeometry(9, 9, 12, 32).rotateX(Math.PI / 2).translate(0, 0, 8)]); back.rotateY(Math.PI); const arm = mesh(back, silver, true, true); arm.position.set(0, -14 * mm, (-deep / 2 - .1) * mm); body.add(arm);
-    const under = glass.shade(.62, .62, .31, .2, .9); under.position.z = -.16; g.add(under);
+    this.shade = glass.shade(wide * mm * 1.02, high * mm * 1.01, .14, .10, .85); this.shade.position.y = .003; g.add(this.shade); this.turn(1);
   }
+  turn(much) { const up = Math.sin(Math.PI * much), rest = deep / 2 + (much > .5 ? 2.2 : .3); this.flat.position.y = rest * mm + up * .95; this.flat.rotation.x = -Math.PI / 2 + (much > .5 ? .024 : -.006) + up * .10; this.body.rotation.y = Math.PI * (1 - much); this.shade.scale.setScalar(1 + up * .5); this.shade.material.uniforms.dark.value = .85 * (1 - up * .75); }
   /// The back, for when it turns around: the raised plate with its three cameras, and the glass under it. No maker's mark.
   back(body, metal, options) {
     const put = (g, m, x = 0, y = 0, z = 0) => { g.rotateY(Math.PI); const one = mesh(g, m, true, true); one.position.set(x * mm, y * mm, z * mm); body.add(one); return one; }, z = -deep / 2;
-    const dull = new THREE.MeshPhysicalMaterial({ color: 0x3d1c20, metalness: .4, roughness: .46, envMapIntensity: 1.1 }), black = new THREE.MeshPhysicalMaterial({ color: 0x030304, roughness: .12, clearcoat: 1, clearcoatRoughness: .03 }), lens = new THREE.MeshPhysicalMaterial({ color: 0x0c1024, roughness: .04, metalness: .4, clearcoat: 1, envMapIntensity: 1.6 });
+    const dull = new THREE.MeshPhysicalMaterial({ color: 0x2b0d14, metalness: .4, roughness: .42, envMapIntensity: 1.1 }), black = new THREE.MeshPhysicalMaterial({ color: 0x030304, roughness: .12, clearcoat: 1, clearcoatRoughness: .03 }), lens = new THREE.MeshPhysicalMaterial({ color: 0x0c1024, roughness: .04, metalness: .4, clearcoat: 1, envMapIntensity: 1.6 });
     // The plate rises softly out of the frame.
     const rise = Array.from({ length: 9 }, (_, i) => { const t = i / 8, e = t * t * (3 - 2 * t); return [t * 3.2, e * 2.5]; });
     put(merge([loft(66.5, 42.5, 11.2, [rise], options), face(outline(66.5 - 6.4, 42.5 - 6.4, 8, options), 2.5)]), metal, 0, 50.4, z + .1);
