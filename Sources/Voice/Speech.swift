@@ -61,6 +61,12 @@ extension Mouth {
 /// Kokoro, on this device.
 public actor KokoroMouth: Mouth {
     private var manager: KokoroAneManager?
+    /// A faster way to speak, all on the AI chip. An iPhone 13's chip takes none of it, and finding that out cost 11 seconds at every start.
+    #if os(iOS)
+    private static let usesFolded = false
+    #else
+    private static let usesFolded = true
+    #endif
 
     public init() {}
 
@@ -72,7 +78,7 @@ public actor KokoroMouth: Mouth {
 
     public func load(_ progress: @escaping @Sendable (Double) -> Void) async throws {
         guard manager == nil else { return }
-        let new = KokoroAneManager(version: .v3)
+        let new = KokoroAneManager(version: .v3, foldedGenerator: Self.usesFolded)
         try await new.initialize(prewarm: .stages)
         progress(1)
         manager = new

@@ -109,8 +109,9 @@ final class PhoneVoices {
         let getting = Task { try await self.load(model) }
         guard let mouth = await Self.first(of: getting, within: Self.patience) else { return stuck("It took too long to wake up") }
         do {
-            let sound = try await mouth.get().say(words, voice: voice, speed: speed)
+            let mouth = try mouth.get(), since = Date.now, sound = try await mouth.say(words, voice: voice, speed: speed)
             guard !sound.samples.isEmpty else { return stuck("It said nothing") }
+            tell("voice: \(voice) speaks \(String(format: "%.1f s, made in %.1f", Double(sound.samples.count) / sound.rate, -since.timeIntervalSinceNow)) s")
             trouble = nil
             return sound
         } catch { return stuck("\(error.localizedDescription)") }
