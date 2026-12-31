@@ -14,6 +14,8 @@ struct Home: View {
     @Binding var starSize: Double
     @Binding var sheet: PhoneRoom.Sheet?
     @State private var draft = ""
+    /// What you were writing when the Mac asked. It isn't the answer.
+    @State private var kept = ""
     @State private var photo: Data?
     @FocusState private var typing: Bool
 
@@ -32,6 +34,7 @@ struct Home: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { below }
         .contentShape(.rect)
         .onTapGesture { typing = false }
+        .onChange(of: macWaits) { if macWaits { (kept, draft) = (draft, "") } else { if draft.isEmpty { draft = kept }; kept = "" } }
         .animation(calm ? nil : .spring(duration: 0.45, bounce: 0), value: phone.turns.isEmpty)
         .animation(calm ? nil : .spring(duration: 0.35, bounce: 0), value: phone.agreeing)
         .animation(calm ? nil : .spring(duration: 0.35, bounce: 0), value: typing)
@@ -49,20 +52,31 @@ struct Home: View {
         .onGeometryChange(for: CGPoint.self) { let box = $0.frame(in: .global); return CGPoint(x: box.midX, y: box.midY) } action: { (star, starSize) = ($0, size) }
     }
 
+    // MARK: A question from the Mac
+
+    /// A task that you started there waits for you.
+    private var macWaits: Bool { phone.isFromMac && (phone.agreeing != nil || phone.missing != nil) }
+    /// That, or what came of it.
+    private var macSays: String? {
+        guard phone.isFromMac else { return nil }
+        if macWaits { return "Your Mac asks" }
+        return switch phone.star { case .working(let words, _, _), .done(let words), .stopped(let words): words; default: nil }
+    }
+
     // MARK: At rest
 
     private var rest: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             bigStar(typing ? 170 : 330).transition(calm ? .opacity : .scale(scale: 0.45).combined(with: .opacity)).padding(.vertical, typing ? -30 : -46)
-            Text(phone.isListening ? (heard.isEmpty ? "I'm listening" : heard) : greeting)
+            Text(phone.isListening ? (heard.isEmpty ? "I'm listening" : heard) : macSays ?? greeting)
                 .font(.title.weight(.semibold)).multilineTextAlignment(.center).lineLimit(5).minimumScaleFactor(0.7).contentTransition(.opacity)
                 .padding(.horizontal, 28)
-            Text(phone.isListening ? "Tap the star when you're done" : phone.waking == .on ? "Tap the star, or say \u{201C}Hey Friday\u{201D}" : "Tap the star and talk")
+            Text(phone.isListening ? "Tap the star when you're done" : macWaits ? "Answer here, or there" : macSays != nil ? " " : phone.waking == .on ? "Tap the star, or say \u{201C}Hey Friday\u{201D}" : "Tap the star and talk")
                 .font(.subheadline).foregroundStyle(theme.quiet).padding(.top, 8)
             Spacer(minLength: 0)
             Spacer(minLength: 0)
-            if !phone.isListening, !typing { ideas.padding(.bottom, 14).transition(.opacity) }
+            if !phone.isListening, !typing, macSays == nil { ideas.padding(.bottom, 14).transition(.opacity) }
         }
         .frame(maxWidth: .infinity)
     }
@@ -94,7 +108,9 @@ struct Home: View {
 
     /// The same pill as on the Mac. A question keeps the big star, and its own card with buttons for a finger.
     private var pill: BarState {
-        switch phone.star {
+        // Nothing below it says how that went.
+        if macSays != nil, !macWaits { return phone.star }
+        return switch phone.star {
         case .asking, .hidden: .hidden
         // What you said is right below it already.
         case .thinking: .thinking("Thinking")
@@ -130,6 +146,8 @@ struct Home: View {
 
     @ViewBuilder private var below: some View {
         VStack(spacing: 10) {
+            // With an empty screen it stands there in big letters.
+            if macWaits, !phone.turns.isEmpty { Label("Your Mac asks", systemImage: "laptopcomputer").font(.footnote.weight(.semibold)).foregroundStyle(theme.quiet).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).transition(.opacity) }
             if let question = phone.agreeing { Agree(question: question, voice: phone.voice) { phone.agree($0) }.transition(.move(edge: .bottom).combined(with: .opacity)) }
             if let missing = phone.missing {
                 let one = NamedAnswers.read(missing)
