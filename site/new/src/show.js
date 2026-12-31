@@ -43,7 +43,7 @@ export class Show {
   }
   // MARK: You take the iPhone with you, and put it back
   want(share) { if (this.away && this.shared !== share) { this.shared = share; this.aims?.(); } }
-  async take() { this.away = true; this.shared = .47; this.star.hide(); this.deck.focus(null); this.deck.clear(2); this.tell({ phase: this.state.phase === "hear" ? "hear" : "moves", words: "You take your iPhone along", under: "To the kitchen", step: "" }); this.aims?.(); this.split.go(1, this.calm ? 0 : 1500); this.carry.go(1, this.calm ? 0 : 1950, 240); this.cut?.(); await this.nap(1900); this.deck.clear(0); await this.nap(320); this.star.show(this.spots.pill); }
+  async take() { this.away = true; this.shared = .47; this.star.hide(); this.deck.focus(null); this.deck.clear(2); this.tell({ phase: this.state.phase === "hear" ? "hear" : "moves", words: "Taking your iPhone", under: "To the kitchen", step: "" }); this.aims?.(); this.split.go(1, this.calm ? 0 : 1500); this.carry.go(1, this.calm ? 0 : 1950, 240); this.cut?.(); await this.nap(1900); this.deck.clear(0); await this.nap(320); this.star.show(this.spots.pill); }
   async bring(over) { this.star.hide(); this.deck.focus(null); this.deck.clear(2); if (!over) this.tell({ phase: "hear", words: "You come back to your desk", under: "With your iPhone" }); this.carry.go(0, this.calm ? 0 : 1900); this.split.go(0, this.calm ? 0 : 1450, 620); this.away = false; this.aims?.(); this.cut?.(); await this.nap(2100); this.deck.clear(0); await this.nap(200); }
   pause(on = this.clock.runs) { this.clock.runs = !on; this.pill.paused(on); }
 }

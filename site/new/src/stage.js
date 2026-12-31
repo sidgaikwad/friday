@@ -56,9 +56,9 @@ export class Stage {
 
   /// How the page is shared between the two rooms. `split`: 0 is the desk alone, 1 is both. `share`: how much the kitchen takes. The kitchen is at the left; on a tall page it is above.
   plan({ split, share, free, words = 1 }) {
-    const { w, h, tall } = this, [top, low] = free, room = h - top - low, whole = tall ? h - low * .55 : w, E = whole * share, edge = E * split;
+    const { w, h, tall } = this, [top, low, said = 0] = free, room = h - top - low, whole = tall ? h - low * .55 : w, E = whole * share, edge = E * split;
     if (!tall) { const left = lerp(w * .315 * words, E, split), wide = w - left, u = Math.min(wide * .52 / 3.44, room * .222); return { edge, E, desk: { x: left + wide * .50, y: top + room - u * 1.98 - 4, u, left, wide, top, room }, table: { x: edge - E * .5, y: top + room * .50, u: Math.min(room * .88 / 1.70, E * .60 / .79) } }; }
-    const up = lerp(top + room * .34 * words, edge + 8, split), high = h - low - up, u = Math.min(w * .94 / lerp(4.62, 3.9, split), high * .40 / 1.8); return { edge, E, desk: { x: w * lerp(.60, .54, split), y: up + high * .60, u, left: 0, wide: w, top: up, room: high }, table: { x: w * .5, y: edge - E * .5 + top * .36, u: Math.min((E - top - 14) / 1.62, w * .60 / .79) } };
+    const up = lerp(Math.min(Math.max(top + room * .34, said) * words, h - low - 236), edge + 8, split), high = h - low - up, u = Math.min(w * .94 / lerp(4.62, 3.9, split), high * .40 / 1.8); return { edge, E, desk: { x: w * lerp(.60, .54, split), y: up + high * .60, u, left: 0, wide: w, top: up, room: high }, table: { x: w * .5, y: edge - E * .5 + top * .36, u: Math.min((E - top - 14) / 1.62, w * .60 / .79) } };
   }
   /// Points the two cameras. `u`: how many points of the page one unit takes.
   aim(s, now = true) {
