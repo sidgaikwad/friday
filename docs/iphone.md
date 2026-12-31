@@ -25,7 +25,7 @@
 
 Zepto also has a [connection for AI apps](https://github.com/zeptonow/mcp), but what is put in the cart there [doesn't show up in the Zepto app](https://github.com/zeptonow/mcp/issues/73). So "Add milk to my Zepto cart" doesn't use it, connected or not.
 
-**Settings > Zepto > Connect Zepto** is a first step towards using it, for the price and more later. You log in on Zepto's own page, and Friday keeps the key in the iPhone's Keychain. The key can only read. **For now Friday only checks that it works:** it finds nothing, fills no cart and orders nothing. This was tried with a made-up Zepto only, [not with the real one](tested.md).
+**Settings > Zepto > Connect Zepto** is a first step towards using it, for the price and more later. You log in on Zepto's own page, and Friday keeps the key in the iPhone's Keychain. The key can only read. **For now Friday only checks that it works:** it finds nothing, fills no cart and orders nothing. The login worked with the real Zepto on a real iPhone, once, on 31 December 2026. [What was tried](tested.md).
 
 ## Ways to start it
 

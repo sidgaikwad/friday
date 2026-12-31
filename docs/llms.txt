@@ -127,7 +127,7 @@ Quit Friday and move it to the Trash. What it saved is in `~/Library/Application
 
 Zepto also has a [connection for AI apps](https://github.com/zeptonow/mcp), but what is put in the cart there [doesn't show up in the Zepto app](https://github.com/zeptonow/mcp/issues/73). So "Add milk to my Zepto cart" doesn't use it, connected or not.
 
-**Settings > Zepto > Connect Zepto** is a first step towards using it, for the price and more later. You log in on Zepto's own page, and Friday keeps the key in the iPhone's Keychain. The key can only read. **For now Friday only checks that it works:** it finds nothing, fills no cart and orders nothing. This was tried with a made-up Zepto only, [not with the real one](tested.md).
+**Settings > Zepto > Connect Zepto** is a first step towards using it, for the price and more later. You log in on Zepto's own page, and Friday keeps the key in the iPhone's Keychain. The key can only read. **For now Friday only checks that it works:** it finds nothing, fills no cart and orders nothing. The login worked with the real Zepto on a real iPhone, once, on 31 December 2026. [What was tried](tested.md).
 
 ## Ways to start it
 
@@ -923,7 +923,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 - What a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
 - The Claude app through a shortcut: in the simulator, which has no Claude app, the question reached a stand-in shortcut, and a missing shortcut was explained. An answer never came back there, because Apple's shortcut runner crashed twice at that point. On a real iPhone 13 (iOS 27.3) it answered three times, on 30 December 2026
 - Zepto: only in tests, with made-up hands, that 16 ways to say it become the right search link. On a real iPhone, such a link, tapped once in WhatsApp on 31 December 2026, opened the Zepto app on the search, with the right can in it. Later that day, saying it to Friday on that iPhone opened the Zepto app on the search too, once. As built, nothing was added to the cart
-- Connecting Zepto: only with a made-up Zepto, in tests and in the iPhone simulator. The login page came back to Friday by itself, also after 40 seconds on the Home Screen. Checking, disconnecting and closing the page halfway worked too. **Not tried: the real Zepto's login, and any of this on a real iPhone.** The real one may refuse Friday, or its page may not find the way back
+- Connecting Zepto: on a real iPhone, with the real Zepto, once, on 31 December 2026. After the login, Friday said "Connected", which it only says when Zepto has accepted the key. The rest only with a made-up Zepto, in tests and in the iPhone simulator. The login page came back to Friday by itself, also after 40 seconds on the Home Screen. Checking, disconnecting and closing the page halfway worked too. **Not tried with the real Zepto:** a key that got old, and disconnecting
 - Not tried: on that iPhone, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real
