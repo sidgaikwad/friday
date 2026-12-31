@@ -8,6 +8,8 @@ struct ZeptoKey: Codable, Equatable, Sendable {
     var until: Date?
     /// The name Zepto gave to this Friday.
     let client: String
+    /// Who gave it. It is never sent to anybody else.
+    let server: String
 }
 
 /// Zepto doesn't take the key any more, and gives no new one.
@@ -116,7 +118,7 @@ public struct ZeptoLogin: Sendable {
 
     private func key(_ fields: [String: Any], _ client: String, before: String?, _ now: Date) -> ZeptoKey? {
         guard let access = fields["access_token"] as? String, !access.isEmpty, (fields["token_type"] as? String)?.lowercased() ?? "bearer" == "bearer" else { return nil }
-        return ZeptoKey(access: access, refresh: fields["refresh_token"] as? String ?? before, until: (fields["expires_in"] as? NSNumber).map { now.addingTimeInterval($0.doubleValue) }, client: client)
+        return ZeptoKey(access: access, refresh: fields["refresh_token"] as? String ?? before, until: (fields["expires_in"] as? NSNumber).map { now.addingTimeInterval($0.doubleValue) }, client: client, server: server.absoluteString)
     }
 
     private func post(_ place: URL, json: [String: Any]) async throws -> (fields: [String: Any], status: Int) {

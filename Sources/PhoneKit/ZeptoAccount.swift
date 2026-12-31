@@ -16,7 +16,7 @@ import Observation
     init(_ vault: Phone.Vault, _ login: ZeptoLogin = .real) { (self.vault, self.login) = (vault, login); look() }
 
     /// While the iPhone is locked, the Keychain says nothing. So look again when you can see it.
-    public func look() { if !isBusy { isConnected = vault.read("zepto") != nil } }
+    public func look() { if !isBusy { isConnected = key != nil } }
 
     /// `show` brings up Zepto's page, and comes back when that is done or you closed it.
     public func connect(_ show: @MainActor (URL) async throws -> Void) async {
@@ -44,7 +44,7 @@ import Observation
     /// Asks Zepto whether the key is still good, and gets a new one if it is too old.
     public func check() async {
         await work {
-            guard let key = vault.read("zepto").flatMap({ try? JSONDecoder().decode(ZeptoKey.self, from: Data($0.utf8)) }) else { throw ZeptoEnded() }
+            guard let key else { throw ZeptoEnded() }
             if key.until.map({ $0 > .now.addingTimeInterval(60) }) ?? true, try await login.works(key) { return "Still connected" }
             let new = try await login.fresh(key)
             // The old one may be worthless now, so this comes first.
@@ -56,7 +56,7 @@ import Observation
 
     public func disconnect() async {
         await work {
-            let key = vault.read("zepto").flatMap { try? JSONDecoder().decode(ZeptoKey.self, from: Data($0.utf8)) }
+            let key = key
             vault.forget("zepto")
             isConnected = false
             if let key, await !login.giveBack(key) { return "I deleted the key here. I couldn't tell Zepto, so there it may stay good for a while" }
@@ -66,6 +66,11 @@ import Observation
 
     /// You are back in Friday while Zepto's page is still open.
     public func cameBack() async { await door?.reopen() }
+
+    private var key: ZeptoKey? {
+        guard let key = vault.read("zepto").flatMap({ try? JSONDecoder().decode(ZeptoKey.self, from: Data($0.utf8)) }), key.server == login.server.absoluteString else { return nil }
+        return key
+    }
 
     private func keep(_ key: ZeptoKey) throws {
         try vault.save(String(decoding: JSONEncoder().encode(key), as: UTF8.self), "zepto")

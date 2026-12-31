@@ -200,6 +200,17 @@ private final class Browser: NSObject, URLSessionTaskDelegate {
     #expect(!one.account.isConnected && one.safe.key == nil && one.account.news?.words.contains("couldn't tell Zepto") == true)
 }
 
+/// A key from a made-up Zepto once went to the real one, in a try with the simulator.
+@Test @MainActor func aKeyGoesOnlyToWhoGaveIt() async {
+    let one = Stage(), other = MadeUpZepto()
+    await one.connect()
+    let there = ZeptoAccount(one.safe.vault, ZeptoLogin(server: URL(string: "https://auth.example.net")!, service: URL(string: "https://mcp.example.net/mcp")!) { try await other.login.send($0) })
+    #expect(one.account.isConnected && !there.isConnected)
+    await there.check()
+    await there.disconnect()
+    #expect(other.places.isEmpty)
+}
+
 /// You looked for the code in another app, and iOS closed the door meanwhile.
 @Test @MainActor func theWayBackOpensAgainAndThenCloses() async throws {
     let one = Stage()
