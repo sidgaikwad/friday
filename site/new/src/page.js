@@ -23,7 +23,7 @@ addEventListener("pointermove", e => { if (e.pointerType !== "touch") page.aim =
 function resize(now) {
   page.w = box.clientWidth; page.h = box.clientHeight; const tall = page.tall = isTall(page.w, page.h), low = page.low = isLow(page.w, page.h), sizes = tasks.size(page.w, page.h); root.classList.toggle("tall", tall); root.classList.toggle("slim", tall && sizes.slim);
   const said = $(".words"), foot = page.foot = below.offsetTop + $(".truth").offsetTop, row = low ? foot - 58 : tall && !tasks.small(true) ? foot - 14 - sizes.h - 10 : below.offsetTop - 6; page.need = [low ? 50 : innerWidth <= 700 ? 64 : 76, Math.round(page.h - row), tall ? said.offsetTop + said.offsetHeight + 12 : 0, parseFloat(getComputedStyle($(".crown")).paddingLeft)];
-  if (now) page.free = [...page.need]; if (!page.desk) first(); mark(); page.desk?.resize(); page.steps?.resize(calm); page.asks?.resize(); page.safe?.resize(); page.sees?.resize(calm);
+  if (now) page.free = [...page.need]; if (!page.desk) first(); mark(); page.desk?.resize(); page.steps?.resize(calm); page.people?.resize(calm); page.asks?.resize(); page.safe?.resize(); page.sees?.resize(calm);
 }
 /// Until the desk is there, only its picture is: laid so that the Mac stands where it will stand.
 const plate = $(".desk"), photo = plate.querySelector("img"), sharp = () => plate.classList.add("sharp"); if (photo.complete && photo.naturalWidth) sharp(); else photo.onload = sharp;
@@ -34,7 +34,7 @@ function frame(time) {
   requestAnimationFrame(frame); const step = clamp((time - before) / 1000, 0, .05); before = time; lenis?.raf(time);
   for (const i of [0, 1]) { const to = calm ? 0 : page.aim[i]; page.lean[i] += (to - page.lean[i]) * (1 - Math.exp(-step * 4)); if (Math.abs(to - page.lean[i]) < .002) page.lean[i] = to; }
   page.free = page.free.map((v, i) => Math.abs(page.need[i] - v) < .5 || calm ? page.need[i] : v + (page.need[i] - v) * (1 - Math.exp(-step * 8)));
-  page.steps?.frame(step, page.lean); page.asks?.frame(step, page.lean); page.sees?.frame(step, page.lean); const gone = page.cover >= 1; if (gone !== page.gone) { page.gone = gone; box.style.visibility = gone ? "hidden" : ""; } if (gone) return;
+  page.steps?.frame(step, page.lean); page.people?.frame(step, page.lean); page.asks?.frame(step, page.lean); page.sees?.frame(step, page.lean); const gone = page.cover >= 1; if (gone !== page.gone) { page.gone = gone; box.style.visibility = gone ? "hidden" : ""; } if (gone) return;
   const split = page.desk?.frame(time, step) ?? { split: 0, share: .4 }; tasks.lay(plan(page.w, page.h, { ...split, free: page.free }).desk, { lean: page.lean, tall: page.tall, low: page.low, w: page.w, h: page.h, said: page.need[2], foot: page.foot, step, calm });
 }
 resize(true); addEventListener("resize", () => resize(true)); new ResizeObserver(() => resize()).observe(below); root.classList.add("here"); requestAnimationFrame(frame);
@@ -42,7 +42,7 @@ resize(true); addEventListener("resize", () => resize(true)); new ResizeObserver
 // MARK: What comes later
 const once = make => { let one; return () => one ??= make(); }, look = name => new Promise(ok => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = name; l.onload = l.onerror = ok; document.head.append(l); });
 const looks = once(() => Promise.all([look("screens.css"), look("cards.css")]));
-const steps = once(async () => { const [{ Steps }, { Asks }, { Escape }, { Sees }] = await Promise.all([import("./steps.js"), import("./asks.js"), import("./safe.js"), import("./sees.js"), look("steps.css"), look("safe.css"), look("asks.css"), look("sees.css"), looks()]); page.asks = new Asks(); page.safe = new Escape(); page.sees = new Sees(goes, y => lenis ? lenis.scrollTo(lenis.targetScroll + y, { programmatic: false, lerp: .1 }) : scrollBy(0, y)); page.steps = new Steps(y => goes(y, 1.1), on => on ? lenis?.stop() : lenis?.start(), i => goes(0, 1.8, async () => { await desk(); page.desk.start(i); })); resize(); });
+const steps = once(async () => { const [{ Steps }, { People }, { Asks }, { Escape }, { Sees }] = await Promise.all([import("./steps.js"), import("./people.js"), import("./asks.js"), import("./safe.js"), import("./sees.js"), look("steps.css"), look("people.css"), look("safe.css"), look("asks.css"), look("sees.css"), looks()]); page.people = new People(goes); page.asks = new Asks(); page.safe = new Escape(); page.sees = new Sees(goes, y => lenis ? lenis.scrollTo(lenis.targetScroll + y, { programmatic: false, lerp: .1 }) : scrollBy(0, y)); page.steps = new Steps(y => goes(y, 1.1), on => on ? lenis?.stop() : lenis?.start(), i => goes(0, 1.8, async () => { await desk(); page.desk.start(i); })); resize(); });
 const desk = once(async () => { const [{ open }] = await Promise.all([import("./desk.js"), looks()]); page.desk = await open(page); resize(true); root.classList.add("lit"); const first = waits >= 0 ? waits : +(ask.get("task") ?? 0) - 1; if (first >= 0) page.desk.pick(first); });
 /// On a very slow or counted connection the rest of the desk waits until somebody picks a task.
 const line = navigator.connection, thrifty = line?.saveData || /2g/.test(line?.effectiveType ?? "");
