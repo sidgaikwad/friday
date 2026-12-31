@@ -68,7 +68,7 @@ It books and pays nothing in the vacation. If you say no, the steps after it don
 | Ask on the iPhone, the Mac does it | Built. The one whole try ended early, because a message from the Mac was in the way. **Needs a good test first** |
 | The Mac asks, you say yes on the iPhone | Built, tried only with a made-up question. **Needs a real test** |
 | Claude Code asks, and you allow it from the iPhone | **Not built.** Friday can only start Claude Code, and that isn't checked for real |
-| An order on the iPhone alone | **Not built.** An iPhone lets no app press buttons in another. Zepto has [its own connection for AI apps](https://github.com/zeptonow/mcp), which could fill the cart; we have only read about it |
+| An order on the iPhone alone | **Not built.** iOS gives an app no permission to press buttons in another. With Apple's testing tools and a Mac it worked once, in Settings, on a real iPhone. Zepto has [its own connection for AI apps](https://github.com/zeptonow/mcp), which could fill the cart; we have only read about it |
 | Said by voice alone, for people who can't use a mouse | Opening, filling in and sending work. Deleting, paying and signing in need a press. **Nobody who depends on it has tried it** |
 | A task it knows runs without AI | Works in WhatsApp and Notes. Not tried with the calendar |
 
@@ -114,9 +114,14 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 - **Who it is for:** `src/people.js` and `people.css`. `five` has the words, and `acts` says what happens after the sentence, with the same app cards as the desk. The section has its own clock, which only runs while you can see it and it isn't stopped; everything that waits, waits for that clock. The line in the dots knows how long a story is, because the same story runs once before with nothing to see and nothing to wait for. How wide each photo is follows a spring, and there is only one pill, which lies over all of them and goes along. When the app comes, the photo goes up, so that you still see the face. On an upright page they stand one after the other, and you can push them along. `tools/people.py` cut and darkened the photos.
 - **See inside:** `src/map.js` holds the places, the ways between them and the light, for three shapes of screen: wide, upright, and a phone on its side. It draws any moment you ask it for, so the scroll bar can drive it, and a running task too. `src/inside.js` and `inside.css` have the glass that comes off, the words, the pill and the scrolling. It must stay true to [How it works](how-it-works.md). `src/live.js` and `live.css` are the same map for a running task: they listen to `src/show.js`, and are fetched when the first task starts. The app in it is a copy of the real card, kept the same while it changes. While you look inside, the task waits until the way to the plan has been shown.
 - **Safety:** `src/asks.js` and `asks.css` are the question, `src/sees.js` and `sees.css` the part that moves sideways, `src/safe.js` and `safe.css` the Esc key and the lists. The key is a picture in `assets/safe/`, and a second one of it pressed down lies over it. `src/near.js` says where the key is.
+- **The name:** `tools/word.js` draws the letters, which are our own, because Apple's font isn't allowed in a logo. It writes `src/word.js` and `assets/wordmark.svg`. The star is the dot of the i.
+- **The top and the end of every page** are in `tools/parts.js`, so the first page and the docs share them. `tools/parts-in.js` puts them into `index.html`. `src/foot.js` lets the star fly into the name and light it.
+- **The docs pages** come from `docs/*.md` and nothing else. `./llms` or `tools/build.sh` makes them again: `tools/docs.js` has the pages and their order, `tools/markdown.js` reads the text, `tools/sequence.js` and `tools/flows.js` draw the diagrams. A new box in a chart needs its place in `tools/flows.js`; until then the chart is shown as a list. `tools/docs.js` also writes `llms.txt`, `llms-full.txt`, a plain copy of every page, and the words for the search.
+- **The search** (`src/ask.js`) is Friday's pill. It compares words in the browser, without AI, and shows the short answers from `docs/answers.md` first.
+- **The picture for shared links,** `assets/share.jpg`, is the first screen at 1200 by 630 points, without the cards. Take it again when that screen changes.
 - Nothing is drawn while nothing moves.
 - People who turn movement off get the same page. The windows and the iPhone are then simply there, without flying.
-- Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: 60 pictures a second while a task runs, while the iPhone travels, and while you scroll, also through the sideways part. **Not tried:** Safari, an older Mac, a real phone.
+- Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: 60 pictures a second while a task runs, while the iPhone travels, and while you scroll, also through the sideways part. In Safari, in the iPhone simulator, a task, the whole page and the docs ran without an error. How smooth it is there says little about a real iPhone. **Not tried:** Safari on the Mac, an older Mac, a real phone.
 
 ### How heavy it is
 
@@ -135,11 +140,13 @@ Measured compressed, in Chrome. On a slow phone line (1.6 megabits, 150 thousand
 
 ## Putting it online
 
-Not done yet. The page is only files: no server, no database, no keys. Any host for plain files can serve it.
+Not done yet. It is only files: no server, no database, no keys. Any host for plain files can serve it.
 
-1. Make `site/new/` the top of the site. The icon still comes from `../assets/star.svg`, so it has to move in.
-2. At Vercel: import the repository, framework "Other", root directory `site/new`, no build command. The built files are in the repository.
-3. Add the subdomain in the project's domain settings. Vercel then shows one CNAME record, which goes into the DNS settings where the domain was bought. The HTTPS certificate comes by itself after that.
+`sh tools/public.sh https://the.address` puts exactly what goes online into `site/new/out/`: 157 files, 4.6 MB, without sources and tools. It writes the address into the pages, because a shared link needs the full address of its picture, and makes `sitemap.xml` and `robots.txt`. That folder was tried on a small web server, in Chrome and in iPhone Safari: nothing was missing.
+
+1. Vercel: import the repository and set the root directory to `site/new`. `vercel.json` has the rest: nothing to install, run `tools/public.sh`, serve `out/`. Vercel tells the script the address by itself.
+2. Add the subdomain in the project's domain settings. Vercel then shows one CNAME record, which goes into the DNS settings where the domain was bought. The HTTPS certificate comes by itself after that.
+3. Deploy once more, so that the pages know the new address.
 
 To know before that:
 

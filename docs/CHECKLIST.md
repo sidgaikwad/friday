@@ -209,9 +209,9 @@ As Freefall does it: a version tag makes GitHub build the app, test it, sign it 
 
 - [x] **12.0 Pictures and films for it,** in 4K, of the real windows, the real pill and the real iPhone app. *`./mocks` makes all of them again when the app changes. The talks in them are made up, and the MacBook and iPhone around them are drawn. They stay out of git, because they are far too big.*
 - [ ] **12.1 One page that shows Friday,** with the star, a real video and a download button. *Only claims that were measured. Proposed as a picture first.*
-- [x] **12.2 Docs:** start, talk, settings, safety, what leaves your Mac, your own keys, when it doesn't work. *Written as pages in `docs/`, with the designs of Skydive, Freefall and Friday, and every number we have. They move to the website when there is one.*
+- [x] **12.2 Docs:** start, talk, settings, safety, what leaves your Mac, your own keys, when it doesn't work. *Written as pages in `docs/`, with the designs of Skydive, Freefall and Friday, and every number we have. The website makes its docs pages from them, with a search and short answers.*
 - [x] **12.3 `llms.txt`:** the same facts in plain text for AI tools, made from the docs so that they never disagree. *`./llms` makes it, and a release stops if it is old.*
-- [ ] **12.4 Put online.** *Needs your yes and a name for the site.*
+- [ ] **12.4 Put online.** *Ready: `sh site/new/tools/public.sh` makes the folder, and the hosting settings are written. Needs your yes, your sign-in at the hosting, and a name for the site.*
 
 ## Step 13. She sees what you see, and knows you
 
