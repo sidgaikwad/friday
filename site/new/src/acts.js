@@ -1,6 +1,7 @@
 // The four tasks of the show, step by step. Everything in them is made up. The step list, the pill, the Mac's screen and the big table below all read this one list.
 import { h, sign } from "./dom.js";
 import * as C from "./cards.js";
+import { Zepto, first, total } from "./zepto.js";
 /// A step: which app, on which window (or `phone`), what it says, and what happens there. `see` is the proof that it worked. `take` and `bring`: you carry the iPhone away before it, or back.
 const step = (app, on, words, see, act, more = {}) => ({ app, on, words, see, act, ...more }), ask = (line, more) => ({ app: "you", on: "phone", words: more.words ?? line, ask: { line, ...more }, see: more.see ?? (v => v === false ? "You said no" : "You said yes") });
 const trip = [["Wed", "3"], ["Thu", "4"], ["Fri", "5"], ["Sat", "6"], ["Sun", "7"]], week = [["Mon", "8"], ["Tue", "9"], ["Wed", "10"], ["Thu", "11"], ["Fri", "12"]];
@@ -95,6 +96,22 @@ export const acts = [
       step("terminal", "term", "Upload the branch", "It is there", async w => { w.term.line("git push origin dark-mode", "", "$"); await w.nap(380); w.term.line("Uploaded", "good", "✓"); }),
       step("browser", "web", "Ask for a review", "42 of 42 pass", async w => { w.web.go("code.example/shop", "merge"); await w.nap(300); await w.touch(w.web.find("checks"), { press: false }); }),
       step("friday", "phone", "Tell you that it's ready", "On your iPhone", async w => { w.phone.open("friday"); w.phone.note("Dark mode is ready", "3 commits, 42 tests pass"); await w.nap(1500); }),
+    ] },
+  { id: "order", name: "Zepto, on the iPhone", short: "Order", from: "phone", away: true, solo: true, said: "Search for Monster Pipeline Punch and order it for me.", truth: "Not built yet: an iPhone lets no app press buttons in another. Friday has no deal with Zepto or Monster.", end: w => `${w.said.count ?? first} arrive${(w.said.count ?? first) === "1 can" ? "s" : ""} in 6 minutes`,
+    cards: () => ({}),
+    steps: [
+      step("zepto", "phone", "Open Zepto", "Delivers in 7 minutes", async w => { w.shop = w.phone.shop ??= new Zepto(w.phone); w.shop.reset(); w.shop.go("home", w); w.phone.open("shop"); await w.nap(900); }),
+      step("zepto", "phone", "Search for Pipeline Punch", "Zepto has it", async w => { await w.touch(w.shop.find("seek")); const e = w.shop.find("words"); e.parentNode.classList.add("on"); await w.type("monster pipeline punch", x => e.textContent = x, 46); await w.nap(260); w.shop.go("found", w); await w.nap(520); }),
+      step("zepto", "phone", "Compare what it found", "2 are the right drink", async w => { for (const e of w.shop.all("right")) { await w.touch(e, { press: false, long: 420 }); e.classList.add("good"); } for (const e of w.shop.all("wrong")) e.classList.add("out"); await w.nap(420); }),
+      ask("How many cans?", { text: "Both are in stock", options: [["2 cans", "₹238"], ["1 can", "₹119"]], key: "count", see: v => `You said ${v}` }),
+      step("zepto", "phone", w => `Open the ${(w.said.count ?? first).replace("1 ", "single ")}`, "In stock", async w => { w.phone.open("shop"); await w.nap(420); await w.touch(w.shop.all("right").find(e => e.dataset.n === (w.said.count ?? first))); w.shop.go("product", w); await w.nap(520); }),
+      step("zepto", "phone", "Check that it's the right one", "The name and the size are right", async w => { for (const k of ["name", "size"]) { await w.touch(w.shop.find(k), { press: false, long: 460 }); w.shop.find(k).classList.add("good"); await w.nap(200); } }),
+      step("zepto", "phone", "Add it to the cart, once", "1 item in the cart", async w => { const e = w.shop.find("put"); await w.touch(e); e.classList.add("done"); await w.nap(560); }),
+      step("zepto", "phone", "Open the cart", "Here in 7 minutes", async w => { await w.touch(w.shop.find("cart")); w.shop.go("cart", w); await w.nap(560); await w.touch(w.shop.find("soon"), { press: false }); w.shop.find("soon").classList.add("good"); }),
+      step("zepto", "phone", "Check your address", "Home, Lake View", async w => { const e = w.shop.find("home"); await w.touch(e, { press: false }); e.classList.add("good"); }),
+      step("zepto", "phone", "Read the order once more", w => `${total(w)} in all`, async w => { for (const k of ["item", "sum"]) { await w.touch(w.shop.find(k), { press: false, long: 420 }); w.shop.find(k).classList.add("good"); await w.nap(160); } }),
+      ask("Order this?", { text: w => `${w.said.count ?? first} of Monster Pipeline Punch for ${total(w)}, at your door in 7 minutes`, yes: "Order", key: "order", no: { skip: 99, words: "Nothing was ordered. It is still in your cart" } }),
+      { ...step("upi", "phone", "You pay", w => `${total(w)}, paid by you`, async w => { w.phone.open("shop"); await w.nap(380); await w.touch(w.shop.find("pay")); w.shop.go("payment", w); await w.nap(620); }), turn: "Only you can pay", under: "Your turn: pick how to pay", no: "Nothing was paid. It is still in your cart", hand: (w, answer) => w.shop.asks(answer), after: (w, yes) => w.shop.paid(w, yes) },
     ] },
   { id: "learned", name: "Meeting, with no AI", short: "No AI", from: "mac", fast: true, said: "Set up a meeting with the head of engineering on Thursday at 3.", truth: "Made-up example. Repeats without AI work today in WhatsApp and Notes, but the calendar isn't tried yet.", end: w => w.said.send === false ? "It is in your calendar. Lena isn't invited" : "Lena is invited. No AI was needed",
     cards: () => ({ mem: [C.memory(), "A"], cal: [C.calendar("March", week, [[0, 9, 10, "Team", "gray"], [1, 11, 12, "Lunch", "green"], [3, 10, 11, "Review", "gray"]]), "B"], who: [C.contact(), "D"], call: [C.call(), "E"] }),
