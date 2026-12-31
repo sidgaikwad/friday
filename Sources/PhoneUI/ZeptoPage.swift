@@ -32,10 +32,11 @@ struct ZeptoPage: View {
             }
             Section("What I do with it") {
                 Text("Say \u{201C}Add milk to my Zepto cart\u{201D}. I find it, tell you the name, the size and the price, and add it after your yes.")
-                Text("I never order and never pay. This app has no step for it.")
+                Text("Then I show you the total and the address. \u{201C}Place order\u{201D} needs your finger, never only your voice, and it places a real order at Zepto. Zepto gives a page for paying only after that.")
+                Text("You pay on that page. I never pay, and I never pick how you pay.")
             }
             Section("What the key could do") {
-                Text("It may be good for more than the cart, even for ordering. I use it only for your saved addresses, the search and the cart.")
+                Text("It may be good for more than the cart, even for ordering. I use it only for your saved addresses, the search, the cart, and an order you press for.")
             }
             Section {} footer: { Foot { Text("This is Zepto's own service for AI apps, and it has a cart of its own: the Zepto app doesn't show it, and Zepto may forget it when I start again. Ask me what's in it. Friday isn't made by Zepto.") } }
         }
