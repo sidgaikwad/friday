@@ -42,7 +42,7 @@ addEventListener("pointermove", e => { if (e.pointerType !== "touch") page.aim =
 // MARK: Every frame
 let before = performance.now(), key = "", still = 0; const free = [76, 150], put = (el, name, value) => { if (el[name] !== value) { el[name] = value; el.style.setProperty(name, value); } };
 function frame(time) {
-  const step = Math.min(.05, (time - before) / 1000); before = time; const soft = 1 - Math.exp(-step * 4);
+  const step = clamp((time - before) / 1000, 0, .05); before = time; const soft = 1 - Math.exp(-step * 4);
   for (const i of [0, 1]) { const to = calm ? 0 : page.aim[i]; page.lean[i] += (to - page.lean[i]) * soft; if (Math.abs(to - page.lean[i]) < .002) page.lean[i] = to; }
   steps.frame(step, page.lean); const gone = page.cover >= 1; if (gone !== page.gone) { page.gone = gone; box.style.visibility = gone ? "hidden" : ""; } if (gone) return; clock.tick(step); share.step(step); show.split.step(); show.carry.step();
   const { phase } = show.state; tone.setRGB(...(phase === "asks" ? tones.asks : phase === "done" ? tones.done : phase === "stopped" ? tones.stopped : themes.midnight.light)); light.lerp(tone, 1 - Math.exp(-step * 4)); if (Math.abs(light.r - tone.r) + Math.abs(light.b - tone.b) < .004) light.copy(tone);
@@ -56,7 +56,7 @@ function frame(time) {
   const moving = still < .14; if (moving !== page.moving) { page.moving = moving; box.classList.toggle("moving", moving); } screen.draw(step); phone.draw(step); pill.draw(step);
 }
 let deck = null; const steps = new Steps(y => goes(y, 1.1));
-function resize() { star.resize(); free[0] = slim() ? 64 : 76; free[1] = Math.round(box.clientHeight - $(".below").offsetTop) + 6; pill.fit(innerWidth); stage.resize(); share.want = shared(); page.shape = ""; mark(); steps.resize(calm); key = ""; }
+function resize() { star.resize(); free[0] = slim() ? 64 : 76; free[1] = Math.round(box.clientHeight - $(".below").offsetTop) + 6; const said = $(".words"); free[2] = said.offsetTop + said.offsetHeight + 12; pill.fit(innerWidth); stage.resize(); share.want = shared(); page.shape = ""; mark(); steps.resize(calm); key = ""; }
 /// How much of the page the kitchen takes: more when the iPhone is busy, less when the Mac is.
 const shared = () => { const busy = (show.shared ?? .42) > .43; return stage.tall ? busy ? .60 : .40 : busy ? .45 : .385; };
 
@@ -67,6 +67,6 @@ async function start() {
   stage.look({ split: 0, carry: 0, share: .42, free, lean: [0, 0], night: 1, light }); show.tell({}); pill.paused(false); addEventListener("resize", resize); resize(); const sizes = new ResizeObserver(resize); sizes.observe($(".below")); sizes.observe($(".flow")); document.documentElement.classList.add("lit"); window.friday = { page, clock, show, star, stage, deck, phone, screen, pill, acts, steps };
   // The kitchen is made ready while you read, so that the first step into it does not stop.
   setTimeout(() => stage.ready(), 500); const first = +(ask.get("task") ?? 1) - 1; if (calm) { show.start(first, 7).then(() => {}); show.pause(true); } else setTimeout(() => show.start(first), 900);
-  const go = time => { lenis?.raf(time); frame(time); requestAnimationFrame(go); }; before = performance.now(); requestAnimationFrame(go);
+  const go = time => { requestAnimationFrame(go); lenis?.raf(time); frame(time); }; before = performance.now(); requestAnimationFrame(go);
 }
 start();
