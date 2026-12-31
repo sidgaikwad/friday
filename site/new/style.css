@@ -14,7 +14,7 @@ a { color: inherit; } [hidden] { display: none !important; }
 .logo { justify-self: start; display: inline-flex; align-items: center; gap: .55rem; font-weight: 640; font-size: 1.16rem; letter-spacing: -.02em; } .logo svg { flex: none; width: 1.5rem; height: 1.5rem; fill: #fff; filter: drop-shadow(0 0 7px rgb(var(--light) / .95)); }
 .github { grid-column: 3; justify-self: end; display: inline-flex; align-items: center; gap: .5rem; font-size: .95rem; font-weight: 550; } .github svg { width: 1.15rem; }
 .sections { grid-column: 2; display: flex; padding: 4px; border-radius: 22px; background: rgb(22 27 38 / .60); backdrop-filter: blur(22px) saturate(1.7); -webkit-backdrop-filter: blur(22px) saturate(1.7); box-shadow: 0 8px 30px rgb(0 0 0 / .28), inset 0 0 0 1px rgb(255 255 255 / .11), inset 0 1px 0 rgb(255 255 255 / .12); }
-.crown .sections a { padding: .42rem 1.05rem; border-radius: 18px; font-size: .93rem; font-weight: 550; color: var(--quiet); transition: color .16s ease, background .16s ease; } .crown .sections a[aria-current] { color: var(--ink); background: rgb(255 255 255 / .13); }
+.crown .sections a { white-space: nowrap; padding: .42rem 1.05rem; border-radius: 18px; font-size: .93rem; font-weight: 550; color: var(--quiet); transition: color .16s ease, background .16s ease; } .crown .sections a[aria-current] { color: var(--ink); background: rgb(255 255 255 / .13); }
 .plain .sections { display: none; }
 
 .opening { height: 318vh; }

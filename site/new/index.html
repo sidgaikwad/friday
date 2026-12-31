@@ -10,12 +10,13 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="screens.css">
 <link rel="stylesheet" href="apps.css">
+<link rel="stylesheet" href="trip.css">
 <link rel="modulepreload" href="page.js">
 </head>
 <body>
 <header class="crown">
   <a class="logo" href="#top" aria-label="Friday, to the top"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M0 17Q15.4 15.6 17 1Q18.6 15.6 34 17Q18.6 18.4 17 33Q15.4 18.4 0 17Z"/></svg>Friday</a>
-  <nav class="sections" aria-label="On this page"><a href="#top" data-to="mac">Mac</a><a href="#top" data-to="phone">iPhone</a><a href="#get" data-to="get">Get Friday</a></nav>
+  <nav class="sections" aria-label="On this page"><a href="#top" data-to="mac">Mac</a><a href="#top" data-to="phone">iPhone</a><a href="#trip" data-to="trip">Paris</a><a href="#get" data-to="get">Get Friday</a></nav>
   <a class="github" href="https://github.com/sidgaikwad/friday"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .2a8 8 0 0 0-2.500 15.600c.4.100.550-.170.550-.380v-1.330c-2.230.480-2.700-1.070-2.700-1.070-.360-.930-.890-1.170-.890-1.170-.730-.500.060-.490.060-.490.800.060 1.230.830 1.230.830.710 1.220 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.200-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.200-.360-1.020.080-2.120 0 0 .670-.210 2.200.820a7.700 7.700 0 0 1 4 0c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480v2.200c0 .210.150.460.550.380A8 8 0 0 0 8 .2Z"/></svg>GitHub</a>
 </header>
 <main id="top">
@@ -38,6 +39,15 @@
       </div></div>
       <p class="said" role="status"></p>
     </div>
+  </section>
+  <section class="trip" id="trip">
+    <i class="dusk" aria-hidden="true"></i><div class="paris" aria-hidden="true"><canvas></canvas></div>
+    <div class="saying">
+      <h2>“Plan my trip to Paris, 3 to 7 March, and tell Maya.”</h2>
+      <p class="lead">One sentence, sixteen steps, five apps. A step is only done when Friday has seen that it worked.</p>
+      <p class="made">An example with made-up data. It is new, and not tried with real apps yet.</p>
+    </div>
+    <div class="table"></div>
   </section>
   <section class="get" id="get">
     <h2>Get Friday</h2>

@@ -10,6 +10,7 @@ import { job, tell, watch } from "./job.js";
 import { tasks, Runner } from "./tasks.js";
 import { Star } from "./star.js";
 import { Around } from "./around.js";
+import { Trip } from "./trip.js";
 import * as M from "./mac.js";
 import * as P from "./ios.js";
 
@@ -32,6 +33,8 @@ const act = {
     if (t.from === "mac" && page.room !== "mac") await turnTo("mac"); phone.el.classList.remove("invites"); around.unload(); runner.run(id);
   },
   async ask(words, from) { phone.el.classList.remove("invites"); runner.ask_(words, from); }, stop: () => runner.stop(), answer: v => runner.answer(v), busy: () => runner.busy,
+  /// From the big table back up to the Mac, where the same trip runs in the apps.
+  async watchTrip() { await up(); act.go("trip"); },
   async connect(on) { set("link", on); if (on) mac.friday.sky.burst(); },
 };
 const mac = new M.Mac(tasks, act), phone = new P.Phone(tasks, act); phone.reset(); runner.meet(mac, phone);
@@ -78,8 +81,10 @@ document.addEventListener("focusin", e => { if (e.target.closest(".room") && !op
 let from = null; box.addEventListener("pointerdown", e => { from = e.pointerType === "touch" && !e.target.closest(".lay, .float, .panel") ? [e.clientX, e.clientY] : null; }); box.addEventListener("pointerup", e => { if (!from || !open() || runner.busy) return; const x = e.clientX - from[0]; if (Math.abs(x) > 56 && Math.abs(x) > Math.abs(e.clientY - from[1]) * 1.4) turnTo(x < 0 ? "phone" : "mac"); });
 
 // MARK: The bar
-const links = [...document.querySelectorAll(".sections a")]; function mark() { const at = $("#get").getBoundingClientRect().top < innerHeight * .55 ? "get" : near.want < .5 ? "" : page.room; for (const a of links) a.toggleAttribute("aria-current", a.dataset.to === at); }
-for (const a of links) a.onclick = async e => { if (a.dataset.to === "get") { if (lenis) { e.preventDefault(); lenis.scrollTo("#get", { duration: 1.4 }); } return; } e.preventDefault(); if (scrollY > first.offsetTop + first.offsetHeight - innerHeight) { const to = first.offsetTop + reach() * 1.1; lenis ? lenis.scrollTo(to, { duration: 1.2 }) : scrollTo(0, to); await nap(900); } await closer(); if (!runner.busy) turnTo(a.dataset.to); };
+const links = [...document.querySelectorAll(".sections a")], above = (id, much) => $(id).getBoundingClientRect().top < innerHeight * much; function mark() { const at = above("#get", .55) ? "get" : above("#trip", .5) ? "trip" : near.want < .5 ? "" : page.room; for (const a of links) a.toggleAttribute("aria-current", a.dataset.to === at); }
+/// Back to the desk with the open Mac, from wherever you are on the page.
+async function up() { if (scrollY > first.offsetTop + first.offsetHeight - innerHeight) { const to = first.offsetTop + reach() * 1.1; lenis ? lenis.scrollTo(to, { duration: 1.4 }) : scrollTo(0, to); await nap(page.calm ? 160 : 1450); } await closer(); }
+for (const a of links) a.onclick = async e => { const to = a.dataset.to; if (to === "get" || to === "trip") { if (lenis) { e.preventDefault(); lenis.scrollTo("#" + to, { duration: 1.6, offset: to === "trip" ? innerHeight * .12 : 0 }); } return; } e.preventDefault(); await up(); if (!runner.busy) turnTo(to); };
 $(".logo").onclick = e => { e.preventDefault(); lenis ? lenis.scrollTo(0, { duration: 1.4 }) : scrollTo(0, 0); };
 
 // MARK: Sounds, only when you turn them on
@@ -114,6 +119,8 @@ async function start() {
   addEventListener("resize", resize); new ResizeObserver(resize).observe(panel); near.at = near.want = closeness(); resize(); document.documentElement.classList.add("lit"); badge.at = page.calm ? 1 : 0; badge.want = 1;
   // The table is made ready while you read, so that the first swipe does not stop.
   setTimeout(() => stage.ready(), 1200);
-  const go = time => { lenis?.raf(time); frame(time); requestAnimationFrame(go); }; before = performance.now(); requestAnimationFrame(go);
+  const trip = window.friday.trip = new Trip(page, act); let was = performance.now(); addEventListener("pointermove", e => { if (e.pointerType !== "touch" && !seen) page.aim = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
+  setTimeout(() => trip.ready(), 1700);
+  const go = time => { lenis?.raf(time); frame(time); trip.frame(Math.min(.05, Math.max(0, time - was) / 1000)); was = time; requestAnimationFrame(go); }; before = performance.now(); requestAnimationFrame(go);
 }
 window.friday = { page, runner, mac, phone, job, act, settings, set, star, turnTo, dive, softs: { near, slide: slide_, deep, come, flip, badge }, get stage() { return stage; }, get around() { return around; } }; start();
