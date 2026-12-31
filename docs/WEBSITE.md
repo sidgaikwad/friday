@@ -103,6 +103,9 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 - **The rooms:** `src/stage.js` lays the pictures of both rooms and carries the iPhone from one to the other: 26 pictures of it on its way, each with real light on the glass. `src/plan.js` shares the page between the rooms, and `src/places.js` says where things are in the pictures. The last one is written by `finish.py`, so don't change it by hand.
 - **Draw them again:** `sh tools/render/draw.sh <folder>`, 20 minutes and more on an M5, without a window. What is what: `tools/render/README.md`.
 - **The windows:** `src/cards.js` has the apps, `src/deck.js` where they hang. `src/screen.js` is the Mac's screen, `src/ios.js` the iPhone's. All of it is real HTML, laid exactly on the 3D picture.
+- **Small questions:** while Friday has nothing to do, you can press "How are you?", "Tell me a joke" and "What time is it?" on the Mac, and the last two and "How's the weather?" on the iPhone. `src/talk.js` has the answers and 14 jokes, which come in a new order each time and never twice in a row. On a phone the drawn screens are small, so there the Mac says "Hi", "Joke" and "Time" and the iPhone has one round button for the weather.
+- **The weather is real.** It comes from [Open-Meteo](https://open-meteo.com/), without a key, and only when somebody presses it. The page doesn't ask where you are: it takes the big city of your time zone from `src/zones.js`, which `tools/zones.py` writes. Open-Meteo is free for pages that earn nothing, and its name has to stand next to the answer, so the line at the bottom shows it.
+- **Phones:** upright, the desk is under the words. On its side the words keep the left and the desk gets the right (`lying` in `src/plan.js`). When the iPhone asks something, we go closer to it, so that its buttons are big enough for a finger.
 - **The trip:** `src/steps.js` and `steps.css`. The pictures are in `assets/trip/`, wide and upright, in two sizes. Two of the trip's pictures began as photos, darkened and cut by `tools/render/trip.py`: the [plane window](https://unsplash.com/photos/plane-window-id6FDNBf0M0) by Lex Sirikiat and the [Eiffel Tower](https://unsplash.com/photos/eiffel-tower-at-daytime-6ZCcjTneisQ) by lo lindo, both free to use under the Unsplash License. The Eiffel Tower was taken in daylight; the dusk is ours.
 - **The order:** `src/zepto.js` has the screens of the shop, `src/counter.js` says where things are on the counter. The can began as a [photo by punchoneman](https://world.openfoodfacts.org/product/4897036695678) on Open Food Facts, under CC BY-SA 3.0, so every picture with that can is under the same licence. `licences.txt` lists them.
 - **Safety:** `src/asks.js` and `asks.css` are the question, `src/sees.js` and `sees.css` the part that moves sideways, `src/safe.js` and `safe.css` the Esc key and the lists. The key is a picture in `assets/safe/`, and a second one of it pressed down lies over it. `src/near.js` says where the key is.
@@ -114,11 +117,26 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 
 | | First version | Live 3D | Pictures, now |
 |---|---|---|---|
-| Until you can read and press | about 370 KB | 40 KB on a phone, 45 KB on a Mac | 99 KB on a phone, 175 KB on a Mac with a sharp screen, 91 KB on another |
-| With everything that comes by itself | about 370 KB | 283 KB on a phone, 288 KB on a Mac | 202 KB on a phone, 277 KB on a Mac with a sharp screen, 193 KB on another |
+| Until you can read and press | about 370 KB | 40 KB on a phone, 45 KB on a Mac | 101 KB on a phone, 177 KB on a Mac with a sharp screen |
+| With everything that comes by itself | about 370 KB | 283 KB on a phone, 288 KB on a Mac | 208 KB on a phone, 284 KB on a Mac with a sharp screen |
 | The first task you pick | nothing more | nothing more | about 0.6 to 0.8 MB: the kitchen and the iPhone's way there |
 | The order, on top of that | | | 0.2 to 0.3 MB: the counter and the cans |
 | Each picture of the trip | | | 10 to 109 KB |
 | The Esc key, up and pressed | | | 28 to 63 KB |
+| The weather, when somebody asks | | | about 6 KB |
 
 Measured compressed, in Chrome. On a slow phone line (1.6 megabits, 150 thousandths of a second away) the page is there after 0.4 seconds, can be pressed after 0.7, and everything is in after 2.
+
+## Putting it online
+
+Not done yet. The page is only files: no server, no database, no keys. Any host for plain files can serve it.
+
+1. Make `site/new/` the top of the site. The icon still comes from `../assets/star.svg`, so it has to move in.
+2. At Vercel: import the repository, framework "Other", root directory `site/new`, no build command. The built files are in the repository.
+3. Add the subdomain in the project's domain settings. Vercel then shows one CNAME record, which goes into the DNS settings where the domain was bought. The HTTPS certificate comes by itself after that.
+
+To know before that:
+
+- Vercel's free plan is for personal or non-commercial use, and so is Open-Meteo. When Friday earns money, both need another plan.
+- The shop's name, the can and the look of Apple's devices belong to others. The page says that Friday has no deal with Zepto or Monster, but that is no permission.
+- What the page says about the iPhone has to be true on that day.
