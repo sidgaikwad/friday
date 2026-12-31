@@ -1,28 +1,12 @@
-// What holds Friday back: the question before anything risky, the Esc key, and what leaves the Mac. You can answer the question, and press the key.
+// The Esc key, which you can press.
 import { h, sign } from "./dom.js";
 import { key } from "./near.js";
-const $ = s => document.querySelector(s), px = v => v.toFixed(2) + "px", calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/// The four things Friday asks about, in the words the app uses.
-const asks = [
-  { verb: "Send", line: "Send to Maya?", text: "“Paris, 3 to 7 March! I land at 13:20. Coming?”", did: "Sent, once.", more: "The next message needs a new yes.", not: "Not sent.", still: "No answer would have meant no, too." },
-  { verb: "Delete", line: "May I delete?", text: "I would press “Delete note”. On the screen: “Packing list”.", did: "Deleted.", more: "One yes is for one press.", not: "Not deleted.", still: "The note stays where it is." },
-  { verb: "Pay", line: "May I pay?", text: "I would press “Pay €24”. On the screen: “2 tickets for the Louvre”.", did: "Pressed, once.", more: "A second payment needs a second yes.", not: "Not paid.", still: "No answer would have meant no, too." },
-  { verb: "Sign in", line: "May I sign in?", text: "I would press “Sign in”. On the screen: “City library”.", did: "Pressed.", more: "It never types your password. That stays with you.", not: "Not signed in.", still: "Nothing was pressed." },
-];
-function questions(box) {
-  let at = 0; const card = h("div.asks2.big2", { role: "group", "aria-live": "polite" }), tabs = asks.map((a, i) => h("button", { onclick: () => show(i) }, a.verb));
-  const over = () => h("div.over", {}, h("i.istar", {}, sign("star")), "Friday asks"), foot = (...b) => h("div.foot", {}, b);
-  const answer = yes => { const a = asks[at]; card.dataset.said = yes ? "yes" : "no"; const again = h("button", { onclick: () => { show(at); card.querySelector(".yes").focus({ preventScroll: true }); } }, h("b", {}, "Ask again")); fill(over(), h("h3", {}, yes ? a.did : a.not), h("p", {}, yes ? a.more : a.still), foot(again)); again.focus({ preventScroll: true }); };
-  const fill = (...parts) => { card.replaceChildren(...parts); if (!calm) card.animate([{ opacity: .35, transform: "translateY(7px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.23, 1, .32, 1)" }); };
-  function show(i) { at = i; const a = asks[i]; delete card.dataset.said; card.setAttribute("aria-label", a.line); tabs.forEach((t, k) => t.setAttribute("aria-pressed", k === i)); fill(over(), h("h3", {}, a.line), h("p", {}, a.text), foot(h("button.yes", { onclick: () => answer(true) }, h("b", {}, a.verb)), h("button", { onclick: () => answer(false) }, h("b", {}, "Don't")))); }
-  box.append(h("div.verbs", { role: "group", "aria-label": "What Friday asks about" }, tabs), card); show(0);
-}
+const $ = s => document.querySelector(s), px = v => v.toFixed(2) + "px";
 
 /// The Esc key. The picture of the key pressed down lies over the other one, and is only seen while somebody presses.
 export class Escape {
   constructor() {
-    questions($(".asking3")); this.box = $(".escape"); this.times = 0; const root = document.documentElement;
+    this.box = $(".escape"); this.times = 0; const root = document.documentElement;
     this.shape = document.createElementNS("http://www.w3.org/2000/svg", "svg"); this.shape.setAttribute("aria-hidden", "true"); this.press = h("button.esc", { "aria-label": "Esc key. Press it twice" }); this.under = h("img.down3", { alt: "", draggable: false }); this.near = h("div.near", {}, this.under, this.shape, this.press); this.box.prepend(this.near);
     this.pill = h("p.runs", { role: "status" }, h("i.istar", {}, sign("star")), this.words = h("span")); $(".escape .words3").append(this.pill); this.say();
     this.press.onpointerdown = e => { this.press.setPointerCapture(e.pointerId); this.go(true); }; this.press.onpointerup = this.press.onpointercancel = () => this.go(false); this.press.onkeydown = e => { if ([" ", "Enter"].includes(e.key) && !e.repeat) this.go(true); }; this.press.onkeyup = e => { if ([" ", "Enter"].includes(e.key)) this.go(false); };
