@@ -22,12 +22,13 @@ export class Show {
     try { if (this.away) await this.bring(true); } catch (e) { if (!(e instanceof Stopped)) throw e; }
   }
   async run(act, to) {
+    const { signal } = this.stop;
     const w = this.world = { said: {}, phone: this.phone, nap: ms => this.nap(ms * 1.4), touch: (el, how) => this.star.touch(el, this.stop.signal, how), type: async (text, put, each = 34) => { if (this.calm || this.clock.speed === Infinity) return put(text); for (let n = 1; n <= text.length; n++) { put(text.slice(0, n)); await this.nap(each); } } };
     this.phone.reset(); const cards = act.cards(); for (const [k, [card]] of Object.entries(cards)) w[k] = card; this.deck.deal(cards); const lines = act.steps.map(s => ({ app: s.app, words: "", state: "wait", see: "" }));
     this.tell({ phase: "hear", act, lines: [], at: -1, heard: "", words: "I'm listening", under: act.from === "mac" ? "You talk to your Mac" : "You talk to your iPhone", where: act.from, step: "" }); if (this.away && (!act.away || !!act.solo !== !!this.solo)) await this.bring(); else if (!act.away) await this.nap(260); if (act.away) await this.take();
     // You say it, word by word.
     const say = act.said.split(" "); this.want(act.away ? .47 : this.share); this.tell({ phase: "hear", words: "I'm listening", under: act.from === "mac" ? "You talk to your Mac" : "You talk to your iPhone" }); for (let n = 1; n <= say.length; n++) { this.tell({ heard: say.slice(0, n).join(" ") }); await this.nap(190); } await this.nap(650);
-    this.tell({ phase: "think", lines, at: -1, words: act.fast ? "I know this one" : "Thinking once", under: act.fast ? "No AI, no waiting" : `${lines.length} steps` }); await this.nap(act.fast ? 900 : 1700); this.star.show(this.spots.task(this.i));
+    this.tell({ phase: "think", lines, at: -1, words: act.fast ? "I know this one" : "Thinking once", under: act.fast ? "No AI, no waiting" : `${lines.length} steps` }); await Promise.all([this.nap(act.fast ? 900 : 1700), this.looks?.()]); await this.looks?.(); if (signal.aborted) throw new Stopped(); /* Whoever looks inside sees how the plan is made, and the task waits for that. */ this.star.show(this.spots.task(this.i));
     let end = "done", skip = 0, no = ""; for (let n = 0; n < act.steps.length; n++) {
       if (n === to) { this.clock.speed = 1; this.star.hide(); this.star.show(this.spots.task(this.i)); } const s = act.steps[n], line = lines[n]; if (skip > 0) { skip--; line.state = "skipped"; line.words = words(s.words, w); continue; }
       if (s.take && !this.away) await this.take(); line.words = words(s.words, w); line.state = s.ask ? "asks" : "going"; if (s.ask) { const v = await this.ask(s, line, n, w); if (v === false) { skip = s.ask.no.skip; if (skip > 90) { end = "stopped"; no = s.ask.no.words; } } } else if (s.hand) { if (!await this.hand(s, line, n, w)) { end = "stopped"; no = s.no; skip = 99; } } else await this.do_(s, line, n, w, act);
