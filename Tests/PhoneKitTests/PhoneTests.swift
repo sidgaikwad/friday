@@ -847,3 +847,14 @@ private let trip = """
         }
     }
 }
+
+@Test @MainActor func zeptoIsYoursToAddAndPay() async {
+    let one = Stage()
+    #expect(await one.say("add a Monster Pipeline Punch can to my Zepto cart")?.answer == "Here is Monster Pipeline Punch can in Zepto. You tap Add, and you pay there.")
+    #expect(one.hands.opened == ["https://www.zepto.com/search?query=Monster%20Pipeline%20Punch%20can"])
+    // One search at a time, the next one when you are back.
+    #expect(await one.say("add milk and eggs to my Zepto cart")?.answer.hasSuffix("Come back to me for the rest.") == true && one.hands.opened.count == 2)
+    one.phone.cameBack()
+    await one.until { one.hands.opened.count == 3 }
+    #expect(one.hands.opened.last == "https://www.zepto.com/search?query=eggs" && one.phone.spending.isEmpty)
+}

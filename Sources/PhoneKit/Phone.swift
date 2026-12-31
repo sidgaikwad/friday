@@ -781,7 +781,7 @@ public final class Phone {
         case .sum(let words): end(id, words, .answered)
         case .no(let words): end(id, words, .failed)
         case .settings(let page): await open(page.link, "No app may switch that on an iPhone, so here is the page: \(page.rawValue)", or: "No app may switch that on an iPhone. It's in the Settings app, under \(page.rawValue)", in: "Settings")
-        case .find(let finder, let what): await open(finder.link(what), finder == .web ? "Here is what the web says" : "Here is \(what) in \(finder == .appStore ? "the App Store" : finder.rawValue)", or: "I couldn't open that", in: finder == .web ? "your browser" : finder.rawValue)
+        case .find(let finder, let what): await open(finder.link(what), finder.shown(what), or: "I couldn't open that", in: finder == .web ? "your browser" : finder.rawValue)
         case .missing(let question, let whole):
             if gathered != nil { throw PhoneTrouble("\(question) Please say that part again") }
             self.whole = whole

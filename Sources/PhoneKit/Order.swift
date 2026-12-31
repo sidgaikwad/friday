@@ -60,7 +60,7 @@ public enum Order: Equatable, Sendable {
     }
     /// Where something can be searched. Each opens in its app if you have it, and else in the browser.
     public enum Finder: String, Sendable, CaseIterable {
-        case web = "Web", youTube = "YouTube", spotify = "Spotify", maps = "Maps", appStore = "App Store", amazon = "Amazon"
+        case web = "Web", youTube = "YouTube", spotify = "Spotify", maps = "Maps", appStore = "App Store", amazon = "Amazon", zepto = "Zepto"
 
         func link(_ what: String) -> String {
             let words = what.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
@@ -71,6 +71,17 @@ public enum Order: Equatable, Sendable {
             case .maps: "https://maps.apple.com/?q=\(words)"
             case .appStore: "itms-apps://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?media=software&term=\(words)"
             case .amazon: "https://www.amazon.in/s?k=\(words)"
+            // Zepto has no door to its cart, only to what it sells.
+            case .zepto: "https://www.zepto.com/search?query=\(words)"
+            }
+        }
+        /// Said once it is open.
+        func shown(_ what: String) -> String {
+            switch self {
+            case .web: "Here is what the web says"
+            case .appStore: "Here is \(what) in the App Store"
+            case .zepto: "Here is \(what) in Zepto. You tap Add, and you pay there."
+            default: "Here is \(what) in \(rawValue)"
             }
         }
         static func named(_ said: String?) -> Finder? {
@@ -159,8 +170,11 @@ public enum Order: Equatable, Sendable {
     }
 
     /// "Play lo-fi on YouTube", "open Spotify and search for jazz".
-    private static func readFind(_ text: String) -> Order? {
-        let place = #"(youtube|spotify|google|amazon|(?:the )?app store|(?:apple |google )?maps|the web|the internet|safari|chrome)"#
+    private static func readFind(_ said: String) -> Order? {
+        // The ears don't know this name.
+        let text = said.replacingOccurrences(of: #"\b(?:zapto|zeppto|septo|jepto|zep to)\b"#, with: "Zepto", options: [.regularExpression, .caseInsensitive])
+        if let order = readZepto(text) { return order }
+        let place = #"(youtube|spotify|google|amazon|zepto|(?:the )?app store|(?:apple |google )?maps|the web|the internet|safari|chrome)"#
         func made(_ name: String?, _ what: String?) -> Order? {
             let name = name?.lowercased().replacing("the ", with: "").replacing("apple ", with: "")
             guard let what = what?.trimmingCharacters(in: CharacterSet(charactersIn: " \"?.!")), !what.isEmpty, let finder = name == "google maps" ? .maps : Finder.named(name) else { return nil }
@@ -173,6 +187,34 @@ public enum Order: Equatable, Sendable {
         // Music has no other door on an iPhone.
         if let what = text.first(#"^play (?:me )?(?:some |the song |the video )?(.+)$"#)?.parts[1]?.tidy, what.first(#"^(it|this|that|them|with|a game|games?|next|previous|the next|again|dead|along)\b"#) == nil { return made("youtube", what) }
         return nil
+    }
+
+    /// "Add a can of Monster to my Zepto cart". No app can fill that cart, so it is a search there, one for each thing.
+    private static func readZepto(_ said: String) -> Order? {
+        let text = cleaned(said), shop = #"(?:the |my )?zepto(?: app)?"#
+        // "Zepto cut" is what the ears make of it.
+        let cart = "(?:cart|cut|card|kart|basket|bag)"
+        let patterns = [
+            #"^(?:add|put) (.+?) (?:to|in|into|on) \#(shop)(?: \#(cart))?[.!]?$"#, #"^(?:add|put) (.+?) (?:to|in|into) (?:my |the )?\#(cart) (?:on|in|from) \#(shop)[.!]?$"#,
+            #"^(?:order|buy|get)(?: me)? (.+?) (?:from|on|with|through) \#(shop)[.!]?$"#,
+            #"^(?:open|go to|launch|start) \#(shop)(?:,? and(?: then)?|,| to) (?:order|buy)(?: me)? (.+)$"#, #"^(?:open|go to|launch|start) \#(shop)(?:,? and(?: then)?|,| to) (?:add|put) (.+?) (?:to|in|into) (?:my |the )?\#(cart)[.!]?$"#,
+        ]
+        let isOther = #"\b(?:zepto|refund|orders?|help|job)\b| (?:to|in|into|on) (?:my|the) "#
+        guard let words = patterns.lazy.compactMap({ text.first($0)?.parts[1] }).first(where: { $0.first(isOther) == nil }) else { return nil }
+        // One product, not two.
+        let whole = words.replacingOccurrences(of: #"\b(head|mac|johnson|cookies|cream|fruit|half|black) and (shoulders|cheese|johnson|cream|onion|nut|half|white)\b"#, with: "$1\u{1}$2", options: [.regularExpression, .caseInsensitive])
+        let things = whole.split(separator: #/, and |,| and /#).map { product(String($0).replacing("\u{1}", with: " and ")) }.filter { !$0.isEmpty }
+        guard !things.isEmpty, things.count <= 20, !things.contains(where: { $0.first(#"^(?:it|this|that|them|these|those|one|something|anything|things?|stuff)$"#) != nil }) else { return nil }
+        return things.count == 1 ? .find(.zepto, things[0]) : .several(things.map { .find(.zepto, $0) })
+    }
+
+    /// "Like two packets of milk": what to search for. A number without "packets of" may be part of the name: "7 Up".
+    private static func product(_ words: String) -> String {
+        var text = words.tidy
+        for start in [#"^like "#, #"^(?:(?:an?|one|two|three|four|five|six|\d{1,2}|some|a few|a couple of) )?(?:cans?|bottles?|packets?|packs?|box(?:es)?|bags?|pieces?|cartons?|tins?|bars?|tubs?|jars?) of "#, #"^(?:a few|a couple of|a dozen|an?|some|the|another) "#] {
+            if let found = text.first(start) { text.removeSubrange(found.range) }
+        }
+        return text.tidy
     }
 
     /// "Make a shopping list with milk, eggs and bread": each thing by itself, so you can tick it off.
@@ -475,7 +517,7 @@ public struct PhoneApp: Equatable, Sendable {
         ("Podcasts", "podcasts://"), ("App Store", "itms-apps://"), ("Shortcuts", "shortcuts://"), ("Files", "shareddocuments://"), ("Find My", "findmy://"), ("Phone", "mobilephone://"), ("FaceTime", "facetime://"), ("Clock", "clock-alarm://"), ("Books", "ibooks://"), ("Weather", "weather://"),
         ("Spotify", "spotify://"), ("Instagram", "instagram://"), ("YouTube", "youtube://"), ("Telegram", "tg://"), ("Google Maps", "comgooglemaps://"), ("Gmail", "googlegmail://"), ("Chrome", "googlechrome://"), ("X", "twitter://"), ("LinkedIn", "linkedin://"), ("Reddit", "reddit://"),
         ("Netflix", "nflx://"), ("Slack", "slack://"), ("Discord", "discord://"), ("Uber", "uber://"), ("Claude", "claude://"), ("ChatGPT", "chatgpt://"), ("Notion", "notion://"), ("Google Pay", "gpay://"), ("Zomato", "zomato://"), ("Swiggy", "swiggy://"), ("Amazon", "com.amazon.mobile.shopping://"),
-        ("Settings", "App-prefs:"), ("Camera", "camera://"), ("Health", "x-apple-health://"), ("Wallet", "shoebox://"), ("Voice Memos", "voicememos://"), ("Facebook", "fb://"), ("Snapchat", "snapchat://"), ("Ola", "olacabs://"), ("Flipkart", "flipkart://"), ("PhonePe", "phonepe://"),
+        ("Settings", "App-prefs:"), ("Camera", "camera://"), ("Health", "x-apple-health://"), ("Wallet", "shoebox://"), ("Voice Memos", "voicememos://"), ("Facebook", "fb://"), ("Snapchat", "snapchat://"), ("Ola", "olacabs://"), ("Flipkart", "flipkart://"), ("PhonePe", "phonepe://"), ("Zepto", "https://www.zepto.com/"),
         ("Paytm", "paytmmp://"), ("Truecaller", "truecaller://"), ("Zoom", "zoomus://"), ("Teams", "msteams://"), ("Google", "google://"), ("Google Drive", "googledrive://"), ("Google Photos", "googlephotos://"), ("Prime Video", "aiv://"), ("Pinterest", "pinterest://"), ("Signal", "sgnl://"),
     ].map { PhoneApp(name: $0.0, link: $0.1) }
 

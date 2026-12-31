@@ -135,3 +135,25 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     #expect(read("remind me to buy milk and eggs") == .remind("Buy milk and eggs", nil) && read("remind me to call Mum and pay the rent") == .remind("Call Mum and pay the rent", nil))
     #expect(read("text Mum: I'm late and I will call you") == .message(.messages, to: "Mum", "I'm late and I will call you"))
 }
+
+/// Friday can't tap in Zepto, so it opens the search there. You tap Add.
+@Test func zepto() {
+    let tests: [(String, String)] = [
+        ("Add a Monster Pipeline Punch can to my Zepto cart", "Monster Pipeline Punch can"), ("hey Friday, please add Monster Pipeline Punch to my Zepto cart", "Monster Pipeline Punch"),
+        // As the ears wrote it down.
+        ("add like a monster pipeline can into my Zepto cut", "monster pipeline can"), ("add milk to my zapto cart", "milk"), ("add uh milk to my Zepto card", "milk"),
+        ("put two packets of milk in my cart on Zepto", "milk"), ("order me some bananas from Zepto", "bananas"), ("buy a can of Monster on Zepto", "Monster"), ("get bread from the Zepto app", "bread"),
+        ("search Zepto for oat milk", "oat milk"), ("find oat milk on Zepto", "oat milk"), ("open Zepto and search for oat milk", "oat milk"), ("open Zepto and add oat milk to my cart", "oat milk"),
+        // A number that belongs to the name stays, and so does a size.
+        ("add 7 Up to my Zepto cart", "7 Up"), ("add 1 litre milk to my Zepto cart", "1 litre milk"), ("add Head and Shoulders to my Zepto cart", "Head and Shoulders"),
+    ]
+    for (said, what) in tests { #expect(read(said) == .find(.zepto, what), "\(said)") }
+    #expect(read("add milk, eggs and bread to my Zepto cart") == .several([.find(.zepto, "milk"), .find(.zepto, "eggs"), .find(.zepto, "bread")]))
+    #expect(read("add milk to my Zepto cart and set a timer for 5 minutes") == .several([.find(.zepto, "milk"), .timer(seconds: 300)]))
+    #expect(read("open Zepto") == .open(PhoneApp(name: "Zepto", link: "https://www.zepto.com/")))
+    #expect(Order.Finder.zepto.link("Monster & co") == "https://www.zepto.com/search?query=Monster%20%26%20co")
+    // Not an order, or not for Zepto.
+    for said in ["how do I add milk to my Zepto cart", "don't add milk to my Zepto cart", "remove milk from my Zepto cart", "is Zepto open now?", "add it to my Zepto cart", "add milk to my cart", "get my refund from Zepto"] { #expect(read(said) == .ask(said), "\(said)") }
+    if case .find = read("add milk to my list and eggs to my Zepto cart") { Issue.record("the list was meant too") }
+    #expect(read("add milk to my shopping list") == .remind("Milk", nil) && read("remind me to order milk from Zepto") == .remind("Order milk from Zepto", nil))
+}
