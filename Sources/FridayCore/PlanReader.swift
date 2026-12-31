@@ -51,6 +51,15 @@ extension Plan {
         return text
     }
 
+    /// The same for a sentence that you hear. An AI may forget that quotes inside it need a mark, as in `need "Who gets the "hi"?"`.
+    static func oneSentence(after word: String, in line: String) -> String? {
+        if let text = oneQuote(after: word, in: line) { return text }
+        let start = word + " \""
+        guard line.hasPrefix(start), line.hasSuffix("\""), line.count > start.count + 1 else { return nil }
+        let text = line.dropFirst(start.count).dropLast().replacing("\\\"", with: "\"")
+        return text.contains { !$0.isWhitespace } ? String(text) : nil
+    }
+
     /// Reads a line of one word and then only quotes, such as `app "Notes" "make a note"`. `nil` if it is anything else.
     static func quotes(in line: String) -> (word: String, quotes: [String])? {
         guard let pieces = try? split(Substring(line)), case .word(let word)? = pieces.first else { return nil }

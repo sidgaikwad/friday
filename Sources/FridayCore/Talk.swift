@@ -86,7 +86,7 @@ public struct Router: Sendable {
         if !text.contains(where: \.isNewline) {
             if text.lowercased() == "look" { return .look }
             if let name = Plan.oneQuote(after: "app", in: text) { return .app(name) }
-            if let question = Plan.oneQuote(after: "need", in: text) { return .need(question) }
+            if let question = Plan.oneSentence(after: "need", in: text) { return .need(question) }
             if let address = Plan.oneQuote(after: "site", in: text) { return .site(address) }
         }
         do {

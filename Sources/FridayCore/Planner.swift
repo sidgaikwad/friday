@@ -257,8 +257,8 @@ public struct Planner: Sendable {
         // Some answers come wrapped as code.
         if lines.count > 2, lines[0].hasPrefix("```"), lines[lines.count - 1] == "```" { lines = Array(lines.dropFirst().dropLast()) }
         if lines.count == 1 {
-            if let question = Plan.oneQuote(after: "need", in: lines[0]) { return .need(question) }
-            if let why = Plan.oneQuote(after: "cannot", in: lines[0]) { return .cannot(why) }
+            if let question = Plan.oneSentence(after: "need", in: lines[0]) { return .need(question) }
+            if let why = Plan.oneSentence(after: "cannot", in: lines[0]) { return .cannot(why) }
         }
         return .plan(try Plan(reading: lines.joined(separator: "\n"), mayLook: mayLook))
     }
