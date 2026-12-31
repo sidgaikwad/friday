@@ -209,16 +209,26 @@ public enum Order: Equatable, Sendable {
         return .basket(.remove(what))
     }
 
+    /// "…and proceed to pay", "…and I'll pay", "…then take me to the payment screen". Paying comes after the cart anyway.
+    private static let paying = #"(?:(?:i(?:'ll| will| can| want to| would like to)|let me|let's|please) )?(?:(?:proceed|go|get me|get|take me|bring me|move|continue|head|jump)(?: on| ahead| straight| right| directly| over)? )?(?:to |with |for )?(?:(?:do|make|open|show me) )?(?:the |my |a )?(?:pay(?:ing|ments?)?|check ?out|order (?:it|them)|(?:place|make) (?:the|my|an) order)(?: (?:page|screen|section|part|for (?:it|them|that|everything)|it|there|myself|now|(?:on|in|at|with|from) \#(shop)))*"#
+
     /// "Add a can of Monster to my Zepto cart", one order for each thing.
     private static func readZepto(_ said: String) -> Order? {
-        let text = cleaned(said)
+        var text = cleaned(said)
+        if let wish = text.first(#"^(?:i(?:'d| would) like to|i want to|i wanna|i need to|let's|let me) (?=(?:add|put|order|buy|get|search|find|look|open)\b)"#) { text.removeSubrange(wish.range) }
+        let start = #"^(?:open|go to|launch|start) \#(shop)(?:,? and(?: then)?|,| to) "#, then = #"(?:,? and(?: then)?|,| then) "#, look = #"(?:search(?: for| up)?|look(?: up| for)?|find)(?: me)? "#
+        /// "…and add it to my cart".
+        let it = #"(?:(?:add|put|buy|order|get)(?: me)?(?: (?:it|this|that|one|them|the first one))?(?: (?:to|in|into) (?:my |the )?(?:zepto )?\#(cart))?|\#(paying))[.!]?$"#
         let patterns = [
             #"^(?:add|put) (.+?) (?:to|in|into|on) \#(shop)(?: \#(cart))?[.!]?$"#, #"^(?:add|put) (.+?) (?:to|in|into) (?:my |the )?\#(cart) (?:on|in|from) \#(shop)[.!]?$"#,
-            #"^(?:order|buy|get)(?: me)? (.+?) (?:from|on|with|through) \#(shop)[.!]?$"#,
-            #"^(?:open|go to|launch|start) \#(shop)(?:,? and(?: then)?|,| to) (?:order|buy)(?: me)? (.+)$"#, #"^(?:open|go to|launch|start) \#(shop)(?:,? and(?: then)?|,| to) (?:add|put) (.+?) (?:to|in|into) (?:my |the )?\#(cart)[.!]?$"#,
+            #"^(?:add|put) (.+?) from \#(shop) (?:to|in|into) (?:my |the )?\#(cart)[.!]?$"#,
+            #"^(?:order|buy|get)(?: me)? (.+?) (?:from|on|with|through) \#(shop)[.!]?$"#, #"^(?:i (?:want|need|would like|'d like)|i'd like|we need) (?!to )(.+?) (?:from|on) \#(shop)[.!]?$"#,
+            start + #"(?:order|buy|get|add|put)(?: me)? (.+)$"#, start + #"(?:add|put) (.+?) (?:to|in|into) (?:my |the )?\#(cart)[.!]?$"#,
+            start + look + "(.+?)" + then + it, "^" + look + #"(.+?) (?:on|in|at|from) \#(shop)"# + then + it, #"^search \#(shop) for (.+?)"# + then + it,
         ]
-        let isOther = #"\b(?:zepto|refund|orders?|help|job)\b| (?:to|in|into|on) (?:my|the) "#
-        guard let words = patterns.lazy.compactMap({ text.first($0)?.parts[1] }).first(where: { $0.first(isOther) == nil }) else { return nil }
+        let isOther = #"\b(?:zepto|refund|orders?|help|job)\b| (?:to|in|into|on) (?:(?:my|the) |\#(cart)\b)"#
+        func find(_ text: String) -> String? { patterns.lazy.compactMap { text.first($0)?.parts[1] }.first { $0.first(isOther) == nil } }
+        guard let words = text.first("^(.+?)" + then + paying + #"[.!]?$"#)?.parts[1].flatMap(find) ?? find(text) else { return nil }
         // One product, not two.
         let whole = words.replacingOccurrences(of: #"\b(head|mac|johnson|cookies|cream|fruit|half|black) and (shoulders|cheese|johnson|cream|onion|nut|half|white)\b"#, with: "$1\u{1}$2", options: [.regularExpression, .caseInsensitive])
         let things = whole.split(separator: #/, and |,| and /#).map { product(String($0).replacing("\u{1}", with: " and ")) }.filter { !$0.name.isEmpty }

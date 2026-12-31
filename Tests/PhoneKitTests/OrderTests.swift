@@ -146,10 +146,18 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
         ("add 12 cans of Monster to my Zepto cart", "Monster", 12), ("add a couple of cans of Monster to my Zepto cart", "Monster", 2), ("add 99 bottles of water to my Zepto cart", "water", 20), ("open Zepto and add oat milk to my cart", "oat milk", 1),
         // A number that belongs to the name stays, and so does a size.
         ("add 7 Up to my Zepto cart", "7 Up", 1), ("add 1 litre milk to my Zepto cart", "1 litre milk", 1), ("add Head and Shoulders to my Zepto cart", "Head and Shoulders", 1),
+        // Paying comes after the cart anyway, so these words are no part of the thing.
+        ("add a Monster can to my Zepto cart and proceed to pay", "Monster can", 1), ("add a Monster can into my Zepto cart, and I will pay", "Monster can", 1), ("order a Monster can on Zepto and take me to the payment screen", "Monster can", 1),
+        ("order me two cans of Monster from Zepto and I'll pay", "Monster", 2), ("add milk to my Zepto cart then go to checkout", "milk", 1), ("add milk to my Zepto cart and order it", "milk", 1), ("open Zepto, add a Monster can to the cart and go to pay", "Monster can", 1),
+        // Looking for it is only the way there.
+        ("search for Monster on Zepto and add it to my cart", "Monster", 1), ("open Zepto and search for Monster and add it to cart", "Monster", 1), ("find Monster in Zepto and buy it", "Monster", 1), ("search Zepto for milk and add it to the cart and proceed to pay", "milk", 1),
+        ("I want to order a Monster can from Zepto", "Monster can", 1), ("I want a Monster can from Zepto", "Monster can", 1), ("open Zepto and add a Monster can", "Monster can", 1), ("add a Monster can to cart on Zepto", "Monster can", 1), ("add milk from Zepto to my cart", "milk", 1),
     ]
     for (said, what, count) in tests { #expect(read(said) == .buy(what, count: count), "\(said)") }
     for said in ["search Zepto for oat milk", "find oat milk on Zepto", "open Zepto and search for oat milk"] { #expect(read(said) == .find(.zepto, "oat milk"), "\(said)") }
     #expect(read("add milk, two packs of eggs and bread to my Zepto cart") == .several([.buy("milk", count: 1), .buy("eggs", count: 2), .buy("bread", count: 1)]))
+    #expect(read("add milk and bread to my Zepto cart and pay") == .several([.buy("milk", count: 1), .buy("bread", count: 1)]))
+    #expect(read("set a timer for 5 minutes and add milk to my Zepto cart and pay") == .several([.timer(seconds: 300), .buy("milk", count: 1)]))
     #expect(read("add milk to my Zepto cart and set a timer for 5 minutes") == .several([.buy("milk", count: 1), .timer(seconds: 300)]))
     for said in ["What's in my Zepto cart?", "show me my Zepto cart", "what do I have in my cart on Zepto", "hey Friday, what is in my zapto cut?"] { #expect(read(said) == .basket(.show), "\(said)") }
     for said in ["empty my Zepto cart", "clear the cart on Zepto", "remove everything from my Zepto cart", "take everything out of my Zepto cart"] { #expect(read(said) == .basket(.empty), "\(said)") }
@@ -157,7 +165,7 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     #expect(read("open Zepto") == .open(PhoneApp(name: "Zepto", link: "https://www.zepto.com/")))
     #expect(Order.Finder.zepto.link("Monster & co") == "https://www.zepto.com/search?query=Monster%20%26%20co")
     // Not an order, or not for Zepto.
-    for said in ["how do I add milk to my Zepto cart", "don't add milk to my Zepto cart", "don't empty my Zepto cart", "remove it from my Zepto cart", "is Zepto open now?", "add it to my Zepto cart", "add milk to my cart", "get my refund from Zepto"] { #expect(read(said) == .ask(said), "\(said)") }
+    for said in ["how do I add milk to my Zepto cart", "don't add milk to my Zepto cart", "don't empty my Zepto cart", "remove it from my Zepto cart", "is Zepto open now?", "add it to my Zepto cart", "add milk to my cart", "get my refund from Zepto", "I want a refund from Zepto", "I need help on Zepto", "open Zepto and order it"] { #expect(read(said) == .ask(said), "\(said)") }
     switch read("add milk to my list and eggs to my Zepto cart") {
     case .find, .buy: Issue.record("the list was meant too")
     default: break
