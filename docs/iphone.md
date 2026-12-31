@@ -21,7 +21,7 @@
 
 **It can't press buttons in other iPhone apps.** Apple gives apps no permission for that, so you press send yourself. On iOS 27, a Mac with Apple's developer tools can press things on an iPhone in Developer Mode. Friday doesn't use that yet.
 
-**Zepto, more exactly.** Friday can't put things in your Zepto cart, doesn't see the price, and never orders. It opens Zepto's own search link, and you are signed in there as always. "Milk, eggs and bread" are three searches: come back to Friday for the next one. Without the Zepto app, its website opens. On a real iPhone, that link opened the Zepto app on the right search, on 31 December 2026. It was tapped in WhatsApp: **saying it to Friday there is not tried yet.** The first thing in the list can be an advertisement for something else, so look before you tap Add.
+**Zepto, more exactly.** Friday can't put things in your Zepto cart, doesn't see the price, and never orders. It opens Zepto's own search link, and you are signed in there as always. "Milk, eggs and bread" are three searches: come back to Friday for the next one. Without the Zepto app, its website opens. On a real iPhone, saying it to Friday opened the Zepto app on the search, on 31 December 2026. The first thing in the list can be an advertisement for something else, so look before you tap Add.
 
 Zepto also has a [connection for AI apps](https://github.com/zeptonow/mcp), but what is put in the cart there [doesn't show up in the Zepto app](https://github.com/zeptonow/mcp/issues/73). So "Add milk to my Zepto cart" doesn't use it, connected or not.
 
