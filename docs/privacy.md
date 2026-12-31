@@ -28,8 +28,9 @@ What each company keeps, and for how long, is in its own terms.
 | A question or photo, with your own key | that company | Your words, the date, what you two said just before, and the photo |
 | A question, when the Claude app answers | Apple's Shortcuts on the iPhone, then that app, so Anthropic | Your words, the date and what you two said just before. Of a photo, only its words. That app may keep it as a chat |
 | "On my Mac..." or "Your Mac" answers | your Mac, over an encrypted line with no server in between | Your words, or the photo. From there, the first table counts |
-| "Add milk to my Zepto cart" | Zepto, in its app or on its website | What to search for, as if you had typed it there. No login and nothing else |
-| **Settings > Zepto > Connect Zepto,** only if you want it | Zepto | Your number and the code, which you type on Zepto's own page. Friday doesn't see them. Zepto also learns that an app called Friday asks. Zepto gives Friday a key that can only read, such as products and your past orders. So far Friday only checks that the key works |
+| "Add milk to my Zepto cart", with Zepto not connected | Zepto, in its app or on its website | What to search for, as if you had typed it there. No login and nothing else |
+| **Settings > Zepto > Connect Zepto,** only if you want it | Zepto | Your number and the code, which you type on Zepto's own page. Friday doesn't see them. Zepto also learns that an app called Friday asks. It gives Friday a key that may be good for more than Friday needs, even for ordering. Friday uses it only for what is in the next line |
+| "Add milk to my Zepto cart", with Zepto connected | Zepto | What to search for, which of your saved addresses it is for, what goes in the cart or out of it, and a made-up number for this iPhone. Friday reads your saved addresses there, and keeps the one you picked in the Keychain |
 
 Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stays open there too: what isn't meant for Friday is turned into words on the iPhone and forgotten at once. **Settings > Privacy** shows exactly what was sent last. Contacts are only read to find the person you name.
 
@@ -42,7 +43,7 @@ Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stay
 - **Your voice,** unless live talk is on. It becomes text on your Mac.
 - **Names of people, notes and lists that you didn't say,** unless you ask about your screen. In an unknown app, a name Friday isn't sure about is hidden, and only counted.
 - **What is typed in a box,** unless you ask about your screen. Passwords always.
-- **Your keys.** They are in the Keychain of your Mac or your iPhone, never in a file or a log. Zepto's key only ever goes back to Zepto. **Disconnect** deletes it from the iPhone and asks Zepto to end it.
+- **Your keys.** They are in the Keychain of your Mac or your iPhone, never in a file or a log. Zepto's key only ever goes back to Zepto. **Disconnect** deletes it and your address from the iPhone, and asks Zepto to end it. What is in the cart at Zepto stays there.
 
 ## When she looks at your screen
 
