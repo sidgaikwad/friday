@@ -29,6 +29,9 @@ public enum Order: Equatable, Sendable {
     case move(String, Date, hasTime: Bool)
     case reminders
     case find(Finder, String)
+    /// Into your cart at Zepto, after your yes. Without a connected Zepto it is only a search there.
+    case buy(String, count: Int)
+    case basket(Basket)
     case light(Bool)
     case clock(isDate: Bool)
     case battery
@@ -50,6 +53,8 @@ public enum Order: Equatable, Sendable {
     /// How much of its time is known already.
     public enum Clock: Sendable { case full, day, none }
     public enum Day: String, Sendable { case today, tomorrow, week }
+    /// The cart at Zepto that Friday fills.
+    public enum Basket: Equatable, Sendable { case show, empty, remove(String) }
     public enum Kind: String, Sendable, CaseIterable { case timer, alarm, reminder, event }
     public enum SettingsPage: String, Sendable, CaseIterable { case wifi = "Wi-Fi", bluetooth = "Bluetooth", mobile = "Mobile Data", focus = "Focus", display = "Display", battery = "Battery", sounds = "Sounds"
         /// The page itself where iOS takes the hint, and else the first page.
@@ -138,11 +143,11 @@ public enum Order: Equatable, Sendable {
             let first = String(text[..<place.range.lowerBound]), rest = String(text[place.range.upperBound...])
             guard first.contains(" "), rest.contains(" ") else { continue }
             let left = read(first, now: now, calendar: calendar, usual: usual), right = read(rest, now: now, calendar: calendar, usual: usual)
-            let isPlain = switch left { case .timer, .alarm, .open, .light, .find, .clock, .battery, .agenda, .drop, .instead, .settings: true; default: false }
+            let isPlain = switch left { case .timer, .alarm, .open, .light, .find, .buy, .clock, .battery, .agenda, .drop, .instead, .settings: true; default: false }
             let isOrder = switch left { case .remind, .event, .words, .chat, .call, .map, .move: true; default: isPlain }
             guard isOrder else { continue }
             let all: [Order] = if case .several(let more) = right { more } else { [right] }
-            let fits = all.allSatisfy { switch $0 { case .remind, .event, .timer, .alarm, .open, .light, .agenda, .drop, .instead, .settings, .clock, .battery, .find, .reminders: true; case .message, .words, .chat, .call, .map, .site: isPlain; default: false } }
+            let fits = all.allSatisfy { switch $0 { case .remind, .event, .timer, .alarm, .open, .light, .agenda, .drop, .instead, .settings, .clock, .battery, .find, .buy, .reminders: true; case .message, .words, .chat, .call, .map, .site: isPlain; default: false } }
             if fits { return .several([left] + all) }
         }
         return nil
@@ -159,6 +164,7 @@ public enum Order: Equatable, Sendable {
         if plain.first(#"^(?:open|show(?: me)?) (?:my |the )?(?:last|latest|recent) whatsapp (?:chats?|messages?)$"#) != nil { return PhoneApp.named("whatsapp").map { .open($0) } }
         if let found = plain.first(#"^don't let me forget (?:to |about )?(.+)$"#), let words = found.parts[1] { return read("remind me to " + words, now: now, calendar: calendar) }
         if plain.first(#"^(pause|stop|skip|resume|next|previous)\b.*\b(music|song|track|video|podcast)$|^(next|skip|pause|resume)$"#) != nil { return .no("An iPhone lets no app control another one's music. Swipe down from the top right corner for its buttons") }
+        if let order = readBasket(plain) { return order }
         // "Cancel my alarm", "stop the timer", "delete the reminder about the bank".
         if let found = plain.first(#"^(?:cancel|delete|remove|stop|turn off|clear|end) (all )?(?:of )?(?:my |the |that |this |all )*(?:(.+?) )?(timer|alarm|reminder|appointment|event|meeting)(s)?(?: (?:for|about|to|with|called|at|named) (.+))?$"#), let word = found.parts[3]?.lowercased() {
             let kind: Kind = switch word { case "timer": .timer; case "alarm": .alarm; case "reminder": .reminder; default: .event }
@@ -171,8 +177,7 @@ public enum Order: Equatable, Sendable {
 
     /// "Play lo-fi on YouTube", "open Spotify and search for jazz".
     private static func readFind(_ said: String) -> Order? {
-        // The ears don't know this name.
-        let text = said.replacingOccurrences(of: #"\b(?:zapto|zeppto|septo|jepto|zep to)\b"#, with: "Zepto", options: [.regularExpression, .caseInsensitive])
+        let text = named(said)
         if let order = readZepto(text) { return order }
         let place = #"(youtube|spotify|google|amazon|zepto|(?:the )?app store|(?:apple |google )?maps|the web|the internet|safari|chrome)"#
         func made(_ name: String?, _ what: String?) -> Order? {
@@ -189,11 +194,24 @@ public enum Order: Equatable, Sendable {
         return nil
     }
 
-    /// "Add a can of Monster to my Zepto cart". No app can fill that cart, so it is a search there, one for each thing.
+    /// The ears don't know this name.
+    private static func named(_ said: String) -> String { said.replacingOccurrences(of: #"\b(?:zapto|zeppto|septo|jepto|zep to)\b"#, with: "Zepto", options: [.regularExpression, .caseInsensitive]) }
+    private static let shop = #"(?:the |my )?zepto(?: app)?"#
+    /// "Zepto cut" is what the ears make of it.
+    private static let cart = "(?:cart|cut|card|kart|basket|bag)"
+
+    /// "What's in my Zepto cart?", "take the milk out of my Zepto cart", "empty my Zepto cart".
+    private static func readBasket(_ said: String) -> Order? {
+        let text = cleaned(named(said)), it = #"(?:\#(shop) \#(cart)|(?:the |my )?\#(cart) (?:on|in|at|from) \#(shop))"#
+        if text.first(#"^(?:what(?:'s| is| do i have| have i got|'s there)|what all is|show(?: me)?|check|read(?: me| out)?|open|see|tell me what(?:'s| is))(?: there)?(?: in| inside)? \#(it)(?: now| right now)?$"#) != nil { return .basket(.show) }
+        if text.first(#"^(?:empty|clear)(?: out)? \#(it)$|^(?:remove|delete|take|clear) (?:everything|all(?: of it)?|it all)(?: out)? (?:from|of|out of|in) \#(it)$"#) != nil { return .basket(.empty) }
+        guard let what = text.first(#"^(?:remove|delete|take|drop) (.+?)(?: out| off)? (?:from|of|out of|off) \#(it)$"#)?.parts[1].map({ product($0).name }), !what.isEmpty, what.first(#"^(?:it|this|that|them|these|those)$"#) == nil else { return nil }
+        return .basket(.remove(what))
+    }
+
+    /// "Add a can of Monster to my Zepto cart", one order for each thing.
     private static func readZepto(_ said: String) -> Order? {
-        let text = cleaned(said), shop = #"(?:the |my )?zepto(?: app)?"#
-        // "Zepto cut" is what the ears make of it.
-        let cart = "(?:cart|cut|card|kart|basket|bag)"
+        let text = cleaned(said)
         let patterns = [
             #"^(?:add|put) (.+?) (?:to|in|into|on) \#(shop)(?: \#(cart))?[.!]?$"#, #"^(?:add|put) (.+?) (?:to|in|into) (?:my |the )?\#(cart) (?:on|in|from) \#(shop)[.!]?$"#,
             #"^(?:order|buy|get)(?: me)? (.+?) (?:from|on|with|through) \#(shop)[.!]?$"#,
@@ -203,18 +221,21 @@ public enum Order: Equatable, Sendable {
         guard let words = patterns.lazy.compactMap({ text.first($0)?.parts[1] }).first(where: { $0.first(isOther) == nil }) else { return nil }
         // One product, not two.
         let whole = words.replacingOccurrences(of: #"\b(head|mac|johnson|cookies|cream|fruit|half|black) and (shoulders|cheese|johnson|cream|onion|nut|half|white)\b"#, with: "$1\u{1}$2", options: [.regularExpression, .caseInsensitive])
-        let things = whole.split(separator: #/, and |,| and /#).map { product(String($0).replacing("\u{1}", with: " and ")) }.filter { !$0.isEmpty }
-        guard !things.isEmpty, things.count <= 20, !things.contains(where: { $0.first(#"^(?:it|this|that|them|these|those|one|something|anything|things?|stuff)$"#) != nil }) else { return nil }
-        return things.count == 1 ? .find(.zepto, things[0]) : .several(things.map { .find(.zepto, $0) })
+        let things = whole.split(separator: #/, and |,| and /#).map { product(String($0).replacing("\u{1}", with: " and ")) }.filter { !$0.name.isEmpty }
+        guard !things.isEmpty, things.count <= 20, !things.contains(where: { $0.name.first(#"^(?:it|this|that|them|these|those|one|something|anything|things?|stuff)$"#) != nil }) else { return nil }
+        return things.count == 1 ? .buy(things[0].name, count: things[0].count) : .several(things.map { .buy($0.name, count: $0.count) })
     }
 
-    /// "Like two packets of milk": what to search for. A number without "packets of" may be part of the name: "7 Up".
-    private static func product(_ words: String) -> String {
-        var text = words.tidy
+    /// "Like two packets of milk": what to search for, and how many. A number without "packets of" may be part of the name: "7 Up".
+    private static func product(_ words: String) -> (name: String, count: Int) {
+        var text = words.tidy, count = 1
         for start in [#"^like "#, #"^(?:(?:an?|one|two|three|four|five|six|\d{1,2}|some|a few|a couple of) )?(?:cans?|bottles?|packets?|packs?|box(?:es)?|bags?|pieces?|cartons?|tins?|bars?|tubs?|jars?) of "#, #"^(?:a few|a couple of|a dozen|an?|some|the|another) "#] {
-            if let found = text.first(start) { text.removeSubrange(found.range) }
+            guard let found = text.first(start) else { continue }
+            let amount = ZeptoErrand.words(String(text[found.range]))
+            if amount.contains("couple") { count = 2 } else if let number = amount.lazy.compactMap({ Int($0) }).first { count = min(20, max(1, number)) }
+            text.removeSubrange(found.range)
         }
-        return text.tidy
+        return (text.tidy, count)
     }
 
     /// "Make a shopping list with milk, eggs and bread": each thing by itself, so you can tick it off.

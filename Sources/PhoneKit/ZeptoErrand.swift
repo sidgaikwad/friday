@@ -8,22 +8,29 @@ import Foundation
     let doing: (String) -> Void
     /// The place of the one you pick. `nil`: none of them.
     let pick: (_ question: String, _ all: [String], _ aloud: String) async -> Int?
-    let decide: (_ title: String, _ words: String, _ yes: String, _ aloud: String) async -> Bool
+    /// `byHand`: a spoken yes isn't enough.
+    let decide: (_ title: String, _ words: String, _ yes: String, _ aloud: String, _ byHand: Bool) async -> Bool
 
     /// `isDone`: something changed.
     struct Came: Equatable { let words: String, isDone: Bool }
     private struct Left: Error {}
+    /// It went wrong before anything was sent to the cart. So you can still do it yourself in the Zepto app.
+    struct Stuck: Error, CustomStringConvertible { let description: String, isOffline: Bool }
+    private static let offline = PhoneTrouble("I can't reach Zepto, because the iPhone is offline")
 
     func add(_ wish: String, _ count: Int) async throws -> Came {
-        try await go(leaving: "I left out \(wish), so nothing was added") { shop, place in
-            doing("Looking for \(wish)")
-            let found = try await shop.search(wish, at: place)
-            let (all, times) = Self.best(found, for: wish)
-            return try await put(all, count == 1 ? times ?? 1 : count, wish, shop, place)
-        }
+        var isSent = false
+        do {
+            return try await go(leaving: "I left out \(wish), so nothing was added") { shop, place in
+                doing("Looking for \(wish)")
+                let found = try await shop.search(wish, at: place)
+                let (all, times) = Self.best(found, for: wish)
+                return try await put(all, count == 1 ? times ?? 1 : count, wish, shop, place) { isSent = true }
+            }
+        } catch let trouble as PhoneTrouble where !isSent { throw Stuck(description: "\(trouble)", isOffline: trouble == Self.offline) }
     }
 
-    private func put(_ all: [ZeptoThing], _ count: Int, _ wish: String, _ shop: ZeptoShop, _ place: ZeptoPlace) async throws -> Came {
+    private func put(_ all: [ZeptoThing], _ count: Int, _ wish: String, _ shop: ZeptoShop, _ place: ZeptoPlace, sends: () -> Void) async throws -> Came {
         guard !all.isEmpty else { throw PhoneTrouble("Zepto found nothing for \(wish)") }
         let there = all.filter { $0.left != 0 }
         guard let first = there.first else { throw PhoneTrouble("\(all.count == 1 ? all[0].title : wish.sentence) is sold out at Zepto right now") }
@@ -46,10 +53,11 @@ import Foundation
         guard most(thing) > 0 else { throw PhoneTrouble("Zepto only has \(thing.left ?? 0) of \(thing.title), and that is in your cart already") }
         if there.count == 1 {
             let few = most(thing) < count ? "Zepto only has \(most(thing)) left. " : ""
-            guard await decide("Add it to your Zepto cart?", few + offer(thing), "Add", "\(few)\(offer(thing)). Shall I add it?") else { throw Left() }
+            guard await decide("Add it to your Zepto cart?", few + offer(thing), "Add", "\(few)\(offer(thing)). Shall I add it?", false) else { throw Left() }
         }
         try Task.checkCancellation()
         doing("Adding \(thing.name)")
+        sends()
         let many = most(thing), wanted = has(thing) + many
         let after = try await change([(thing, wanted)], shop, place)
         guard let now = after.first(where: { $0.variant == thing.variant }), now.count == wanted else { throw PhoneTrouble("I asked Zepto to add \(thing.title), but it isn't in the cart as it should be. Ask me what's in your Zepto cart") }
@@ -57,6 +65,14 @@ import Foundation
         let words = "Added \(many > 1 ? "\(many) \u{00D7} " : "")\(thing.title), \(ZeptoThing.rupees(price))\(many > 1 ? " each" : "")." + (isOther ? " That's another price than Zepto told me before." : "")
         guard !isPart else { return Came(words: words, isDone: true) }
         return Came(words: "\(words) \(Self.sum(after)) The Zepto app doesn't show this cart, and I can't order or pay yet.", isDone: true)
+    }
+
+    func look(_ wish: Order.Basket) async throws -> Came {
+        switch wish {
+        case .show: try await show()
+        case .empty: try await remove(nil)
+        case .remove(let what): try await remove(what)
+        }
     }
 
     func show() async throws -> Came {
@@ -86,7 +102,7 @@ import Foundation
                 }
             } else {
                 let words = all.map(Self.line).joined(separator: "; ")
-                guard await decide("Empty your Zepto cart?", words, "Empty", "Your Zepto cart has \(all.count == 1 ? "1 thing" : "\(all.count) things"). Shall I take everything out?") else { throw Left() }
+                guard await decide("Empty your Zepto cart?", words, "Empty", "Your Zepto cart has \(all.count == 1 ? "1 thing" : "\(all.count) things"). Shall I take everything out?", true) else { throw Left() }
             }
             try Task.checkCancellation()
             let after = try await change(gone.map { ($0, 0) }, shop, place)
@@ -109,14 +125,17 @@ import Foundation
             throw PhoneTrouble("Zepto ended the login. Connect it again in Settings, under Zepto")
         } catch let error as URLError {
             try Task.checkCancellation()
-            throw PhoneTrouble(error.code == .notConnectedToInternet ? "I can't reach Zepto, because the iPhone is offline" : "I can't reach Zepto right now")
+            throw error.code == .notConnectedToInternet ? Self.offline : PhoneTrouble("I can't reach Zepto right now")
         }
     }
 
     /// Changes the cart, and looks at what came of it. If the answer gets lost on the way, only the cart can tell.
     private func change(_ all: [(thing: ZeptoThing, count: Int)], _ shop: ZeptoShop, _ place: ZeptoPlace) async throws -> [ZeptoThing] {
         do { try await shop.set(all, at: place) } catch is URLError { try Task.checkCancellation() }
-        return try await shop.cart(at: place)
+        do { return try await shop.cart(at: place) } catch is URLError {
+            try Task.checkCancellation()
+            throw PhoneTrouble("I lost Zepto on the way, so I don't know what is in the cart now. Ask me again in a moment what's in your Zepto cart")
+        }
     }
 
     /// The address you picked before, if it still exists. Otherwise it asks, unless there is only one.

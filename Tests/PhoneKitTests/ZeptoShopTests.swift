@@ -12,17 +12,17 @@ private var cola: [String: Any] { MadeUpZepto.thing("cola", "Cola Zero", "300 ml
     let zepto = MadeUpZepto(), safe = ZeptoSafe(), account: ZeptoAccount
     var picks: [Int?] = [], says = true, asked: [(question: String, lines: [String])] = [], heard: [String] = []
     init(_ sells: [[String: Any]] = [can, green, cola]) {
-        let key = ZeptoKey(access: "access-0", refresh: "refresh-0", until: .now.addingTimeInterval(3600), client: "client-1", server: "https://auth.example.com")
-        safe.all.withLock { $0["zepto"] = String(decoding: try! JSONEncoder().encode(key), as: UTF8.self) }
+        let key = zepto.key()
+        safe.all.withLock { $0["zepto"] = key }
         nonisolated(unsafe) let sells = sells
-        zepto.set { ($0.good, $0.refresh, $0.clients, $0.sells) = (["access-0"], ["refresh-0"], ["client-1": "x"], sells) }
+        zepto.set { $0.sells = sells }
         account = ZeptoAccount(safe.vault, zepto.login)
     }
     var errand: ZeptoErrand {
         ZeptoErrand(account: account, doing: { _ in }, pick: { question, all, aloud in
             self.asked.append((question, all)); self.heard.append(aloud)
             return self.picks.isEmpty ? nil : self.picks.removeFirst()
-        }, decide: { title, words, _, aloud in self.asked.append((title, [words])); self.heard.append(aloud); return self.says })
+        }, decide: { title, words, _, aloud, _ in self.asked.append((title, [words])); self.heard.append(aloud); return self.says })
     }
     func trouble(_ work: () async throws -> ZeptoErrand.Came) async -> String { do { return "none: \(try await work().words)" } catch { return "\(error)" } }
 }

@@ -109,6 +109,10 @@ extension Order {
             case .call(let who): ("Phone", "Call \(who)")
             case .site(let site): ("Web", site.name)
             case .find(let finder, let what): (finder.rawValue, what)
+            case .buy(let what, let count): ("Zepto", count > 1 ? "\(count) \u{00D7} \(what)" : what)
+            case .basket(.show): ("Zepto", "What is in the cart")
+            case .basket(.empty): ("Zepto", "Empty the cart")
+            case .basket(.remove(let what)): ("Zepto", "Take \(what) out of the cart")
             case .map(let place): ("Maps", "The way to \(place)")
             case .open(let app): (app.name, "Open it")
             case .shortcut(let name): ("Shortcuts", name)
@@ -137,7 +141,7 @@ extension Order {
     /// It is only written, only an answer, or still yours to add and pay: you should hear that.
     var isWorthSaying: Bool {
         switch self {
-        case .message, .words, .agenda, .reminders, .battery, .settings, .find(.zepto, _): true
+        case .message, .words, .agenda, .reminders, .battery, .settings, .find(.zepto, _), .buy, .basket: true
         case .fill(_, let like, _): like.isWorthSaying
         default: false
         }

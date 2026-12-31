@@ -67,12 +67,12 @@ private final class PlanBrain: Brain, @unchecked Sendable {
 private final class Safe: @unchecked Sendable { var all: [String: String] = [:] }
 
 @MainActor private struct Stage {
-    let hands = FakeHands(), ears = FakeEars(), mouth = FakeMouth(), waker = FakeWaker(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString), safe = Safe()
+    let hands = FakeHands(), ears = FakeEars(), mouth = FakeMouth(), waker = FakeWaker(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString), safe = Safe(), zepto = MadeUpZepto()
     let phone: Phone
     init(brain: Bool = true, plans: PlanBrain? = nil, voice: Bool = false) {
         let safe = safe
         if voice { PhoneStore(folder).write([Float(1)], "voice.json") }
-        phone = Phone(hands: hands, ears: ears, mouth: mouth, waker: waker, store: PhoneStore(folder), vault: .init(read: { safe.all[$0] }, save: { safe.all[$1] = $0 }, forget: { safe.all[$0] = nil }), brain: brain ? { @Sendable in $0 == "mac" ? nil : plans.map { $0 as any Brain } ?? FakeBrain() } : nil)
+        phone = Phone(hands: hands, ears: ears, mouth: mouth, waker: waker, store: PhoneStore(folder), vault: .init(read: { safe.all[$0] }, save: { safe.all[$1] = $0 }, forget: { safe.all[$0] = nil }), brain: brain ? { @Sendable in $0 == "mac" ? nil : plans.map { $0 as any Brain } ?? FakeBrain() } : nil, zepto: zepto.login)
         if plans != nil { safe.all["claude"] = "x"; phone.settings.brain = "claude" }
     }
     func until(_ what: @MainActor () -> Bool) async { for _ in 0..<400 where !what() { try? await Task.sleep(for: .milliseconds(10)) }; #expect(what()) }
@@ -1087,6 +1087,147 @@ private let trip = """
     one.phone.cameBack()
     await one.until { one.hands.opened.count == 3 }
     #expect(one.hands.opened.last == "https://www.zepto.com/search?query=eggs" && one.phone.spending.isEmpty)
+}
+
+extension Stage {
+    /// You connected Zepto before, and it sells this.
+    func connectZepto(_ sells: [[String: Any]] = [MadeUpZepto.thing("can", "Monster Pipeline Punch", "350 ml", 11000), MadeUpZepto.thing("milk", "Toned Milk", "500 ml", 3000)]) {
+        safe.all["zepto"] = zepto.key()
+        nonisolated(unsafe) let sells = sells
+        zepto.set { $0.sells = sells }
+        phone.zepto.look()
+    }
+    func answer(_ said: String) async -> Turn? { phone.say(said, bySpeech: true); await until { !phone.isBusy }; return phone.turns.last }
+}
+
+@Test @MainActor func itAsksAndFillsYourZeptoCart() async {
+    let one = Stage()
+    one.connectZepto()
+    // Said and answered out loud.
+    one.ears.says = ["yes"]
+    let turn = await one.answer("add a Monster Pipeline Punch can to my Zepto cart")
+    #expect(one.mouth.said.first == "Monster Pipeline Punch, 350 ml, ₹110. Shall I add it?")
+    #expect(turn?.ending == .done && turn?.answer.hasPrefix("Added Monster Pipeline Punch, 350 ml, ₹110. 1 thing is in the cart now") == true && one.zepto.cart == ["can": 1])
+    // Nothing else came up, and no AI was asked.
+    #expect(one.hands.opened.isEmpty && one.phone.spending.isEmpty && one.phone.agreeing == nil)
+    // Typed and tapped.
+    one.phone.say("add 2 cans of Monster to my Zepto cart")
+    await one.until { one.phone.agreeing != nil }
+    #expect(one.phone.agreeing?.title == "Add it to your Zepto cart?" && one.phone.agreeing?.message == "2 \u{00D7} Monster Pipeline Punch, 350 ml, ₹110 each, ₹220 together" && one.phone.agreeing?.yes == "Add" && one.phone.agreeing?.byHand == false && one.phone.agreeing?.place == "Zepto")
+    one.phone.agree(true)
+    await one.until { !one.phone.isBusy }
+    #expect(one.zepto.cart == ["can": 3])
+    #expect(await one.say("what's in my Zepto cart?")?.answer.hasPrefix("In your Zepto cart with me: 3 \u{00D7} Monster Pipeline Punch") == true)
+}
+
+@Test @MainActor func aNoOrAStopLeavesYourZeptoCart() async {
+    let one = Stage()
+    one.connectZepto()
+    one.ears.says = ["no"]
+    #expect(await one.answer("add Monster to my Zepto cart")?.answer == "I left out Monster, so nothing was added")
+    // Unclear isn't a yes.
+    one.ears.says = ["banana", "banana"]
+    one.phone.say("add Monster to my Zepto cart", bySpeech: true)
+    await one.until { one.phone.agreeing != nil && one.ears.says.isEmpty && !one.phone.isListening }
+    #expect(one.zepto.cart.isEmpty)
+    one.phone.stop()
+    #expect(one.phone.turns.last?.answer == "Stopped" && one.phone.agreeing == nil && !one.phone.isBusy)
+    // And it is free for the next thing.
+    #expect(await one.say("set a timer for 5 minutes")?.ending == .done && !one.zepto.tools.contains("update_cart"))
+    // Emptying is deleting, so that needs your finger.
+    one.zepto.set { $0.cart = ["milk": 1] }
+    one.ears.says = ["yes"]
+    one.phone.say("empty my Zepto cart", bySpeech: true)
+    await one.until { one.phone.agreeing?.ears == .byHand }
+    #expect(one.phone.agreeing?.byHand == true && one.zepto.cart == ["milk": 1])
+    one.phone.agree(true)
+    await one.until { !one.phone.isBusy }
+    #expect(one.zepto.cart.isEmpty)
+}
+
+@Test @MainActor func severalFitAndYouPickOne() async {
+    let one = Stage(), sizes = [MadeUpZepto.thing("can", "Monster Pipeline Punch", "350 ml", 11000), MadeUpZepto.thing("big", "Monster Pipeline Punch", "500 ml", 12500)]
+    one.connectZepto(sizes)
+    one.phone.say("add Monster to my Zepto cart")
+    await one.until { one.phone.missing != nil }
+    #expect(one.phone.choices == ["Monster Pipeline Punch, 350 ml, ₹110", "Monster Pipeline Punch, 500 ml, ₹125"])
+    one.phone.pick(7)
+    #expect(one.phone.missing != nil)
+    one.phone.pick(1)
+    await one.until { !one.phone.isBusy }
+    #expect(one.zepto.cart == ["big": 1] && one.phone.choices.isEmpty)
+    // By voice. The first answer fits both, so it asks for the number.
+    one.ears.says = ["Monster", "the first one"]
+    #expect(await one.answer("add Monster to my Zepto cart")?.ending == .done)
+    #expect(one.zepto.cart == ["big": 1, "can": 1] && one.mouth.said.contains("I didn't get which one. Please say the number."))
+    // An address, too.
+    one.phone.zepto.forgetAddress()
+    one.zepto.set { ($0.homes, $0.sessions) = ([MadeUpZepto.home("a", "Home"), MadeUpZepto.home("b", "Work")], [:]) }
+    one.ears.says = ["work"]
+    #expect(await one.answer("what's in my Zepto cart")?.ending == .answered && one.phone.zepto.address == "Work")
+}
+
+@Test @MainActor func aListForZepto() async {
+    let one = Stage()
+    one.connectZepto()
+    one.ears.says = ["yes", "yes"]
+    let turn = await one.answer("add milk and Monster to my Zepto cart")
+    #expect(turn?.answer == "Added Toned Milk, 500 ml, ₹30. Added Monster Pipeline Punch, 350 ml, ₹110. 2 things are in the cart now, for ₹140 before fees. The Zepto app doesn't show this cart, and I can't order or pay yet." && one.zepto.cart == ["milk": 1, "can": 1])
+    // An AI plans it, and still you are asked.
+    let brain = PlanBrain([#"{"do":[{"act":"cart","in":"Zepto","what":"Toned Milk","count":2}]}"#]), two = Stage(plans: brain)
+    two.connectZepto()
+    two.phone.say("I'm out of milk, sort that out with that Zepto thing")
+    await two.until { two.phone.agreeing != nil }
+    #expect(two.zepto.cart.isEmpty && two.phone.agreeing?.message == "2 \u{00D7} Toned Milk, 500 ml, ₹30 each, ₹60 together")
+    two.phone.agree(true)
+    await two.until { !two.phone.isBusy }
+    #expect(two.zepto.cart == ["milk": 2])
+}
+
+@Test @MainActor func whenZeptosShopFailsTheShortWayIsLeft() async {
+    let one = Stage()
+    one.connectZepto([])
+    one.phone.say("add caviar to my Zepto cart")
+    await one.until { one.phone.agreeing != nil }
+    #expect(one.phone.agreeing?.message == "Zepto found nothing for caviar." && one.phone.agreeing?.yes == "Open Zepto" && one.hands.opened.isEmpty)
+    one.phone.agree(true)
+    await one.until { !one.phone.isBusy }
+    #expect(one.hands.opened == ["https://www.zepto.com/search?query=caviar"])
+    one.phone.say("add caviar to my Zepto cart")
+    await one.until { one.phone.agreeing != nil }
+    one.phone.agree(false)
+    await one.until { !one.phone.isBusy }
+    #expect(one.phone.turns.last?.answer == "Zepto found nothing for caviar" && one.phone.turns.last?.ending == .failed && one.hands.opened.count == 1)
+    // The login ended: the next time it is a search again.
+    one.zepto.set { ($0.good, $0.refresh) = ([], []) }
+    one.phone.say("add caviar to my Zepto cart")
+    await one.until { one.phone.agreeing != nil }
+    #expect(one.phone.agreeing?.message == "Zepto ended the login. Connect it again in Settings, under Zepto." && !one.phone.zepto.isConnected)
+    one.phone.agree(false)
+    await one.until { !one.phone.isBusy }
+    #expect(await one.say("add caviar to my Zepto cart")?.answer == "Here is caviar in Zepto. You tap Add, and you pay there.")
+    #expect(await one.say("what's in my Zepto cart")?.answer == "I can only see a Zepto cart that I fill myself. Connect Zepto in Settings for that")
+}
+
+@Test @MainActor func nobodyElseFillsYourZeptoCart() async {
+    let one = Stage()
+    one.connectZepto()
+    one.hands.isLocked = true
+    for said in ["add Monster to my Zepto cart", "what's in my Zepto cart", "empty my Zepto cart"] { #expect(await one.say(said)?.answer == "Unlock your iPhone for that", "\(said)") }
+    // Locked while it asks: a no counts, a yes doesn't.
+    one.hands.isLocked = false
+    one.phone.say("add Monster to my Zepto cart")
+    await one.until { one.phone.agreeing != nil }
+    one.hands.isLocked = true
+    one.phone.agree(true)
+    #expect(one.phone.agreeing != nil && one.zepto.cart.isEmpty)
+    one.phone.agree(false)
+    await one.until { !one.phone.isBusy }
+    one.hands.isLocked = false
+    // Siri can't ask you.
+    for said in ["add Monster to my Zepto cart", "empty my Zepto cart", "add milk and Monster to my Zepto cart"] { #expect(await one.phone.quietly(said) == "Open me for that, because I have to ask you something first", "\(said)") }
+    #expect(await one.phone.quietly("what's in my Zepto cart").hasPrefix("The Zepto cart I fill is empty."))
+    #expect(!one.zepto.tools.contains("update_cart"))
 }
 
 /// Even in a long list you hear that Zepto isn't done: adding and paying are yours.

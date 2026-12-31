@@ -21,6 +21,11 @@ final class MadeUpZepto: Sendable {
         if let left { all["availableQuantity"] = left }
         return all
     }
+    /// Somebody connected Friday before: the key, as the iPhone keeps it.
+    func key() -> String {
+        now.withLock { ($0.good, $0.refresh, $0.clients) = (["access-0"], ["refresh-0"], ["client-1": "x"]) }
+        return String(decoding: try! JSONEncoder().encode(ZeptoKey(access: "access-0", refresh: "refresh-0", until: .now.addingTimeInterval(3600), client: "client-1", server: "https://auth.example.com")), as: UTF8.self)
+    }
     var tools: [String] { now.withLock { $0.tools } }
     var cart: [String: Int] { now.withLock { $0.cart } }
     let now = Mutex(Now())
