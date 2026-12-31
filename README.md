@@ -21,7 +21,7 @@
 
 You say what you want. An AI writes the whole plan once, plain code on your Mac carries it out and checks every step, and what worked is saved. The next time, Friday does it **with no AI at all**.
 
-> **This is an early version.** Each real app was tried only a few times, and voice hasn't been tried with a microphone. [What works and what doesn't](#what-works-today) is written down honestly, so read that first.
+> **This is an early version.** Each real app was tried only a few times, and only one person has talked to it so far. [What works and what doesn't](#what-works-today) is written down honestly, so read that first.
 
 <p align="center">
   <img src="docs/images/home.png" alt="Friday's window: a glowing star, snow, and a box to type in." width="720"><br>
@@ -152,7 +152,7 @@ And it has weather: snow, cherry blossom, autumn leaves, rain, sun or something 
 | WhatsApp message to someone else | 19 of 20 in a pretend WhatsApp; never tried with a real person |
 | Reminders, Clock, TextEdit, Calendar, Stickies | one task each, all worked in the end |
 | Repeats with no AI | 26 sent to the right person, in the practice window |
-| Voice models | made-up sound only; **no microphone yet** |
+| Voice models | measured with made-up sound only; **one person** has used it with a microphone |
 | Websites, searches, browser tabs | worked for real in Chrome, a few tries |
 | Scroll and zoom, Claude Code | built; **not checked for real yet** |
 | Your own keys, live connection, live talk | built; **not tried with a real key yet** |
@@ -199,7 +199,7 @@ All Swift, one program, about 15,600 lines. See [Contributing](CONTRIBUTING.md) 
 
 ## What comes next
 
-1. Try it with a real microphone and real keys.
+1. Try it with more voices and real keys.
 2. Run the same tasks through Friday and Freefall, and publish both results.
 3. Apple's approval, so that Macs open it without a warning.
 4. A website, then Friday for iPhone.
