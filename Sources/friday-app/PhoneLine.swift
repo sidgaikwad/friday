@@ -13,6 +13,8 @@ import MacLink
     private var retry: Task<Void, Never>?
     private let secret = "iPhone", known = "iPhoneIsPaired"
     var heard: (ToMac) -> Void = { _ in }
+    /// It has said its name, so it can be told things.
+    var came: () -> Void = {}
     /// It is gone. Nobody waits for an answer there any more.
     var left: () -> Void = {}
 
@@ -98,6 +100,7 @@ import MacLink
             model.iPhone = PairedPhone(isPaired: true, isHere: true)
             line.send(.hello(version: linkVersion, mac: Host.current().localizedName ?? "Mac", brain: model.services.first { $0.id == model.settings.brain }?.name ?? ""))
             if let use = model.planUse { line.send(.plan(use)) }
+            came()
         }
         line.close()
         guard call === line else { return }
