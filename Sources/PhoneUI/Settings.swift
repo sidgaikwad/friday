@@ -48,6 +48,7 @@ struct SettingsSheet: View {
                 Section {
                     link("Who answers", answers, "brain") { BrainPage(phone: phone) }
                     link("Your Mac", macState, "macbook") { MacPage(phone: phone) }
+                    link("Zepto", phone.zepto.isConnected ? "Connected" : "Not connected", "cart") { ZeptoPage(zepto: phone.zepto) }
                     link("Usage", "", "chart.bar") { UsagePage(phone: phone) }
                 }
                 Section {
@@ -57,6 +58,7 @@ struct SettingsSheet: View {
                 Section { LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
             }
         }
+        .onAppear { phone.zepto.look() }
     }
 
     private func link(_ name: String, _ value: String, _ image: String, @ViewBuilder to page: @escaping () -> some View) -> some View {
