@@ -104,8 +104,12 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 - Finding something at Zepto, its price and the cart, on 31 December 2026. **Only with a made-up Zepto, in tests and in the iPhone simulator. The real Zepto was never asked for a product or a cart:**
   - In tests: one that fits and several that do, sold out, fewer left than you want, nothing found, another price in the cart than before, a cart that doesn't take it, a lost answer, a login that ended, a talk that Zepto forgot, too many questions, no network, several addresses, a spoken yes and no, an unclear answer, a locked iPhone, and Siri
   - In the simulator: the login, picking an address and one of two sizes, a yes with a tap, sold out, emptying the cart, and starting the app again
+  - When it can't add, on 1 January 2027: not connected, a login that ended, and a key that isn't good for the cart. It says which one it is and offers to connect. In the simulator, "add a Monster Pipeline Punch can to my Zepto cart and proceed to pay" went from "Zepto isn't connected" over the login and the address to the cart by itself
+- Ordering at Zepto and its page for paying, on 1 January 2027. **Only with a made-up Zepto, in tests and in the iPhone simulator. No real order was ever placed, and nothing was paid:**
+  - In tests: one order for one press and never a second one, a no, a spoken yes that doesn't count, a price and a cart that change while you look, an order that Zepto turns away, a lost answer in four ways, Stop while it orders, no page for paying, a page that isn't safe, a locked iPhone, Siri, and only one place in the code that can order
+  - In the simulator: the total and the address, one press, the made-up page for paying in Safari, "go to pay" again, and a list with one thing sold out
+  - Not known: how a real order's answer looks, whether its page opens a payment app, and what happens to an order nobody pays
   - How the real one answers is taken from Zepto's own list of what it can do and from what others wrote about it, so it may differ. A key from before may be refused for the cart. Then Friday says to connect again
-  - No order was ever placed. Friday has no step for it
 - Not tried: on that iPhone, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real

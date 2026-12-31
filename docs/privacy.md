@@ -31,6 +31,7 @@ What each company keeps, and for how long, is in its own terms.
 | "Add milk to my Zepto cart", with Zepto not connected | Zepto, in its app or on its website | What to search for, as if you had typed it there. No login and nothing else |
 | **Settings > Zepto > Connect Zepto,** only if you want it | Zepto | Your number and the code, which you type on Zepto's own page. Friday doesn't see them. Zepto also learns that an app called Friday asks. It gives Friday a key that may be good for more than Friday needs, even for ordering. Friday uses it only for what is in the next line |
 | "Add milk to my Zepto cart", with Zepto connected | Zepto | What to search for, which of your saved addresses it is for, what goes in the cart or out of it, and a made-up number for this iPhone. Friday reads your saved addresses there, and keeps the one you picked in the Keychain |
+| **Place order,** which only your finger can press | Zepto | A real order for what is in that cart, to that address, to be paid online, without a tip. Zepto only gives a page for paying after an order, so that page comes after the press. It opens in your browser, and what you type there goes to Zepto or its payment company, never through Friday. Friday keeps the order's number, its total and the address of that page in the Keychain. That page's address goes to no AI. The number and the total are in Friday's answer to you, so they go along if you ask an AI something right after |
 
 Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stays open there too: what isn't meant for Friday is turned into words on the iPhone and forgotten at once. **Settings > Privacy** shows exactly what was sent last. Contacts are only read to find the person you name.
 
@@ -43,7 +44,7 @@ Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stay
 - **Your voice,** unless live talk is on. It becomes text on your Mac.
 - **Names of people, notes and lists that you didn't say,** unless you ask about your screen. In an unknown app, a name Friday isn't sure about is hidden, and only counted.
 - **What is typed in a box,** unless you ask about your screen. Passwords always.
-- **Your keys.** They are in the Keychain of your Mac or your iPhone, never in a file or a log. Zepto's key only ever goes back to Zepto. **Disconnect** deletes it and your address from the iPhone, and asks Zepto to end it. What is in the cart at Zepto stays there.
+- **Your keys.** They are in the Keychain of your Mac or your iPhone, never in a file or a log. Zepto's key only ever goes back to Zepto. **Disconnect** deletes it, your address and the last order's page from the iPhone, and asks Zepto to end it. What is in the cart at Zepto stays there, and so does an order.
 
 ## When she looks at your screen
 

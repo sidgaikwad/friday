@@ -11,7 +11,7 @@
 | Messages, WhatsApp, Telegram, Mail | "Text Mum I'm late", or "WhatsApp Mum saying hi". It writes the message. **You press send**. Wrong app? Say "on WhatsApp" | none |
 | Other apps | "Open WhatsApp", "open my WhatsApp chat with Mum" | none |
 | Calls, maps, websites, your own shortcuts | It opens the right place | none |
-| Zepto | "Add a can of Monster to my Zepto cart". Connected: it says the name, size and price, and adds it after your yes, to a cart that only Friday shows. Not connected: it opens Zepto with the search, and you tap Add. **You always pay yourself** | none |
+| Zepto | "Add a can of Monster to my Zepto cart". Connected: it says the name, size and price, adds it after your yes, and then asks to place the order. That needs your finger, and then Zepto's page for paying opens. Not connected: it says so, and offers to connect Zepto or only open its search. **You always pay yourself** | none |
 | Sums and units | "What's 18 percent of 2450?" | none |
 | More than one thing | "Set a timer for 10 minutes and open WhatsApp" | none, if it knows each part |
 | Said in your own way | The AI you picked writes a small plan. Plain code checks it and does it | yes |
@@ -23,14 +23,22 @@
 
 **Zepto, more exactly.** There are two ways, and Friday picks one by itself.
 
-1. **Not connected.** It opens Zepto's own search link, and you are signed in there as always. "Milk, eggs and bread" are three searches: come back to Friday for the next one. Without the Zepto app, its website opens. The first thing in the list can be an advertisement for something else, so look before you tap Add.
+1. **Not connected.** It says so, and you pick: **Connect Zepto,** and then it goes on with what you wanted, or only the search. The search is Zepto's own link, and you are signed in there as always. "Milk, eggs and bread" are three searches: come back to Friday for the next one. Without the Zepto app, its website opens. The first thing in the list can be an advertisement for something else, so look before you tap Add.
 2. **Connected,** under **Settings > Zepto > Connect Zepto.** You log in on Zepto's own page, and Friday keeps the key in the iPhone's Keychain. Then it finds the thing, says the name, size and price, and adds it after your yes, spoken or tapped. If several fit, you pick one of up to three. Then it reads the cart back, and only says "Added" if it is in there. The first time, it asks for which of your saved addresses it is, because the prices depend on it.
 
-With Zepto connected you can also ask "What's in my Zepto cart?", "Take the milk out of my Zepto cart" and "Empty my Zepto cart". Emptying needs your finger. If Zepto has nothing, or it's sold out, Friday says so and offers to open the Zepto app.
+With Zepto connected you can also ask "What's in my Zepto cart?", "Take the milk out of my Zepto cart", "Empty my Zepto cart" and "Go to pay". The word Zepto isn't needed then: "add milk to my cart" is enough, and right after it also "add bread too". Emptying needs your finger. If Zepto has nothing, or it's sold out, Friday says so and offers to open the Zepto app.
 
-**What it can't do.** It uses Zepto's [connection for AI apps](https://github.com/zeptonow/mcp), and what is put in the cart there [doesn't show up in the Zepto app](https://github.com/zeptonow/mcp/issues/62). By the same report it belongs to one talk with Zepto, so it may be gone when Friday starts again. So for now you can't pay for that cart: **Friday has no step that orders or pays.** The key may be good for more than the cart, even for ordering. Friday only uses it for your addresses, the search and the cart, and a test makes sure of that.
+**Paying.** When everything is in the cart, Friday shows the total with all fees, the address and the things, and asks **Go to pay?** Read this before you press:
 
-On a real iPhone, the short way and the login worked with the real Zepto, on 31 December 2026. **Finding things and filling the cart was only tried with a made-up Zepto so far.** [What was tried](tested.md).
+- **"Place order" places a real order at Zepto.** Zepto gives a page for paying only after that, so there is no way to look at that page first. The question says so, too.
+- **Only your finger can press it.** A spoken yes doesn't count. If the price or the cart changed while you looked, Friday asks once more.
+- **You pay on Zepto's page,** and pick UPI, a card or something else there. Friday never types in it and never picks for you. It leaves out the ways without such a page: cash at the door, Zepto Cash and UPI Reserve Pay. It gives no tip.
+- **If you don't pay,** we don't know what Zepto does with the order. Nothing public says it. "Go to pay" opens the page again for half an hour. You cancel in the Zepto app.
+- **If the answer gets lost,** Friday never orders a second time by itself. It tells you to look in the Zepto app under your orders, and says it again before the next order.
+
+**What it can't do.** It uses Zepto's [connection for AI apps](https://github.com/zeptonow/mcp), and what is put in the cart there [doesn't show up in the Zepto app](https://github.com/zeptonow/mcp/issues/62). By the same report it belongs to one talk with Zepto, so it may be gone when Friday starts again. The key may be good for more than Friday needs. Friday uses it for your addresses, the search, the cart, and an order you pressed for. Only one place in its code can order, and a test makes sure of that.
+
+On a real iPhone, the short way and the login worked with the real Zepto, on 31 December 2026. **Finding things, the cart, ordering and the page for paying were only tried with a made-up Zepto so far. No real order was ever placed.** [What was tried](tested.md).
 
 ## Ways to start it
 
