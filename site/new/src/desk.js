@@ -50,5 +50,5 @@ export async function open(page) {
   deck.aim({ split: 0, share: share.at, free: page.free, lean: [0, 0] }); show.tell({}); resize(); Object.assign(page, { clock, show, star, stage, deck, phone, screen, pill }); show.before = () => stage.ready();
   // The kitchen is fetched while you read, so that the first step into it does not wait.
   setTimeout(() => stage.ready(), 700); addEventListener("keydown", e => { if (e.key === "Escape") show.rest(); });
-  return { frame, resize, pick: i => show.i === i && !["rest", "done", "stopped"].includes(show.state.phase) ? show.rest() : show.start(i) };
+  return { frame, resize, start: i => show.start(i), pick: i => show.i === i && !["rest", "done", "stopped"].includes(show.state.phase) ? show.rest() : show.start(i) };
 }
