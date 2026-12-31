@@ -4,6 +4,10 @@ import SwiftUI
 /// The Mac's pill, a little bigger for a finger. It moves by itself; the phone only says what is going on.
 struct PhonePill: View {
     let state: BarState, trail: Trail?, light: Light, voice: Double, onStop: () -> Void
+    /// Pushed up, like any note.
+    var onAway: () -> Void = {}
+    /// How far your finger has pushed it.
+    @State private var push = 0.0
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var model = BarModel()
@@ -24,11 +28,22 @@ struct PhonePill: View {
                 }
         }
         .scaleEffect(Self.scale, anchor: UnitPoint(x: 0.5, y: middle / space.height))
+        .offset(y: push)
+        .opacity(1 + push / 160)
+        .simultaneousGesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            // Down it gives way only a little: it doesn't go there.
+            .onChanged { push = $0.translation.height < 0 ? $0.translation.height : $0.translation.height * 0.15 }
+            .onEnded { drag in
+                let isAway = drag.translation.height < -28 || drag.predictedEndTranslation.height < -90
+                withAnimation(calm ? nil : .spring(duration: 0.3, bounce: 0)) { push = isAway ? -160 : 0 } completion: { if isAway { push = 0 } }
+                if isAway { onAway() }
+            })
         .offset(y: space.height / 2 - middle)
         // Its light may reach further than its place.
         .frame(width: 0, height: 0)
         .allowsHitTesting(state != .hidden)
         .accessibilityHidden(state == .hidden)
+        .accessibilityAction(named: "Put away") { onAway() }
         .onChange(of: state, initial: true) { show() }
         .onChange(of: trail) { show() }
         .onChange(of: voice) { model.voice = voice }

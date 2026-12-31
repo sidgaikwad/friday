@@ -14,6 +14,8 @@ struct Home: View {
     @Binding var starSize: Double
     @Binding var sheet: PhoneRoom.Sheet?
     @State private var draft = ""
+    /// You pushed the pill away. The next thing brings it back.
+    @State private var isPutAway = false
     /// What you were writing when the Mac asked. It isn't the answer.
     @State private var kept = ""
     @State private var photo: Data?
@@ -34,6 +36,8 @@ struct Home: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { below }
         .contentShape(.rect)
         .onTapGesture { typing = false }
+        .onChange(of: phone.turns.last?.id) { isPutAway = false }
+        .onChange(of: phone.isListening) { if phone.isListening { isPutAway = false } }
         .onChange(of: macWaits) { if macWaits { (kept, draft) = (draft, "") } else { if draft.isEmpty { draft = kept }; kept = "" } }
         .animation(calm ? nil : .spring(duration: 0.45, bounce: 0), value: phone.turns.isEmpty)
         .animation(calm ? nil : .spring(duration: 0.35, bounce: 0), value: phone.agreeing)
@@ -119,14 +123,16 @@ struct Home: View {
         default: phone.star
         }
     }
-    private var inPill: Bool { pill != .hidden }
+    private var inPill: Bool { pill != .hidden && !isPutAway }
+    /// While it listens, it stops listening. While it works, it goes on, and the answer comes below.
+    private func putAway() { if phone.isListening { phone.stop() } else { isPutAway = true } }
 
     private var talk: some View {
         VStack(spacing: 0) {
             ZStack {
                 // The pill opens from the star, and folds back into it.
                 bigStar(150).scaleEffect(inPill ? 0.35 : 1).opacity(inPill ? 0 : 1).allowsHitTesting(!inPill).accessibilityHidden(inPill)
-                PhonePill(state: inPill ? pill : .hidden, trail: phone.trail, light: theme.light, voice: phone.voice) { phone.stop() }
+                PhonePill(state: inPill ? pill : .hidden, trail: phone.trail, light: theme.light, voice: phone.voice, onStop: { phone.stop() }, onAway: putAway)
             }
             .frame(maxWidth: .infinity).frame(height: 150).padding(.top, -26).padding(.bottom, -24)
             .animation(calm ? nil : .spring(duration: 0.4, bounce: 0), value: inPill)
