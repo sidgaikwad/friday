@@ -21,7 +21,11 @@ import Observation
     @ObservationIgnored private var renewing: Task<ZeptoKey, any Error>?
     /// Zepto ended the login by itself, and this is its word for why.
     private var ended: String?
-    private struct Kept: Codable { let device: String, place: ZeptoPlace?; var ended: String? }
+    /// The last order that Friday placed, and the page for paying it.
+    private(set) var due: ZeptoDue?
+    /// Since then Friday doesn't know whether it placed one. Written down before it asks, so that a crash can't hide it.
+    private(set) var doubt: Date?
+    private struct Kept: Codable { let device: String, place: ZeptoPlace?; var ended: String?, due: ZeptoDue?, doubt: Date? }
 
     init(_ vault: Phone.Vault, _ login: ZeptoLogin = .real) { (self.vault, self.login) = (vault, login); look() }
 
@@ -30,8 +34,8 @@ import Observation
         guard !isBusy else { return }
         isConnected = key != nil
         // The Keychain takes no spaces, and an address has some.
-        guard place == nil, let kept = vault.read("zepto-place").flatMap({ Data(base64Encoded: $0) }).flatMap({ try? JSONDecoder().decode(Kept.self, from: $0) }) else { return }
-        (device, place, ended) = (kept.device, kept.place, kept.ended)
+        guard place == nil, due == nil, doubt == nil, let kept = vault.read("zepto-place").flatMap({ Data(base64Encoded: $0) }).flatMap({ try? JSONDecoder().decode(Kept.self, from: $0) }) else { return }
+        (device, place, ended, due, doubt) = (kept.device, kept.place, kept.ended, kept.due, kept.doubt)
     }
 
     /// Why Friday can't get at a cart there.
@@ -54,7 +58,27 @@ import Observation
     }
 
     func keep(_ place: ZeptoPlace?) { self.place = place; keep() }
-    private func keep() { if let all = try? JSONEncoder().encode(Kept(device: device, place: place, ended: ended)) { try? vault.save(all.base64EncodedString(), "zepto-place") } }
+    private func keep() { if let all = try? JSONEncoder().encode(Kept(device: device, place: place, ended: ended, due: due, doubt: doubt)) { try? vault.save(all.base64EncodedString(), "zepto-place") } }
+    /// Places the order for a bill you saw and pressed. Once that has begun, it goes on to its end even if you stop Friday, so that it always knows what came of it.
+    func order(_ bill: ZeptoBill) async throws -> ZeptoDue {
+        let shop = shop, before = doubt
+        isUnsure()
+        return try await Task {
+            do {
+                let new = try await shop.order(bill)
+                (due, doubt) = (new, nil)
+                keep()
+                return new
+            } catch let no as ZeptoRefused {
+                // That says nothing about an earlier one.
+                doubt = before
+                keep()
+                throw no
+            }
+        }.value
+    }
+    /// Whether there is an order now, only Zepto knows.
+    func isUnsure() { doubt = .now; keep() }
     /// Next time it asks you which address you mean.
     public func forgetAddress() { keep(nil) }
 
@@ -123,7 +147,7 @@ import Observation
             hasEnded()
             // Your address goes too.
             vault.forget("zepto-place")
-            (place, device, ended) = (nil, UUID().uuidString.lowercased(), nil)
+            (place, device, ended, due, doubt) = (nil, UUID().uuidString.lowercased(), nil, nil, nil)
             if let key, await !login.giveBack(key) { return "I deleted the key here. I couldn't tell Zepto, so there it may stay good for a while" }
             return "Disconnected. The key is deleted."
         }

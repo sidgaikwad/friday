@@ -15,7 +15,7 @@ struct ZeptoKey: Codable, Equatable, Sendable {
 /// Zepto doesn't take the key any more, and gives no new one. `word`: its own short word for why, if it said one.
 struct ZeptoEnded: Error { var word: String? }
 /// Zepto takes the key, but not for this. A new login may give a better one.
-struct ZeptoMayNot: Error {}
+struct ZeptoMayNot: Error, CustomStringConvertible { let description = "Zepto says my key isn't good for that" }
 
 /// The steps of logging in to Zepto's own service for AI apps. You type your number and the code on Zepto's page, so neither comes past here.
 public struct ZeptoLogin: Sendable {

@@ -10,7 +10,7 @@ private var cola: [String: Any] { MadeUpZepto.thing("cola", "Cola Zero", "300 ml
 /// Somebody who connected Zepto, and answers each question with the next of these.
 @MainActor private final class Shopper {
     let zepto = MadeUpZepto(), safe = ZeptoSafe(), account: ZeptoAccount
-    var picks: [Int?] = [], says = true, asked: [(question: String, lines: [String])] = [], heard: [String] = []
+    var picks: [Int?] = [], says = true, meanwhile: [@Sendable (inout MadeUpZepto.Now) -> Void] = [], byHand: [Bool] = [], asked: [(question: String, lines: [String])] = [], heard: [String] = []
     init(_ sells: [[String: Any]] = [can, green, cola]) {
         let key = zepto.key()
         safe.all.withLock { $0["zepto"] = key }
@@ -22,9 +22,17 @@ private var cola: [String: Any] { MadeUpZepto.thing("cola", "Cola Zero", "300 ml
         ZeptoErrand(account: account, doing: { _ in }, pick: { question, all, aloud in
             self.asked.append((question, all)); self.heard.append(aloud)
             return self.picks.isEmpty ? nil : self.picks.removeFirst()
-        }, decide: { title, words, _, aloud, _ in self.asked.append((title, [words])); self.heard.append(aloud); return self.says })
+        }, decide: { title, words, _, aloud, byHand in
+            self.asked.append((title, [words])); self.heard.append(aloud); self.byHand.append(byHand)
+            // What happens at Zepto while you look at the question.
+            if !self.meanwhile.isEmpty { self.zepto.set(self.meanwhile.removeFirst()) }
+            return self.says
+        })
     }
     func trouble(_ work: () async throws -> ZeptoErrand.Came) async -> String { do { return "none: \(try await work().words)" } catch { return "\(error)" } }
+    func pay(isFresh: Bool = false) async -> String { do { switch try await errand.pay(isFresh: isFresh) { case .left: return "left"; case .due(let due, let isNew): return "\(isNew ? "new" : "old") \(due.number ?? "-") \(due.link ?? "-") \(due.total)" } } catch { return "\(error)" } }
+    var placed: [String] { zepto.now.withLock { $0.placed } }
+    var wants: [Bool] { zepto.now.withLock { $0.wants.compactMap { $0["confirmOrder"] } } }
 }
 
 @Test @MainActor func zeptoAsksYouAndThenItIsInTheCart() async throws {
@@ -33,12 +41,12 @@ private var cola: [String: Any] { MadeUpZepto.thing("cola", "Cola Zero", "300 ml
     let came = try await one.errand.add("Monster Pipeline Punch can", 1)
     // The name, the size and the price, before anything is added.
     #expect(one.asked.map(\.question) == ["Add it to your Zepto cart?"] && one.asked[0].lines == ["Monster Energy Pipeline Punch, 350 ml, ₹110"])
-    #expect(came.isDone && came.words == "Added Monster Energy Pipeline Punch, 350 ml, ₹110. 1 thing is in the cart now, for ₹110 before fees. The Zepto app doesn't show this cart, and I can't order or pay yet.")
+    #expect(came.isDone && came.words == "Added Monster Energy Pipeline Punch, 350 ml, ₹110.")
     #expect(one.zepto.cart == ["can": 1] && one.zepto.now.withLock { $0.queries } == ["Monster Pipeline Punch can"])
     #expect(one.zepto.tools == ["list_saved_addresses", "select_saved_address", "search_products", "view_cart", "update_cart", "view_cart"])
     // Once more: one more, on the same talk, and the address is known.
     let more = try await one.errand.add("Monster Pipeline Punch", 2)
-    #expect(one.zepto.cart == ["can": 3] && more.words.hasPrefix("Added 2 \u{00D7} Monster Energy Pipeline Punch, 350 ml, ₹110 each. 3 things are in the cart now, for ₹330"))
+    #expect(one.zepto.cart == ["can": 3] && more.words == "Added 2 \u{00D7} Monster Energy Pipeline Punch, 350 ml, ₹110 each.")
     #expect(one.zepto.tools.dropFirst(6) == ["search_products", "view_cart", "update_cart", "view_cart"])
 }
 
@@ -173,16 +181,114 @@ private var cola: [String: Any] { MadeUpZepto.thing("cola", "Cola Zero", "300 ml
     #expect(try await one.errand.remove(nil).words == "Your Zepto cart with me is empty now." && one.zepto.cart.isEmpty)
 }
 
-/// Friday can fill a cart there, and that is all. Whoever adds a tool that orders or pays must change this test.
-@Test func fridayCantOrderAtZepto() throws {
-    #expect(Set(ZeptoShop.Tool.allCases.map(\.rawValue)) == ["list_saved_addresses", "select_saved_address", "search_products", "view_cart", "update_cart"])
-    // And no other file knows how to ask Zepto for something.
-    let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources")
-    for case let file as URL in FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)! where file.pathExtension == "swift" {
-        let text = try String(contentsOf: file, encoding: .utf8)
-        #expect(!text.contains("create_order") && !text.contains("create_online_payment"), "\(file.lastPathComponent)")
-        if text.contains("tools/call") { #expect(["ZeptoShop.swift"].contains(file.lastPathComponent), "\(file.lastPathComponent)") }
+@Test @MainActor func afterYourPressZeptoGetsTheOrder() async {
+    let one = Shopper()
+    one.zepto.set { $0.cart = ["can": 2] }
+    // You look at it, and don't want it.
+    one.says = false
+    #expect(await one.pay() == "left" && one.placed.isEmpty && one.wants == [false] && one.byHand == [true])
+    #expect(one.asked[0].question == "Go to pay at Zepto?" && one.asked[0].lines[0] == "This places a real order at Zepto. Then its page for paying opens.\n\n2 \u{00D7} Monster Energy Pipeline Punch, 350 ml, ₹110 each\nTo Home: 1 Example Road, Sampletown\n₹254 with all fees")
+    #expect(one.heard[0] == "2 things, ₹254 with all fees, to Home. This places the order at Zepto, and then you pay on its page.")
+    // You press. It looks at the price once more, and orders once.
+    one.says = true
+    one.zepto.set { ($0.wants, $0.tools) = ([], []) }
+    #expect(await one.pay() == "new EX12345 https://pay.example.com/z/1 25400" && one.placed == ["2 can, 25400"] && one.wants == [false, false, true])
+    #expect(one.zepto.tools == ["get_payment_methods", "view_cart", "create_online_payment_order", "view_cart", "create_online_payment_order", "create_online_payment_order"])
+    #expect(one.account.due?.number == "EX12345" && one.account.doubt == nil)
+    // Asked again: the same page, and no second order. The next start of the app knows it, too.
+    one.picks = [0]
+    #expect(await one.pay() == "old EX12345 https://pay.example.com/z/1 25400" && one.placed.count == 1 && one.asked.last?.lines == ["Open the page for paying ₹254 again", "Order what is in the cart now"])
+    #expect(ZeptoAccount(one.safe.vault, one.zepto.login).due == one.account.due)
+    // Or what you put in since then.
+    one.zepto.set { $0.cart = ["green": 1] }
+    one.picks = [1]
+    #expect(await one.pay().hasPrefix("new") && one.placed.count == 2)
+    #expect(await one.pay(isFresh: true) == "The Zepto cart I fill is empty. Zepto forgets it after a while, and the one in the Zepto app is another one" && one.placed.count == 2)
+}
+
+/// You see what you order. If that changes while you look, it asks again.
+@Test @MainActor func zeptoChangesTheBillMeanwhile() async {
+    let one = Shopper()
+    one.zepto.set { $0.cart = ["can": 1] }
+    one.meanwhile = [{ $0.fee = 5400 }, { $0.cart["green"] = 1 }]
+    #expect(await one.pay().hasPrefix("new") && one.placed == ["1 can, 1 green, 27400"] && one.asked.count == 3)
+    #expect(one.asked[1].lines[0].hasPrefix("Something is different at Zepto now.") && one.asked[1].lines[0].hasSuffix("₹164 with all fees") && one.asked[2].lines[0].hasSuffix("₹274 with all fees"))
+}
+
+@Test @MainActor func zeptoTakesNoOrder() async {
+    // Nothing of this may order, or leave a doubt.
+    let words = "Error: Order failed. Reason: SELECT_A_VALID_ADDRESS"
+    let tests: [(String, @Sendable (inout MadeUpZepto.Now) -> Void)] = [
+        ("Zepto didn't take the order. Zepto says: Order failed. Reason: SELECT_A_VALID_ADDRESS", { $0.answers = ["error": words] }),
+        ("Zepto didn't take the order. Zepto didn't let me in (401)", { $0.orderStatus = 401 }), ("Zepto didn't take the order. Zepto lets me ask only so often. Try again in some minutes", { $0.orderStatus = 429 }),
+        ("Zepto doesn't take money online for this cart right now, and I can't order it any other way", { $0.ways = "Available\nCash on Delivery (COD)\n\nUnavailable\nPay Online (UPI / Cards / Wallets)" }),
+        ("Zepto doesn't take money online for this cart right now, and I can't order it any other way", { $0.ways = "Cash on Delivery\nPay Online: not available" }),
+        ("Zepto says: Cart is not deliverable: Unknown reason", { $0.trouble["create_online_payment_order"] = (200, "Error: Cart is not deliverable: Unknown reason") }),
+    ]
+    for (answer, change) in tests {
+        let one = Shopper()
+        one.zepto.set { $0.cart = ["can": 1]; change(&$0) }
+        let said = await one.pay()
+        #expect(said == answer && one.placed.isEmpty && one.account.doubt == nil && one.account.due == nil && one.zepto.cart == ["can": 1], "\(said)")
     }
+    // Only cash is off, so that is no trouble.
+    let one = Shopper()
+    one.zepto.set { ($0.cart, $0.ways) = (["can": 1], "Cash on Delivery: not available\nPay Online (UPI / Cards / Wallets)") }
+    #expect(await one.pay().hasPrefix("new"))
+}
+
+/// The answer got lost, so there may be an order. It never asks for one twice, and says so the next time.
+@Test @MainActor func nobodyKnowsWhetherZeptoTookIt() async {
+    let lost = "I lost Zepto while it took the order, so it may have gone through. Look in the Zepto app, under your orders, before you try again"
+    for change in [{ $0.losesOrder = true }, { $0.orderStatus = 502 }, { $0.answers = ["error": "Error: Request timed out"] }, { $0.answers = ["text": "Thank you"] }] as [@Sendable (inout MadeUpZepto.Now) -> Void] {
+        let one = Shopper()
+        one.zepto.set { $0.cart = ["can": 1]; change(&$0) }
+        #expect(await one.pay() == lost && one.wants == [false, false, true] && one.account.doubt != nil)
+        // It is written down, so the next start of the app says it as well.
+        let two = ZeptoAccount(one.safe.vault, one.zepto.login)
+        #expect(two.doubt == one.account.doubt)
+        one.zepto.set { ($0.cart, $0.losesOrder, $0.orderStatus, $0.answers) = (["can": 1], false, 200, ["error": "Error: Order failed"]) }
+        _ = await one.pay()
+        #expect(one.asked.last?.lines[0].contains("I lost Zepto while it took an order, so that one may exist. Look in the Zepto app first.\nThis places a real order") == true)
+        // A no to the next one says nothing about that one.
+        #expect(one.account.doubt != nil)
+        one.zepto.set { $0.answers = nil }
+        #expect(await one.pay().hasPrefix("new") && one.account.doubt == nil)
+    }
+    // It only asked for the price, and Zepto ordered.
+    let one = Shopper()
+    one.zepto.set { ($0.cart, $0.previews) = (["can": 1], false) }
+    #expect(await one.pay() == lost && one.account.doubt != nil && one.asked.isEmpty)
+}
+
+/// How a real answer looks isn't known, so it takes the page from wherever it is. But only one for paying, and only a safe one.
+@Test @MainActor func thePageForPayingIsFound() async {
+    for (text, answer) in [
+        ("Order Placed Successfully\nOrder ID: **EX777**\nPay here: https://rzp.io/i/abc.", "new EX777 https://rzp.io/i/abc 14400"), ("Order code: EX777\nSee https://www.example.com/help", "new EX777 - 14400"),
+        ("Order ID: EX777\nPay: http://pay.example.com/1", "new EX777 - 14400"), (#"{"order":{"id":"EX777"},"paymentUrl":"https://pay.example.com/2"}"#, "new EX777 https://pay.example.com/2 14400"),
+        (#"{"orderId":"EX777","paymentLink":"upi://pay?pa=x"}"#, "new EX777 - 14400"), (#"{"orderId":"EX777","paymentLink":"https://zepto@pay.example.org/2"}"#, "new EX777 - 14400"),
+    ] {
+        let one = Shopper()
+        one.zepto.set { ($0.cart, $0.answers) = (["can": 1], ["text": text]) }
+        let said = await one.pay()
+        #expect(said == answer, "\(text)")
+    }
+}
+
+/// Only one call can order, and only after a press. Whoever adds another tool, or another place that asks for an order, must change this test.
+@Test func onlyOnePlaceOrdersAtZepto() throws {
+    #expect(Set(ZeptoShop.Tool.allCases.map(\.rawValue)) == ["list_saved_addresses", "select_saved_address", "search_products", "view_cart", "update_cart", "get_payment_methods", "create_online_payment_order"])
+    let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources")
+    var all: [String: String] = [:]
+    for case let file as URL in FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)! where file.pathExtension == "swift" { all[file.lastPathComponent] = try String(contentsOf: file, encoding: .utf8) }
+    func files(_ words: String) -> [String] { all.filter { $0.value.contains(words) }.map(\.key).sorted() }
+    func count(_ words: String, in file: String) -> Int { (all[file] ?? "").components(separatedBy: words).count - 1 }
+    // Ways that take money without a page of Zepto's.
+    for no in ["\"create_order\"", "create_wallet_order", "create_upi_reserve"] { #expect(files(no).isEmpty, "\(no)") }
+    #expect(files("tools/call") == ["ZeptoShop.swift"] && files("confirmOrder") == ["ZeptoShop.swift"])
+    // One yes to Zepto, in one function, asked for in one place, and that is right behind the question for your finger.
+    #expect(count("Self.wish(bill.place, true)", in: "ZeptoShop.swift") == 1 && count(", true)", in: "ZeptoShop.swift") == 1)
+    #expect(files("shop.order(") == ["ZeptoAccount.swift"] && count("shop.order(", in: "ZeptoAccount.swift") == 1 && files("account.order(") == ["ZeptoErrand.swift"] && count("account.order(", in: "ZeptoErrand.swift") == 1)
 }
 
 @Test func whichOneYouMean() {

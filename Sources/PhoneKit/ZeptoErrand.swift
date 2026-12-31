@@ -1,10 +1,8 @@
 import Foundation
 
-/// Finds it at Zepto, asks you, puts it in the cart there, and looks whether it really is in it. It never orders and never pays.
+/// Finds it at Zepto, asks you, puts it in the cart there, and looks whether it really is in it. It orders only what you press for, and it never pays.
 @MainActor struct ZeptoErrand {
     let account: ZeptoAccount
-    /// Several things were wanted, so each gets fewer words.
-    var isPart = false
     let doing: (String) -> Void
     /// The place of the one you pick. `nil`: none of them.
     let pick: (_ question: String, _ all: [String], _ aloud: String) async -> Int?
@@ -23,7 +21,7 @@ import Foundation
     func add(_ wish: String, _ count: Int) async throws -> Came {
         var isSent = false
         do {
-            return try await go(leaving: "I left out \(wish), so nothing was added") { shop, place in
+            return try await go(leaving: Came(words: "I left out \(wish), so nothing was added", isDone: false)) { shop, place in
                 doing("Looking for \(wish)")
                 let found = try await shop.search(wish, at: place)
                 let (all, times) = Self.best(found, for: wish)
@@ -65,9 +63,53 @@ import Foundation
         guard let now = after.first(where: { $0.variant == thing.variant }), now.count == wanted else { throw PhoneTrouble("I asked Zepto to add \(thing.title), but it isn't in the cart as it should be. Ask me what's in your Zepto cart") }
         let price = now.price ?? thing.price ?? 0, isOther = price != thing.price
         let words = "Added \(many > 1 ? "\(many) \u{00D7} " : "")\(thing.title), \(ZeptoThing.rupees(price))\(many > 1 ? " each" : "")." + (isOther ? " That's another price than Zepto told me before." : "")
-        guard !isPart else { return Came(words: words, isDone: true) }
-        return Came(words: "\(words) \(Self.sum(after)) The Zepto app doesn't show this cart, and I can't order or pay yet.", isDone: true)
+        return Came(words: words, isDone: true)
     }
+
+    // MARK: To the page for paying
+
+    enum Paid: Equatable {
+        /// You didn't want to.
+        case left
+        /// `isNew`: it was ordered just now, and not before.
+        case due(ZeptoDue, isNew: Bool)
+    }
+
+    /// The cart with its total and the address, and then your press. Zepto only gives a page for paying once the order is placed, so that press orders. `isFresh`: you just put something in.
+    func pay(isFresh: Bool) async throws -> Paid {
+        try await asking(leaving: Paid.left) { shop, place in
+            // An order from a moment ago may only need its page again.
+            if !isFresh, let due = account.due, due.link != nil, due.date.timeIntervalSinceNow > -1800 {
+                let all = ["Open the page for paying \(ZeptoThing.rupees(due.total)) again", "Order what is in the cart now"]
+                guard let place = await pick("I ordered something for you at \(Self.time(due.date)). What do you want?", all, "I ordered something for you a moment ago. Shall I open the page for paying it again, or order what is in the cart now?") else { throw Left() }
+                if place == 0 { return .due(due, isNew: false) }
+            }
+            try Task.checkCancellation()
+            doing("Asking Zepto for the total")
+            guard try await shop.paysOnline(at: place) else { throw PhoneTrouble("Zepto doesn't take money online for this cart right now, and I can't order it any other way") }
+            var bill = try await shop.bill(at: place), news = ""
+            while true {
+                let count = bill.things.reduce(0) { $0 + $1.count }, rupees = ZeptoThing.rupees(bill.total)
+                let doubt = account.doubt.flatMap { $0.timeIntervalSinceNow > -86400 ? "At \(Self.time($0)) I lost Zepto while it took an order, so that one may exist. Look in the Zepto app first.\n" : nil } ?? ""
+                let to = "To \(place.name)" + (place.line.isEmpty || place.line == place.name ? "" : ": \(place.line)")
+                let words = "\(news)\(doubt)This places a real order at Zepto. Then its page for paying opens.\n\n\(bill.things.map(Self.line).joined(separator: "\n"))\n\(to)\n\(rupees) with all fees"
+                let aloud = "\(news)\(doubt)\(count == 1 ? "1 thing" : "\(count) things"), \(rupees) with all fees, to \(place.name). This places the order at Zepto, and then you pay on its page."
+                guard await decide("Go to pay at Zepto?", words, "Place order", aloud, true) else { throw Left() }
+                try Task.checkCancellation()
+                // You may have looked at it for a while.
+                doing("Checking the total")
+                let now = try await shop.bill(at: place)
+                try Task.checkCancellation()
+                guard !now.isSame(as: bill) else { break }
+                (bill, news) = (now, "Something is different at Zepto now.\n")
+            }
+            doing("Placing the order")
+            do { return .due(try await account.order(bill), isNew: true) } catch let no as ZeptoRefused { throw PhoneTrouble("Zepto didn't take the order. \(no)") }
+        }
+    }
+
+    private static func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
+    private static let unclear = PhoneTrouble("I lost Zepto while it took the order, so it may have gone through. Look in the Zepto app, under your orders, before you try again")
 
     func look(_ wish: Order.Basket) async throws -> Came {
         switch wish {
@@ -78,7 +120,7 @@ import Foundation
     }
 
     func show() async throws -> Came {
-        try await asking(leaving: "I didn't look") { shop, place in
+        try await asking(leaving: Came(words: "I didn't look", isDone: false)) { shop, place in
             doing("Looking in your cart")
             let all = try await shop.cart(at: place)
             guard !all.isEmpty else { return Came(words: "The Zepto cart I fill is empty. The one in the Zepto app is another one, and I can't see it.", isDone: false) }
@@ -89,7 +131,7 @@ import Foundation
 
     /// `nil`: everything.
     func remove(_ what: String?) async throws -> Came {
-        try await asking(leaving: "I left your Zepto cart as it was") { shop, place in
+        try await asking(leaving: Came(words: "I left your Zepto cart as it was", isDone: false)) { shop, place in
             doing("Looking in your cart")
             let all = try await shop.cart(at: place)
             guard !all.isEmpty else { return Came(words: "The Zepto cart I fill is empty already. The one in the Zepto app is another one, and I can't see it.", isDone: false) }
@@ -116,20 +158,23 @@ import Foundation
     // MARK: Parts
 
     /// When the login is the trouble, it says where to mend that.
-    private func asking(leaving: String, _ work: (ZeptoShop, ZeptoPlace) async throws -> Came) async throws -> Came {
+    private func asking<T>(leaving: T, _ work: (ZeptoShop, ZeptoPlace) async throws -> T) async throws -> T {
         do { return try await go(leaving: leaving, work) } catch is ZeptoEnded { throw PhoneTrouble("\(account.why). Connect it again in Settings, under Zepto") } catch is ZeptoMayNot { throw PhoneTrouble("\(Self.mayNot). Disconnect Zepto in Settings, and connect it again") }
     }
 
-    private func go(leaving: String, _ work: (ZeptoShop, ZeptoPlace) async throws -> Came) async throws -> Came {
+    private func go<T>(leaving: T, _ work: (ZeptoShop, ZeptoPlace) async throws -> T) async throws -> T {
         do {
             let shop = account.shop
             return try await work(shop, place(shop))
         } catch is Left {
             try Task.checkCancellation()
-            return Came(words: leaving, isDone: false)
+            return leaving
         } catch let ended as ZeptoEnded {
             account.hasEnded(ended.word)
             throw ended
+        } catch is ZeptoUnclear {
+            account.isUnsure()
+            throw Self.unclear
         } catch let error as URLError {
             try Task.checkCancellation()
             throw error.code == .notConnectedToInternet ? Self.offline : PhoneTrouble("I can't reach Zepto right now")

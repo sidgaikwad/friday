@@ -176,8 +176,6 @@ public final class Phone {
     private var options: (question: String, all: [String])?
     /// What you can pick from, each with its own button.
     public var choices: [String] { missing != nil && options?.question == missing ? options?.all ?? [] : [] }
-    /// More for the Zepto cart comes after this in the list.
-    @ObservationIgnored private var hasMoreForZepto = false
     /// Zepto's own page is needed now, and only a screen can show it. The app does that, and then says `zeptoCameBack`.
     public private(set) var connectsZepto = false
     @ObservationIgnored private var connecting: CheckedContinuation<Void, Never>?
@@ -792,7 +790,7 @@ public final class Phone {
 
     /// `isAgain`: with a new login it still wasn't possible, so it doesn't ask for one once more.
     private func fill(_ what: String, _ count: Int, _ said: String, _ id: UUID, isAgain: Bool = false) async throws -> ZeptoErrand.Came? {
-        do { return try await errand(isPart: gathered != nil && hasMoreForZepto).add(what, count) } catch let stuck as ZeptoErrand.Stuck {
+        do { return try await errand.add(what, count) } catch let stuck as ZeptoErrand.Stuck {
             guard gathered == nil else { throw PhoneTrouble("\(stuck)" + (stuck.needsLogin ? ". Connect it again in Settings, under Zepto" : "")) }
             if stuck.needsLogin, !isAgain {
                 switch try await connect("\(stuck)", said, id) {
@@ -919,7 +917,7 @@ public final class Phone {
         case .basket(let wish):
             zepto.look()
             guard zepto.isConnected else { throw PhoneTrouble("\(zepto.why), and I can only see a cart there that I fill myself. Connect it in Settings, under Zepto") }
-            came(try await errand(isPart: false).look(wish))
+            came(try await errand.look(wish))
         case .missing(let question, let whole):
             if gathered != nil { throw PhoneTrouble("\(question) Please say that part again") }
             self.whole = whole
@@ -948,7 +946,6 @@ public final class Phone {
                 continue
             }
             gathered?.all = []
-            hasMoreForZepto = list.waiting.contains { if case .buy = $0.order { true } else { false } }
             do {
                 let order = try await filled(step.order, list.known, list.said)
                 let (place, words) = order.line
@@ -1039,8 +1036,8 @@ public final class Phone {
         return await withCheckedContinuation { choosing = $0 }
     }
 
-    private func errand(isPart: Bool) -> ZeptoErrand {
-        ZeptoErrand(account: zepto, isPart: isPart, doing: { self.show(self.busy($0)) }, pick: { await self.pick($0, $1, $2) }, decide: { await self.decide($0, $1, $2, $3, byHand: $4) })
+    private var errand: ZeptoErrand {
+        ZeptoErrand(account: zepto, doing: { self.show(self.busy($0)) }, pick: { await self.pick($0, $1, $2) }, decide: { await self.decide($0, $1, $2, $3, byHand: $4) })
     }
 
     /// The place of the one you name or tap. `yes`: what a plain yes means.

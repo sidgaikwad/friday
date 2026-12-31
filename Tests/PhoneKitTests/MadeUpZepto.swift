@@ -14,6 +14,10 @@ final class MadeUpZepto: Sendable {
         var sessions: [String: String?] = [:], sells: [[String: Any]] = [], homes = [MadeUpZepto.home("home", "Home")], cart: [String: Int] = [:], tools: [String] = [], queries: [String] = []
         /// Lets go of what is asked for next, as many times as it says. `loses`: it does it, but the answer never comes.
         var trouble: [String: (status: Int, words: String?)] = [:], loses = false, drops = false, dearer = 0, talks = 0
+        /// Paying. `placed`: how often a real order was asked for. `answers`: what it says to that, in place of its usual words.
+        var fee = 3400, ways = "**Available**\nCash on Delivery (COD)\nPay Online (UPI / Cards / Wallets): PAYMENT_LINK\n\n**Unavailable**\nZepto Cash", placed: [String] = [], wants: [[String: Bool]] = [], answers: [String: String]?, losesOrder = false, orderStatus = 200, previews = true
+        /// How long it takes for a real order, in seconds.
+        var waits = 0.0
     }
     static func home(_ id: String, _ label: String, _ line: String = "1 Example Road, Sampletown") -> [String: Any] { ["id": id, "label": label, "addressLine": line] }
     static func thing(_ id: String, _ name: String, _ pack: String, _ price: Int, left: Int? = 9, isAd: Bool = false) -> [String: Any] {
@@ -30,7 +34,10 @@ final class MadeUpZepto: Sendable {
     var cart: [String: Int] { now.withLock { $0.cart } }
     let now = Mutex(Now())
     func set(_ change: @Sendable (inout Now) -> Void) { now.withLock { change(&$0) } }
-    var login: ZeptoLogin { ZeptoLogin(server: URL(string: "https://auth.example.com")!, service: URL(string: "https://mcp.example.com/mcp")!) { [self] in try answer($0) } }
+    var login: ZeptoLogin { ZeptoLogin(server: URL(string: "https://auth.example.com")!, service: URL(string: "https://mcp.example.com/mcp")!) { [self] request in
+        if String(decoding: request.httpBody ?? Data(), as: UTF8.self).contains(#""confirmOrder":true"#), case let long = now.withLock({ $0.waits }), long > 0 { try? await Task.sleep(for: .seconds(long)) }
+        return try answer(request)
+    } }
     var places: [String] { now.withLock { $0.asked.map(\.place) } }
 
     private static func form(_ text: String) -> [String: String] { Dictionary(uniqueKeysWithValues: (URLComponents(string: "?" + text)?.queryItems ?? []).map { ($0.name, $0.value ?? "") }) }
@@ -121,6 +128,21 @@ final class MadeUpZepto: Sendable {
             }
             if now.loses { now.loses = false; throw URLError(.networkConnectionLost) }
             return good(["success": true])
+        case "get_payment_methods": return reply(["content": [["type": "text", "text": now.ways]]])
+        case "create_online_payment_order":
+            guard let isReal = with["confirmOrder"] as? Bool, let id = with["userAddressId"] as? String, id == place, with["riderTip"] as? Int == 0, with["useZeptoCash"] as? Bool == false else { return bad("Bad input") }
+            let things = now.sells.reduce(0) { $0 + ($1["price"] as? Int ?? 0) * (now.cart[$1["productVariantId"] as? String ?? ""] ?? 0) }, total = things + now.fee
+            guard things > 0 else { return bad("Error: Order failed. Reason: CART_NOT_FOUND") }
+            now.wants.append(["confirmOrder": isReal])
+            let address: [String: Any] = ["id": id]
+            guard isReal || !now.previews else { return reply(["content": [["type": "text", "text": "Order preview\n**Amount To Pay: \u{20B9}\(total / 100)**\nConfirmation Required"]], "structuredContent": ["isPreview": true, "deliverable": true, "requiresConfirmation": true, "paymentMethod": "PAYMENT_LINK", "toPayAmount": total, "deliveryAddress": address]]) }
+            if now.orderStatus != 200 { return .init(Data(), now.orderStatus) }
+            if let words = now.answers?["error"] { return bad(words) }
+            now.placed.append("\(now.cart.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key)" }.joined(separator: ", ")), \(total)")
+            now.cart = [:]
+            if now.losesOrder { throw URLError(.timedOut) }
+            if let words = now.answers?["text"] { return reply(["content": [["type": "text", "text": words]]]) }
+            return good(["isPreview": false, "orderId": "01a1a5b5-0000-7000-8000-000000000001", "orderCode": "EX12345", "bill": ["image": "https://cdn.example.com/a.png"], "payment": ["iconUrl": "https://cdn.example.com/pay.png", "link": "https://pay.example.com/z/1"]])
         default: return bad("Unknown tool \(tool)")
         }
     }

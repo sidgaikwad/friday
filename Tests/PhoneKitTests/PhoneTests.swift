@@ -1183,7 +1183,7 @@ extension Stage {
     one.ears.says = ["yes"]
     let turn = await one.answer("add a Monster Pipeline Punch can to my Zepto cart")
     #expect(one.mouth.said.first == "Monster Pipeline Punch, 350 ml, ₹110. Shall I add it?")
-    #expect(turn?.ending == .done && turn?.answer.hasPrefix("Added Monster Pipeline Punch, 350 ml, ₹110. 1 thing is in the cart now") == true && one.zepto.cart == ["can": 1])
+    #expect(turn?.ending == .done && turn?.answer.hasPrefix("Added Monster Pipeline Punch, 350 ml, ₹110.") == true && one.zepto.cart == ["can": 1])
     // Nothing else came up, and no AI was asked.
     #expect(one.hands.opened.isEmpty && one.phone.spending.isEmpty && one.phone.agreeing == nil)
     // Typed and tapped.
@@ -1253,7 +1253,7 @@ extension Stage {
     one.connectZepto()
     one.ears.says = ["yes", "yes"]
     let turn = await one.answer("add milk and Monster to my Zepto cart")
-    #expect(turn?.answer == "Added Toned Milk, 500 ml, ₹30. Added Monster Pipeline Punch, 350 ml, ₹110. 2 things are in the cart now, for ₹140 before fees. The Zepto app doesn't show this cart, and I can't order or pay yet." && one.zepto.cart == ["milk": 1, "can": 1])
+    #expect(turn?.answer == "Added Toned Milk, 500 ml, ₹30. Added Monster Pipeline Punch, 350 ml, ₹110." && one.zepto.cart == ["milk": 1, "can": 1])
     // An AI plans it, and still you are asked.
     let brain = PlanBrain([#"{"do":[{"act":"cart","in":"Zepto","what":"Toned Milk","count":2}]}"#]), two = Stage(plans: brain)
     two.connectZepto()
