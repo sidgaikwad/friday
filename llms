@@ -1,5 +1,6 @@
 #!/bin/sh
-# Puts all the docs into docs/llms.txt, plain text for AI tools: ./llms
+# Puts all the docs into docs/llms.txt, plain text for AI tools, and makes the pages of the website from them: ./llms
+# The website part needs bun, and is left out without it.
 # ./llms --check only says whether it still matches.
 set -eu
 cd "$(dirname "$0")"
@@ -8,8 +9,8 @@ trap 'rm -f "$new"' EXIT
 {
   echo "# Friday"
   echo
-  echo "> A voice assistant for the Mac. An AI writes the plan once, plain code carries it out and proves every step, and what worked is repeated with no AI. Version $(cat VERSION), early: see \"Tested\" for what was really tried. MIT licence."
-  for page in start iphone how-it-works compared safety privacy keys help tested; do
+  echo "> A personal AI agent for the Mac, and an early one for the iPhone. An AI writes the plan once, plain code carries it out and proves every step, and what worked is repeated with no AI. Version $(cat VERSION), early: see \"Tested\" for what was really tried. MIT licence."
+  for page in answers start say iphone how-it-works compared safety privacy keys help tested; do
     printf '\n\n---\n<!-- docs/%s.md -->\n\n' "$page"
     cat "docs/$page.md"
   done
@@ -18,4 +19,7 @@ if [ "${1:-}" = --check ]; then
   cmp -s "$new" docs/llms.txt || { echo "docs/llms.txt is old. Run ./llms" >&2; exit 1; }
 else
   cp "$new" docs/llms.txt
+fi
+if command -v bun > /dev/null && [ -f site/new/tools/docs.js ]; then
+  bun site/new/tools/docs.js "$@"
 fi

@@ -72,7 +72,7 @@ Assistants like Skydive and Freefall are built around a loop: look at the screen
 | What the AI gets | live video of your whole screen | your screen as pictures, and button names | **your words and button names** ³ |
 | How it knows a step worked | the AI watches | checks after each step | **plain code proves what the step promised** |
 | What it may do | safety checks look for danger | allowed unless it looks risky | **refused unless your own words allow it** |
-| Open source | not stated | yes, MIT | yes, MIT; not public yet |
+| Open source | not stated | yes, MIT | yes, MIT |
 | Runs on | macOS 26, Windows | macOS, Windows and Linux previews | macOS 15 |
 
 <sub>¹ OpenAI doesn't mention a way to repeat a task without the model. ² Freefall's engine can hold named routines, but its Mac app doesn't use them in 0.4.0. ³ One picture of one window when you ask about your screen, and a covered one if it is stuck. Both only if you gave the permission. Sources and dates: [Compared](docs/compared.md).</sub>
@@ -173,13 +173,15 @@ More in [Safety](docs/safety.md) and [What leaves your Mac](docs/privacy.md).
 
 | | |
 |---|---|
+| [Short answers](docs/answers.md) | What people ask first |
 | [Start](docs/start.md) | Install, set up, first tasks, the voice |
+| [What you can say](docs/say.md) | Sentences to try, and how sure each one is |
 | [Friday on your iPhone](docs/iphone.md) | What it can do there, how to put it on, and how to connect your Mac |
 | [How it works](docs/how-it-works.md) | Friday's design, from the big parts down to each step |
 | [Compared](docs/compared.md) | How Skydive, Freefall and Friday are built, with diagrams |
 | [Safety](docs/safety.md) | What it asks, what it refuses, how to stop it |
 | [What leaves your Mac](docs/privacy.md) | What goes to which company, and what never does |
-| [Your own keys](docs/keys.md) | Every service, and what each key adds |
+| [Brain and keys](docs/keys.md) | Your Claude or ChatGPT plan, or your own key |
 | [When it doesn't work](docs/help.md) | The usual problems and what to do |
 | [Tested](docs/tested.md) | Every number we have |
 | [Checklist](docs/CHECKLIST.md) and [plan](docs/PLAN.md) | What is built, what is next, and why |

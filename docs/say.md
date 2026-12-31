@@ -1,0 +1,69 @@
+# What you can say
+
+Use your own words. These are examples, not commands to learn. **Tried?** says how far each one really is.
+
+## Small things, never with AI
+
+| Say or type | What happens | Tried? |
+|---|---|---|
+| "open YouTube" | The website, in your browser | Yes, in Chrome |
+| "search Google for pasta recipes" | The results, in your browser. "Search YouTube for" works too | Yes, in Chrome |
+| "new tab" | Also "next tab" and "previous tab" | Yes, in Chrome |
+| "scroll down" | Also "go to the top", "zoom in", "go back" and "reload" | Not checked yet: it was sent, but nobody watched the page |
+| "how is my Mac doing?" | Memory, processor, battery and disk, in one sentence | Only in tests |
+
+## Notes, sums and messages
+
+The first time, the AI writes the plan. After that, Friday does the same thing with other words and no AI.
+
+| Say or type | What happens | Tried? |
+|---|---|---|
+| "make a note: buy milk" | A new note in Notes. It never changes one you already have | Yes, in the real app |
+| "what is 48 times 12?" | It presses the buttons in Calculator and tells you the answer | Yes, in the real app |
+| "whatsapp myself: buy milk" | It writes in the chat with yourself, asks, and sends after your yes | Yes, in the real app |
+| "tell Ben on WhatsApp that I'm running late" | It finds the one chat called Ben, writes it and asks. If there are two Bens, it stops and says so | Only in a pretend WhatsApp |
+
+## Questions
+
+| Say or type | What happens | Tried? |
+|---|---|---|
+| "why is the sky blue?" | An answer. No app opens | Yes, with the real AI |
+| "what should I fill here?" | With a form in front of you. It looks at that window once, and answers. It needs **Screen Recording** | Only in parts: each worked, but not from start to end |
+| "what does this error mean?" | The same, for whatever is on your screen | Only in parts: each worked, but not from start to end |
+
+## Any other app
+
+| Say or type | What happens | Tried? |
+|---|---|---|
+| "in Reminders, add buy bread" | It finds its way in an app it was never prepared for. There it never sends, deletes or pays | Yes, one task each in five apps |
+| "find a flight to Paris, put it in my calendar and make a note" | Several apps, one after the other. It asks for what is missing | Only in made-up apps |
+| "tell Claude Code to fix the login page" | A new Claude Code session that starts with your words | Not checked yet |
+
+## While it works
+
+| Say or do | What happens |
+|---|---|
+| "send" or "no" | When it asks before sending. After "send" you have two seconds to say "stop" |
+| Just the answer | When something is missing: "Monday", "from Mumbai" |
+| "never mind" | It leaves the question |
+| Press Esc twice | It stops, always and in every app |
+
+Deleting, paying and signing in need a press on the button. Your voice can't do those.
+
+## On your iPhone
+
+You build the iPhone app yourself for now: [Friday on your iPhone](iphone.md).
+
+| Say or type | What happens | Tried? |
+|---|---|---|
+| "set a timer for 10 minutes" | It starts, and it rings. It needs iOS 26 | Yes, on an iPhone 13 |
+| "open WhatsApp" | It opens | Yes, on an iPhone 13 |
+| "WhatsApp Mum saying hi" | It writes the message. **You press send** | Yes, on an iPhone 13, in the own chat |
+| "remind me to call the bank tomorrow at 9" | A reminder. It checks that it is there, and you can undo it | Only in the simulator |
+| "what's 18 percent of 2450?" | The answer, with no AI | Only in the simulator |
+| "what does this letter want from me?" | With a photo of it | Only in the simulator |
+| "on my Mac, make a note: buy milk" | Your Mac does it, and asks on your iPhone | Not to the end yet |
+
+## If it doesn't understand
+
+Say the app too: "in Reminders, add buy milk". Say names the way the app shows them. More in [When it doesn't work](help.md).
