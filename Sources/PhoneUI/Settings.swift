@@ -453,7 +453,7 @@ struct PrivacyPage: View {
     var body: some View {
         Page(name: "Privacy") {
             Section("Stays on this iPhone") { Text("Your voice, your reminders, your calendar, your contacts, and what I did for you."); Text("With Apple as who answers, your questions too.") }
-            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, to your own Mac, or to the Claude app if you picked that."); Text("What you ask me to find in an app or on a website, such as YouTube or Zepto, goes there, as if you had typed it.") }
+            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, to your own Mac, or to the Claude app if you picked that."); Text("What you ask me to find in an app or on a website, such as YouTube or Zepto, goes there, as if you had typed it."); Text("If you connect Zepto, you log in on its own page. I keep the key in this iPhone's Keychain and send it only to Zepto.") }
             if let sent = phone.lastSent { Section { DisclosureGroup("See exactly what was sent last") { Text(sent).font(.caption.monospaced()).textSelection(.enabled) } } }
             Section { Toggle("Keep a history", isOn: $phone.settings.keepsHistory); Button("Delete the history", role: .destructive) { isSure = true }.disabled(phone.history.isEmpty) }
         }
