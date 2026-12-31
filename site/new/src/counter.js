@@ -1,0 +1,2 @@
+// Written by tools/render/counter.py. The kitchen counter, for the task on the iPhone alone: how far the picture goes to the left, right, up and down of the iPhone, where its screen is, and the part with the iPhone in it.
+export const counter = {"wide":{"box":[4.3,2.7,1.95,1.55],"phone":[[-0.36001,-0.81171],[0.37235,-0.80903],[0.35921,0.79183],[-0.37866,0.78358]],"leans":[-1.2981,-0.9907,3.9963,2.5389]},"tall":{"box":[1.75,1.45,2.0,2.2],"phone":[[-0.36001,-0.81171],[0.37235,-0.80903],[0.35921,0.79183],[-0.37866,0.78358]],"leans":[-1.2981,-1.0327,2.7462,3.2308]}};
