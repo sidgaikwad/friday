@@ -59,7 +59,7 @@ export const acts = [
       step("browser", "web", "Read the form once more", "All 3 are right", async w => { for (const k of ["name", "phone", "why"]) { w.web.find(k).classList.add("good"); await w.nap(140); } }),
       ask("Book this?", { text: w => `Check-up at Bright Street Dental, ${long(visit(w).slice(0, 3))} at ${at(w)}`, yes: "Book", key: "book", no: { skip: 99, words: "Nothing was booked" } }),
       step("browser", "web", "Press Book, once", "The page changed", async w => { await w.touch(w.web.find("press")); w.web.go("brightstreet.example/done", "booked", `${long(visit(w).slice(0, 3))}, ${visit(w).startsWith("Wed") ? 10 : 11} March, ${at(w)}`); }),
-      step("browser", "web", "Read the confirmation", w => `It says ${at(w)}`, async w => { await w.touch(w.web.find("when"), { press: false }); }),
+      step("browser", "web", "Read the confirmation", w => `It says ${at(w)}`, async w => { await w.touch(w.web.find("tick"), { press: false }); }),
       step("calendar", "cal", "Put it in your calendar", w => visit(w), async w => { const t = hours(at(w)); await w.touch(w.cal.add(day(w), t, t + 1, "Dentist", "red")); }),
       step("reminders", "todo", "Remind you when to leave", w => `At ${leave(w)}`, async w => { await w.touch(w.todo.add("Leave for the dentist", `${long(visit(w).slice(0, 3))}, ${leave(w)}`)); }),
       step("maps", "phone", "Get the way there", "18 minutes on foot", async w => { w.phone.open("maps"); w.phone.map("clinic"); await w.nap(500); await w.touch(w.phone.save); await w.phone.fill(w, "18 min on foot"); }),
