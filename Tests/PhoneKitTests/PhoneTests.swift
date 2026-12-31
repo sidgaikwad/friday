@@ -871,8 +871,7 @@ private let trip = """
             questions.phoneCame()
         }
     }
-    func hangUp() { line?.close(); line = nil }
-    func close() { hangUp(); host?.close() }
+    func close() { line?.close(); host?.close(); (line, host) = (nil, nil) }
 
     func send(within seconds: Double = 30) -> Task<Bool, Never> { Task { await questions.agree("Send this to Sam?", message: "Hi", yes: "Send", byHand: false, within: seconds) } }
     func list() -> Task<String?, Never> { Task { await questions.words("Which list?") } }
@@ -1060,11 +1059,12 @@ private let trip = """
     let send = desk.send()
     try one.phone.pair(desk.pairing.code)
     await one.until { one.phone.agreeing != nil }
-    // The line breaks, and with it the question. An answer would get nowhere.
-    desk.hangUp()
+    // The Mac is out of reach, and with it the question. An answer would get nowhere.
+    desk.close()
     await one.until { one.phone.agreeing == nil }
     #expect(one.phone.star == .hidden && desk.questions.waitsForYes)
-    // It calls again by itself.
+    // It calls again by itself, until the Mac is back.
+    one.phone.macPort = try await desk.open()
     await one.until { one.phone.agreeing != nil }
     one.phone.agree(true)
     #expect(await send.value)
