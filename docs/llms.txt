@@ -72,6 +72,8 @@ If you typed, it listens too, without a sound: moving bars show it. If you say n
 
 An unclear answer is asked again, and no answer means no.
 
+**If you connected your iPhone,** it asks there too, and the first answer counts. Friday must be open there, or listening behind other apps: [what comes when](iphone.md#when-your-mac-asks-you-something).
+
 ## The voice
 
 Pick these in **Voice**. All of them run on your Mac.
@@ -226,8 +228,34 @@ You need Xcode (free, from the App Store) and an iPhone with iOS 18 or later. Ti
 
 - Both must be on the same Wi-Fi, or close to each other. The Mac must be awake, with Friday open.
 - The code holds a secret that only these two have. The line between them is encrypted with it, and no server is in between.
-- Before a message is sent, or anything risky, the question comes to your iPhone and to the Mac. No answer means no.
+- Before a message is sent, or anything risky, the question comes to your iPhone and to the Mac, wherever you started the task. See below.
 - A locked Mac presses nothing. It only answers questions.
+
+## When your Mac asks you something
+
+You start a task on the Mac and walk to the kitchen. "Send this to Maya?" is then on the Mac and on your iPhone. So is the question when a word is missing, such as "Where are you flying from?".
+
+- **The first answer counts,** from either one. The question then closes on the other. A second answer does nothing.
+- **No answer means no,** after the same time on both: 30 seconds, or what you chose on the Mac in **Safety**.
+- The Mac reads the question out. The iPhone only makes a short sound, because two voices at once would hear each other. Press the button, type, or tap the star and say it.
+- If you are in the middle of something on the iPhone, that comes first. The Mac's question comes up after it.
+- How the task went is then shown on the Mac, not on the iPhone.
+
+**Where the iPhone can show it:**
+
+| Friday on your iPhone is | What you get |
+|---|---|
+| open | The whole question, with its buttons |
+| behind another app, with **Also in other apps, and locked** on | The pill, for some seconds, with ✕ and **Send**. A long message only fits in Friday itself, so open it. With the star over other apps turned off, a note says "Your Mac asks you something" |
+| the same, and the iPhone is locked | Only that there is a question, without its words. Unlock it to say yes. This needs a passcode on the iPhone |
+| behind another app or locked, without that switch | **Nothing** |
+| closed (swiped away, or not opened since a restart) | **Nothing** |
+
+The last two are a limit of iOS: it stops an app that isn't in use, and [its connection ends with that](https://developer.apple.com/forums/thread/91625). Waking it up takes Apple's push service, and so a server that hears about your questions. Friday has none. If you open Friday before the time is over, the question is there.
+
+If the iPhone is out of reach, the Mac asks alone, as before. Both apps must be new enough: an older one on the iPhone doesn't show these questions.
+
+This was tried in tests and in the simulator, not yet on a real iPhone: [Tested](tested.md#the-iphone-app).
 
 
 ---
@@ -633,6 +661,8 @@ Before it presses anything that **sends, deletes, pays or signs in**, Friday sto
 
 - No answer means no. It waits 30 seconds, or as long as you choose in **Safety**.
 - One yes is for one press. If the screen changes while you decide, the yes no longer counts.
+- If you connected your iPhone, it asks there too. The first answer counts, and a later one does nothing. [What the iPhone can show, and when](iphone.md#when-your-mac-asks-you-something)
+- A locked iPhone can only say no. If the Mac is locked, a yes from the iPhone doesn't count for a task you started on the Mac.
 - The question is made from what is on the screen, not from what the AI says about it.
 - It can't be turned off.
 
@@ -693,6 +723,7 @@ Friday has no server and no account, and it reports nothing to us. Things go out
 | A voice from ElevenLabs or Hugging Face | ElevenLabs, or Hugging Face and fal.ai | What Friday says. Not your voice |
 | "Open YouTube", "search for..." | that website, in your browser | As if you had typed it |
 | Downloading a voice model | Hugging Face | A normal download |
+| Friday asks you something, and your iPhone is connected | your iPhone, over an encrypted line with no server in between | The question, **with the name and the message in it,** also for a task you started on the Mac. To stop it, turn off **iPhone > Take requests from my iPhone** |
 
 What each company keeps, and for how long, is in its own terms.
 
@@ -708,7 +739,7 @@ What each company keeps, and for how long, is in its own terms.
 
 Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stays open there too: what isn't meant for Friday is turned into words on the iPhone and forgotten at once. **Settings > Privacy** shows exactly what was sent last. Contacts are only read to find the person you name.
 
-**The star over other apps** shows what Friday heard and answered, so somebody next to you can read it. On the Lock Screen it shows no words, but an answer from just before you locked the iPhone may stay for some seconds. You can turn it off in **Settings > Voice**.
+**The star over other apps** shows what Friday heard and answered, so somebody next to you can read it. Questions from your Mac come up there too, with the name and the message. On the Lock Screen it shows no words, but an answer from just before you locked the iPhone may stay for some seconds. An iPhone without a passcode never tells Friday that it is locked, so there the words do show. You can turn it off in **Settings > Voice**.
 
 **Vocal Shortcuts** belong to iOS, not to Friday. If you set one up, Apple's software listens for the phrase, [on the iPhone](https://support.apple.com/guide/iphone/use-vocal-shortcuts-iph7f242ea2c/ios). Friday's microphone only starts after it.
 
