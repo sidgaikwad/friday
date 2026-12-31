@@ -94,6 +94,11 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 - On a real iPhone 13, with Friday closed, through the iPhone's Vocal Shortcuts: "Hey Friday" started it, and "open WhatsApp" opened WhatsApp without a tap. Apple's own sign and Friday's pill came up at the same time. The pill waits now, seen only in the simulator so far
 - What a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
 - The Claude app through a shortcut: in the simulator, which has no Claude app, the question reached a stand-in shortcut, and a missing shortcut was explained. An answer never came back there, because Apple's shortcut runner crashed twice at that point. On a real iPhone 13 (iOS 27.3) it answered three times, on 30 December 2026
+- A question from a task that was started on the Mac, on 31 December 2026. **Only in tests and in the simulator:**
+  - Tests: answered on the iPhone, answered on the Mac, nobody answers in time, the line breaks and comes back. For two answers at the same moment, 24 rounds: one counted each time, never both. All 86 tests of the line and the iPhone ran 18 more times without a failure
+  - Simulator (iPhone 13, iOS 26.5), once each, with a stand-in for the Mac that uses the same line and the same questions: "Send" pressed on the iPhone counted. Answered on the Mac, the iPhone said so and closed the question. With no answer, both left it. Friday left and opened again in time: the question was back. Over another app the pill came up, and **Send** there counted. For that one, silence was played in place of the microphone
+  - The Mac app itself, without an iPhone: 10 of 10 ways to answer went as they should
+  - Not tried: a real iPhone, the real Mac app together with an iPhone, a whole task, the Dynamic Island, and the note. That a locked iPhone hides the words is only proven by a test, because the simulator has no passcode
 - Zepto: only in tests, with made-up hands, that 16 ways to say it become the right search link. On a real iPhone, such a link, tapped once in WhatsApp on 31 December 2026, opened the Zepto app on the search, with the right can in it. Later that day, saying it to Friday on that iPhone opened the Zepto app on the search too, once. As built, nothing was added to the cart
 - Connecting Zepto: on a real iPhone, with the real Zepto, once, on 31 December 2026. After the login, Friday said "Connected", which it only says when Zepto has accepted the key. The rest only with a made-up Zepto, in tests and in the iPhone simulator. The login page came back to Friday by itself, also after 40 seconds on the Home Screen. Checking, disconnecting and closing the page halfway worked too. **Not tried with the real Zepto:** a key that got old, and disconnecting
 - Not tried: on that iPhone, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
@@ -111,7 +116,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 ## Running it yourself
 
 ```bash
-./test                 # 327 tests: no network, no key, nothing is pressed
+./test                 # 459 tests: no network, no key, nothing is pressed
 ./practice             # the pretend chat app, in the Terminal
 ./friday sums          # 10 sums with Calculator's real buttons
 ./friday notes-ten     # 10 test notes; you delete them after

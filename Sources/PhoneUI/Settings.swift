@@ -352,7 +352,7 @@ struct MacPage: View {
                     LabeledContent(pairing.mac) { state }
                     if phone.mac == .away { Button("Look for it again") { phone.callMac() } }
                     Button("Forget this Mac", role: .destructive) { phone.forgetMac() }
-                } footer: { Foot { Text("Say \u{201C}On my Mac, make a note: call the bank\u{201D}. I ask you here before anything is sent or deleted there. Your Mac must be awake and unlocked, with Friday open.") } }
+                } footer: { Foot { Text("Say \u{201C}On my Mac, make a note: call the bank\u{201D}. I ask you here before anything is sent or deleted there, also if you started it on the Mac. For that, Friday must be open here, or listen in other apps. Your Mac must be awake and unlocked, with Friday open.") } }
             } else {
                 Section {
                     Step(1, "Open Friday on your Mac")

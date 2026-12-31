@@ -15,6 +15,7 @@ Friday has no server and no account, and it reports nothing to us. Things go out
 | A voice from ElevenLabs or Hugging Face | ElevenLabs, or Hugging Face and fal.ai | What Friday says. Not your voice |
 | "Open YouTube", "search for..." | that website, in your browser | As if you had typed it |
 | Downloading a voice model | Hugging Face | A normal download |
+| Friday asks you something, and your iPhone is connected | your iPhone, over an encrypted line with no server in between | The question, **with the name and the message in it,** also for a task you started on the Mac. To stop it, turn off **iPhone > Take requests from my iPhone** |
 
 What each company keeps, and for how long, is in its own terms.
 
@@ -32,7 +33,7 @@ What each company keeps, and for how long, is in its own terms.
 
 Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stays open there too: what isn't meant for Friday is turned into words on the iPhone and forgotten at once. **Settings > Privacy** shows exactly what was sent last. Contacts are only read to find the person you name.
 
-**The star over other apps** shows what Friday heard and answered, so somebody next to you can read it. On the Lock Screen it shows no words, but an answer from just before you locked the iPhone may stay for some seconds. You can turn it off in **Settings > Voice**.
+**The star over other apps** shows what Friday heard and answered, so somebody next to you can read it. Questions from your Mac come up there too, with the name and the message. On the Lock Screen it shows no words, but an answer from just before you locked the iPhone may stay for some seconds. An iPhone without a passcode never tells Friday that it is locked, so there the words do show. You can turn it off in **Settings > Voice**.
 
 **Vocal Shortcuts** belong to iOS, not to Friday. If you set one up, Apple's software listens for the phrase, [on the iPhone](https://support.apple.com/guide/iphone/use-vocal-shortcuts-iph7f242ea2c/ios). Friday's microphone only starts after it.
 

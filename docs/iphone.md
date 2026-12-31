@@ -131,5 +131,31 @@ You need Xcode (free, from the App Store) and an iPhone with iOS 18 or later. Ti
 
 - Both must be on the same Wi-Fi, or close to each other. The Mac must be awake, with Friday open.
 - The code holds a secret that only these two have. The line between them is encrypted with it, and no server is in between.
-- Before a message is sent, or anything risky, the question comes to your iPhone and to the Mac. No answer means no.
+- Before a message is sent, or anything risky, the question comes to your iPhone and to the Mac, wherever you started the task. See below.
 - A locked Mac presses nothing. It only answers questions.
+
+## When your Mac asks you something
+
+You start a task on the Mac and walk to the kitchen. "Send this to Maya?" is then on the Mac and on your iPhone. So is the question when a word is missing, such as "Where are you flying from?".
+
+- **The first answer counts,** from either one. The question then closes on the other. A second answer does nothing.
+- **No answer means no,** after the same time on both: 30 seconds, or what you chose on the Mac in **Safety**.
+- The Mac reads the question out. The iPhone only makes a short sound, because two voices at once would hear each other. Press the button, type, or tap the star and say it.
+- If you are in the middle of something on the iPhone, that comes first. The Mac's question comes up after it.
+- How the task went is then shown on the Mac, not on the iPhone.
+
+**Where the iPhone can show it:**
+
+| Friday on your iPhone is | What you get |
+|---|---|
+| open | The whole question, with its buttons |
+| behind another app, with **Also in other apps, and locked** on | The pill, for some seconds, with ✕ and **Send**. A long message only fits in Friday itself, so open it. With the star over other apps turned off, a note says "Your Mac asks you something" |
+| the same, and the iPhone is locked | Only that there is a question, without its words. Unlock it to say yes. This needs a passcode on the iPhone |
+| behind another app or locked, without that switch | **Nothing** |
+| closed (swiped away, or not opened since a restart) | **Nothing** |
+
+The last two are a limit of iOS: it stops an app that isn't in use, and [its connection ends with that](https://developer.apple.com/forums/thread/91625). Waking it up takes Apple's push service, and so a server that hears about your questions. Friday has none. If you open Friday before the time is over, the question is there.
+
+If the iPhone is out of reach, the Mac asks alone, as before. Both apps must be new enough: an older one on the iPhone doesn't show these questions.
+
+This was tried in tests and in the simulator, not yet on a real iPhone: [Tested](tested.md#the-iphone-app).
