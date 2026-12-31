@@ -1,82 +1,8 @@
 import Brains
-import CryptoKit
 import Foundation
 import Network
-import Synchronization
 import Testing
 @testable import PhoneKit
-
-/// A made-up Zepto. It is as strict as the real one says it is, and never on a network.
-private final class MadeUpZepto: Sendable {
-    struct Now {
-        var asked: [(place: String, body: String)] = [], clients: [String: String] = [:], codes: [String: (client: String, back: String, challenge: String)] = [:]
-        var good: Set<String> = [], refresh: Set<String> = [], count = 0
-        var scope = "tools:read", lasts = 3600, registers = 201, shop = 200, isGone = false, tokenHost = "auth.example.com"
-    }
-    let now = Mutex(Now())
-    func set(_ change: @Sendable (inout Now) -> Void) { now.withLock { change(&$0) } }
-    var login: ZeptoLogin { ZeptoLogin(server: URL(string: "https://auth.example.com")!, service: URL(string: "https://mcp.example.com/mcp")!) { [self] in try answer($0) } }
-    var places: [String] { now.withLock { $0.asked.map(\.place) } }
-
-    private static func form(_ text: String) -> [String: String] { Dictionary(uniqueKeysWithValues: (URLComponents(string: "?" + text)?.queryItems ?? []).map { ($0.name, $0.value ?? "") }) }
-
-    private func answer(_ request: URLRequest) throws -> (data: Data, status: Int) {
-        try now.withLock { now in
-            if now.isGone { throw URLError(.notConnectedToInternet) }
-            let path = request.url!.path(), body = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
-            now.asked.append((path, body))
-            func reply(_ fields: [String: Any], _ status: Int = 200) -> (data: Data, status: Int) { (try! JSONSerialization.data(withJSONObject: fields), status) }
-            func keys() -> (data: Data, status: Int) {
-                now.count += 1
-                let (access, refresh) = ("access-\(now.count)", "refresh-\(now.count)")
-                now.good.insert(access); now.refresh.insert(refresh)
-                return reply(["access_token": access, "refresh_token": refresh, "token_type": "Bearer", "expires_in": now.lasts, "scope": now.scope])
-            }
-            switch path {
-            case "/.well-known/oauth-authorization-server":
-                let here = "https://auth.example.com"
-                return reply(["issuer": here, "registration_endpoint": here + "/register", "authorization_endpoint": here + "/authorize", "token_endpoint": "https://\(now.tokenHost)/token", "revocation_endpoint": here + "/revoke"])
-            case "/register":
-                // The real one has a firewall that turns away numbers like this.
-                guard now.registers < 300, !body.contains("127.0.0.1"), let all = try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any], let back = (all["redirect_uris"] as? [String])?.first, back.hasPrefix("http://localhost") else { return (Data("<html>403</html>".utf8), now.registers < 300 ? 403 : now.registers) }
-                now.clients["client-1"] = back
-                return reply(["client_id": "client-1"], now.registers)
-            case "/token":
-                let form = Self.form(body)
-                guard form["resource"] == "https://mcp.example.com", let client = form["client_id"], now.clients[client] != nil else { return reply(["error": "invalid_client"], 401) }
-                if form["grant_type"] == "refresh_token" { return now.refresh.remove(form["refresh_token"] ?? "") == nil ? reply(["error": "invalid_grant"], 400) : keys() }
-                let secret = ZeptoLogin.plain(Data(SHA256.hash(data: Data((form["code_verifier"] ?? "").utf8))))
-                guard let code = now.codes.removeValue(forKey: form["code"] ?? ""), code.client == client, code.back == form["redirect_uri"], code.challenge == secret else { return reply(["error": "invalid_grant"], 400) }
-                return keys()
-            case "/revoke":
-                (now.good, now.refresh) = ([], [])
-                return (Data(), 200)
-            case "/mcp":
-                let access = request.value(forHTTPHeaderField: "Authorization")?.replacing("Bearer ", with: "") ?? ""
-                return now.good.contains(access) ? (Data(), now.shop) : reply(["error": "unauthorized"], 401)
-            default: return (Data(), 404)
-            }
-        }
-    }
-
-    /// You, on Zepto's page: your number, the code, and yes. Gives the address the page goes on to.
-    func loggedIn(on page: URL) throws -> URL {
-        let asked = Self.form(page.query(percentEncoded: true) ?? "")
-        try #require(page.host() == "auth.example.com" && page.path() == "/authorize" && asked["code_challenge_method"] == "S256" && asked["response_type"] == "code" && asked["scope"] == "tools:read")
-        let client = try #require(asked["client_id"]), back = try #require(asked["redirect_uri"]), challenge = try #require(asked["code_challenge"]), state = try #require(asked["state"])
-        return try now.withLock {
-            try #require($0.clients[client] == back)
-            $0.codes["code-1"] = (client, back, challenge)
-            return URL(string: "\(back)?code=code-1&state=\(state)&iss=https%3A%2F%2Fauth.example.com")!
-        }
-    }
-}
-
-private final class Safe: Sendable {
-    let all = Mutex<[String: String]>([:])
-    var vault: Phone.Vault { .init(read: { key in self.all.withLock { $0[key] } }, save: { value, key in self.all.withLock { $0[key] = value } }, forget: { key in self.all.withLock { $0[key] = nil } }) }
-    var key: ZeptoKey? { all.withLock { $0["zepto"] }.flatMap { try? JSONDecoder().decode(ZeptoKey.self, from: Data($0.utf8)) } }
-}
 
 /// What the browser does with the address: it asks, and doesn't follow a `friday-login://`.
 private final class Browser: NSObject, URLSessionTaskDelegate {
@@ -90,7 +16,7 @@ private final class Browser: NSObject, URLSessionTaskDelegate {
 }
 
 @MainActor private struct Stage {
-    let zepto = MadeUpZepto(), safe = Safe(), account: ZeptoAccount
+    let zepto = MadeUpZepto(), safe = ZeptoSafe(), account: ZeptoAccount
     init() { account = ZeptoAccount(safe.vault, zepto.login) }
     func connect() async { await account.connect { [zepto] page in _ = try await Browser.open(zepto.loggedIn(on: page)) } }
 }
@@ -104,9 +30,9 @@ private final class Browser: NSObject, URLSessionTaskDelegate {
     #expect(back?.status == 302 && back?.next == "friday-login://done")
     #expect(one.safe.key?.access == "access-1" && one.safe.key?.refresh == "refresh-1" && one.safe.key?.client == "client-1")
     #expect(one.zepto.places == ["/.well-known/oauth-authorization-server", "/register", "/.well-known/oauth-authorization-server", "/token", "/mcp"])
-    // It asks for reading only, and only says hello with the key.
+    // It asks for no more than a cart needs, and only says hello with the key.
     let asked = one.zepto.now.withLock { $0.asked }
-    #expect(asked[1].body.contains(#""scope":"tools:read""#) && asked[1].body.contains(#""token_endpoint_auth_method":"none""#) && asked[4].body.contains("initialize") && !asked[4].body.contains("tools"))
+    #expect(asked[1].body.contains(#""scope":"tools:read tools:write""#) && asked[1].body.contains(#""token_endpoint_auth_method":"none""#) && asked[4].body.contains("initialize") && !asked[4].body.contains("tools"))
     // The Keychain takes no spaces.
     #expect(one.safe.all.withLock { $0["zepto"] }?.allSatisfy { $0.isASCII && !$0.isWhitespace } == true)
     #expect(ZeptoAccount(one.safe.vault, one.zepto.login).isConnected)
