@@ -22,9 +22,14 @@ struct PhoneList {
     let isLong: Bool
     var date = Date.now
 
+    /// Something was to go in the Zepto cart, something did, and what didn't, with the reason.
+    let fillsCart: Bool
+    var isFilled = false, lacks: [String] = []
+
     init(_ orders: [Order], numbers: [Int] = [], first: String? = nil, lost: Int = 0, said: String, turn: UUID) {
         (self.turn, self.said, self.lost) = (turn, said, lost)
         waiting = orders.enumerated().map { Step(number: numbers.isEmpty ? $0 + 1 : numbers[$0], order: $1) }
+        fillsCart = orders.contains(where: \.fillsCart)
         // Paying comes once, after everything is in the cart.
         if orders.contains(where: { $0.fillsCart || $0 == .basket(.pay) }) {
             waiting.removeAll { $0.order == .basket(.pay) }

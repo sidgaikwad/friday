@@ -756,11 +756,11 @@ public final class Phone {
         return isJust || zepto.isConnected ? Order.atZepto(said, isJust: isJust) : nil
     }
 
-    /// From the cart to Zepto's page for paying. `added`: what just went in. The order needs your press, and on that page everything is yours to do.
-    private func pay(_ id: UUID, after added: String? = nil) async throws {
+    /// From the cart to Zepto's page for paying. `added`: what just went in, with `isFresh` in a list. `missed`: what should be in it, too, but isn't. The order needs your press, and on that page everything is yours to do.
+    private func pay(_ id: UUID, after added: String? = nil, isFresh: Bool = false, without missed: [String] = []) async throws {
         let first = added.map { $0 + " " } ?? ""
         do {
-            guard case .due(let due, let isNew) = try await errand.pay(isFresh: added != nil) else {
+            guard case .due(let due, let isNew) = try await errand.pay(isFresh: isFresh || added != nil, without: missed) else {
                 return end(id, "\(first)Nothing is ordered, and it stays in the cart. Say \u{201C}pay for my Zepto cart\u{201D} when you want it.", added == nil ? .answered : .done)
             }
             let number = due.number.flatMap { $0.count <= 16 ? " \($0)" : nil } ?? "", what = "\(first)\(isNew ? "The order\(number) is placed" : "That order\(number) is waiting"), \(ZeptoThing.rupees(due.total)) to pay."
@@ -987,14 +987,13 @@ public final class Phone {
         func update() { if list.isLong { change(id) { $0.list = list.lines } } }
         gathered = (id, [])
         update()
-        var isFilled = !list.waiting.contains { $0.order.fillsCart }
         while let step = list.next(hasLeft: hasLeft) {
             if let gone = step.order.needs.first(where: { list.known[$0] == nil }) {
                 list.mark(step.number, .left, "It needs step \((list.lines.firstIndex { $0.id == gone } ?? 0) + 1)")
                 update()
                 continue
             }
-            if step.order == .basket(.pay), !isFilled {
+            if step.order == .basket(.pay), list.fillsCart, !list.isFilled {
                 list.mark(step.number, .left, "Nothing new is in the cart")
                 update()
                 continue
@@ -1015,12 +1014,12 @@ public final class Phone {
                     update()
                     continue
                 }
-                try await perform(order, list.said, id)
+                if order == .basket(.pay), list.isFilled { try await pay(id, isFresh: true, without: list.lacks) } else { try await perform(order, list.said, id) }
             } catch is CancellationError { throw CancellationError() } catch { gathered?.all.append((Self.plain(error), .failed)) }
             try Task.checkCancellation()
             let came = gathered?.all ?? [], isWrong = came.contains { $0.ending == .failed }, words = came.map(\.words).joined(separator: " ")
             list.came += came
-            if step.order.fillsCart, came.contains(where: { $0.ending == .done }) { isFilled = true }
+            if step.order.fillsCart { if isWrong { list.lacks.append(words) } else if came.contains(where: { $0.ending == .done }) { list.isFilled = true } }
             // Behind another app nothing opens, so it waits for your tap.
             let isWaiting = !isWrong && later?.line == step.number
             list.mark(step.number, isWrong ? .failed : isWaiting ? .waiting : .done, words)

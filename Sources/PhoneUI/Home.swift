@@ -289,7 +289,7 @@ struct Agree: View {
                 Spacer(minLength: 0)
                 if ask.ears == .open || ask.ears == .notYou { VoiceBars(voice: voice, tone: theme.warn, calm: calm) }
             }
-            if !ask.message.isEmpty { ScrollView { Text(ask.message).font(.body).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 150).fixedSize(horizontal: false, vertical: true) }
+            if !ask.message.isEmpty { ScrollView { Text(ask.message).font(.body).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 210).fixedSize(horizontal: false, vertical: true) }
             if let hint = ask.hint { Text(hint).font(.footnote.weight(.medium)).foregroundStyle(theme.warn).contentTransition(.opacity) }
             HStack(spacing: 10) {
                 Button { answer(false) } label: {

@@ -75,8 +75,8 @@ import Foundation
         case due(ZeptoDue, isNew: Bool)
     }
 
-    /// The cart with its total and the address, and then your press. Zepto only gives a page for paying once the order is placed, so that press orders. `isFresh`: you just put something in.
-    func pay(isFresh: Bool) async throws -> Paid {
+    /// The cart with its total and the address, and then your press. Zepto only gives a page for paying once the order is placed, so that press orders. `isFresh`: you just put something in. `missed`: what you wanted, but it isn't in there, so you know before you press.
+    func pay(isFresh: Bool, without missed: [String] = []) async throws -> Paid {
         try await asking(leaving: Paid.left) { shop, place in
             // An order from a moment ago may only need its page again.
             if !isFresh, let due = account.due, due.link != nil, due.date.timeIntervalSinceNow > -1800 {
@@ -87,14 +87,15 @@ import Foundation
             try Task.checkCancellation()
             doing("Asking Zepto for the total")
             guard try await shop.paysOnline(at: place) else { throw PhoneTrouble("Zepto doesn't take money online for this cart right now, and I can't order it any other way") }
-            var bill = try await shop.bill(at: place), news = ""
+            var bill = try await shop.bill(at: place), news = missed.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " .")) + ".\n" }.joined()
             while true {
                 let count = bill.things.reduce(0) { $0 + $1.count }, rupees = ZeptoThing.rupees(bill.total)
                 let doubt = account.doubt.flatMap { $0.timeIntervalSinceNow > -86400 ? "At \(Self.time($0)) I lost Zepto while it took an order, so that one may exist. Look in the Zepto app first.\n" : nil } ?? ""
                 let to = "To \(place.name)" + (place.line.isEmpty || place.line == place.name ? "" : ": \(place.line)")
-                let words = "\(news)\(doubt)This places a real order at Zepto. Then its page for paying opens.\n\n\(bill.things.map(Self.line).joined(separator: "\n"))\n\(to)\n\(rupees) with all fees"
+                // A long list is cut off at its end, so what matters most comes first.
+                let words = "\(news)\(doubt)This places a real order at Zepto. Then its page for paying opens.\n\n\(to)\n\(rupees) with all fees, for:\n\(bill.things.map(Self.line).joined(separator: "\n"))"
                 let aloud = "\(news)\(doubt)\(count == 1 ? "1 thing" : "\(count) things"), \(rupees) with all fees, to \(place.name). This places the order at Zepto, and then you pay on its page."
-                guard await decide("Go to pay at Zepto?", words, "Place order", aloud, true) else { throw Left() }
+                guard await decide("Go to pay \(rupees) at Zepto?", words, "Place order", aloud, true) else { throw Left() }
                 try Task.checkCancellation()
                 // You may have looked at it for a while.
                 doing("Checking the total")

@@ -1169,7 +1169,7 @@ extension Stage {
         phone.zepto.look()
     }
     /// The question before paying, which only a finger can answer with yes.
-    func asksToPay() async { await until { phone.agreeing?.title == "Go to pay at Zepto?" } }
+    func asksToPay() async { await until { phone.agreeing?.title.hasPrefix("Go to pay") == true } }
     func press(_ yes: Bool) async -> Turn? { await asksToPay(); phone.agree(yes); await until { !phone.isBusy }; return phone.turns.last }
     var placed: [String] { zepto.now.withLock { $0.placed } }
     /// You, on Zepto's page, after Friday brought it up.
@@ -1266,12 +1266,20 @@ extension Stage {
     one.phone.say("add milk and Monster to my Zepto cart", bySpeech: true)
     await one.asksToPay()
     // It asks once, with all of it.
-    #expect(one.phone.agreeing?.message?.hasSuffix("1 \u{00D7} Monster Pipeline Punch, 350 ml, ₹110\n1 \u{00D7} Toned Milk, 500 ml, ₹30\nTo Home: 1 Example Road, Sampletown\n₹174 with all fees") == true && one.zepto.cart == ["milk": 1, "can": 1])
+    #expect(one.phone.agreeing?.title == "Go to pay ₹174 at Zepto?" && one.phone.agreeing?.message?.hasSuffix("To Home: 1 Example Road, Sampletown\n₹174 with all fees, for:\n1 \u{00D7} Monster Pipeline Punch, 350 ml, ₹110\n1 \u{00D7} Toned Milk, 500 ml, ₹30") == true && one.zepto.cart == ["milk": 1, "can": 1])
     let turn = await one.press(true)
     #expect(turn?.answer == "Added Toned Milk, 500 ml, ₹30. Added Monster Pipeline Punch, 350 ml, ₹110. The order EX12345 is placed, ₹174 to pay. Here is Zepto's page for it. You pay there." && one.placed == ["1 can, 1 milk, 17400"] && one.hands.opened == ["https://pay.example.com/z/1"])
     // Nothing went in, so there is nothing to pay.
     one.ears.says = ["no", "no"]
     #expect(await one.answer("add milk and Monster to my Zepto cart")?.answer == "I left out milk, so nothing was added. I left out Monster, so nothing was added." && one.placed.count == 1)
+    // One is sold out. You hear that before you press, and it doesn't ask about the order from a moment ago.
+    one.zepto.set { $0.sells.append(MadeUpZepto.thing("bread", "Brown Bread", "400 g", 5500, left: nil)) }
+    one.ears.says = ["yes"]
+    one.phone.say("add bread and milk to my Zepto cart", bySpeech: true)
+    await one.asksToPay()
+    #expect(one.phone.agreeing?.message?.hasPrefix("Brown Bread, 400 g is sold out at Zepto right now.\nThis places a real order at Zepto.") == true && one.phone.agreeing?.title == "Go to pay ₹64 at Zepto?")
+    await one.until { one.mouth.said.last?.hasPrefix("Brown Bread, 400 g is sold out at Zepto right now.\n1 thing, ₹64") == true }
+    #expect(await one.press(false)?.ending == .failed && one.placed.count == 1)
     // An AI plans it, and still you are asked.
     let brain = PlanBrain([#"{"do":[{"act":"cart","in":"Zepto","what":"Toned Milk","count":2}]}"#]), two = Stage(plans: brain)
     two.connectZepto()

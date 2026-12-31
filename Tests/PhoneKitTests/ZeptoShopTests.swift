@@ -187,7 +187,7 @@ private var cola: [String: Any] { MadeUpZepto.thing("cola", "Cola Zero", "300 ml
     // You look at it, and don't want it.
     one.says = false
     #expect(await one.pay() == "left" && one.placed.isEmpty && one.wants == [false] && one.byHand == [true])
-    #expect(one.asked[0].question == "Go to pay at Zepto?" && one.asked[0].lines[0] == "This places a real order at Zepto. Then its page for paying opens.\n\n2 \u{00D7} Monster Energy Pipeline Punch, 350 ml, ₹110 each\nTo Home: 1 Example Road, Sampletown\n₹254 with all fees")
+    #expect(one.asked[0].question == "Go to pay ₹254 at Zepto?" && one.asked[0].lines[0] == "This places a real order at Zepto. Then its page for paying opens.\n\nTo Home: 1 Example Road, Sampletown\n₹254 with all fees, for:\n2 \u{00D7} Monster Energy Pipeline Punch, 350 ml, ₹110 each")
     #expect(one.heard[0] == "2 things, ₹254 with all fees, to Home. This places the order at Zepto, and then you pay on its page.")
     // You press. It looks at the price once more, and orders once.
     one.says = true
@@ -212,7 +212,7 @@ private var cola: [String: Any] { MadeUpZepto.thing("cola", "Cola Zero", "300 ml
     one.zepto.set { $0.cart = ["can": 1] }
     one.meanwhile = [{ $0.fee = 5400 }, { $0.cart["green"] = 1 }]
     #expect(await one.pay().hasPrefix("new") && one.placed == ["1 can, 1 green, 27400"] && one.asked.count == 3)
-    #expect(one.asked[1].lines[0].hasPrefix("Something is different at Zepto now.") && one.asked[1].lines[0].hasSuffix("₹164 with all fees") && one.asked[2].lines[0].hasSuffix("₹274 with all fees"))
+    #expect(one.asked[1].lines[0].hasPrefix("Something is different at Zepto now.") && one.asked[1].lines[0].contains("₹164 with all fees") && one.asked[2].lines[0].contains("₹274 with all fees"))
 }
 
 @Test @MainActor func zeptoTakesNoOrder() async {
