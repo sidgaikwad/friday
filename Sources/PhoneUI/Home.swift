@@ -52,6 +52,8 @@ struct Home: View {
                 .contentShape(.circle.inset(by: size * 0.16))
         }
         .buttonStyle(Pressed())
+        // A swipe is no tap: whoever pushes something away doesn't want to talk.
+        .highPriorityGesture(DragGesture(minimumDistance: 14).onEnded { if $0.translation.height < -28, phone.isListening { phone.stop() } })
         .accessibilityLabel(phone.isListening ? "I'm done talking" : phone.isBusy ? "Stop" : "Talk to Friday")
         .onGeometryChange(for: CGPoint.self) { let box = $0.frame(in: .global); return CGPoint(x: box.midX, y: box.midY) } action: { (star, starSize) = ($0, size) }
     }
