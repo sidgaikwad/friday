@@ -1,6 +1,24 @@
-# Your own keys
+# Brain and keys
 
-Friday comes with no key inside. You paste your own in **Brain and keys**, and you pay that company for what you use. **Usage** shows what the brains cost.
+Friday needs an AI for new tasks and questions: its brain. It comes with none inside. You pick yours in **Brain and keys**: a plan you already pay for, or your own key.
+
+## A plan you already pay for
+
+| Plan | How it is reached | What you need |
+|---|---|---|
+| **Claude** | Through the Claude Code on your Mac | Claude Code, signed in |
+| **ChatGPT** | Through the ChatGPT app on your Mac | The ChatGPT app, signed in |
+
+- There is no extra bill. It counts toward your plan's limits.
+- Friday has no login of its own and never sees your password.
+- What your plan may be used for is in that company's terms.
+- The download, 0.2.0, doesn't have this yet. It is in the newest code.
+
+On your iPhone, the Claude app can answer too: [Friday on your iPhone](iphone.md#your-claude-app-without-the-mac).
+
+## Your own keys
+
+You pay that company for what you use. **Usage** shows what the brains cost.
 
 | Key | What it adds | Tried with a real key? |
 |---|---|---|
@@ -11,9 +29,9 @@ Friday comes with no key inside. You paste your own in **Brain and keys**, and y
 | **ElevenLabs** | More voices | No |
 | **Hugging Face** | Kokoro on a server, instead of on your Mac | No |
 
-**You need one brain** for new tasks and questions. Everything else is extra. Without any key, Friday still does the small things and what it has already learned.
+**You need one brain** for new tasks and questions. Everything else is extra. Without any, Friday still does the small things and what it has already learned.
 
-## Adding one
+## Adding a key
 
 1. Make a key at the company's own website.
 2. In Friday, open **Brain and keys**, choose the service and paste it.

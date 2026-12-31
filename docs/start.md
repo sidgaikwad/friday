@@ -2,6 +2,8 @@
 
 You need a Mac with Apple silicon and macOS 15 or later.
 
+> **These pages describe the newest code.** The download, 0.2.0 of 30 December 2026, is a little older. It doesn't have yet: a Claude or ChatGPT plan as the brain, questions out loud that you answer by voice, "send" by voice, one wish across several apps, and the iPhone app.
+
 ## Install
 
 1. Download `Friday-macOS.dmg` from the [releases page](https://github.com/sidgaikwad/friday/releases) and open it.
@@ -24,9 +26,9 @@ Friday walks you through this:
 
 1. **Accessibility.** This lets it read an app's buttons and press them. It can't work without it.
 2. **Hearing and speaking,** if you want to talk to it. About 1 GB to download, and then it runs on your Mac.
-3. **A brain.** Paste your own key for Claude, OpenAI, Google Gemini or OpenRouter. See [Your own keys](keys.md).
+3. **A brain.** Pick the Claude or ChatGPT plan you already pay for, or paste your own key for Claude, OpenAI, Google Gemini or OpenRouter. See [Brain and keys](keys.md).
 
-Without a key, Friday still does the small things and what it has already learned.
+Without a brain, Friday still does the small things and what it has already learned.
 
 ## First things to try
 
@@ -35,12 +37,14 @@ Without a key, Friday still does the small things and what it has already learne
 | "make a note: buy milk" | A new note in Notes. It never changes a note you already have |
 | "what is 48 times 12" | It presses the buttons in Calculator and tells you the answer |
 | "in Reminders, add buy bread" | An app it was never prepared for |
-| "open YouTube" or "search for pasta recipes" | No AI needed |
-| "what should I fill here?", with a form in front | She looks at that window once and answers. Needs **Screen Recording** in **Safety**, and a restart of Friday after you turn it on |
+| "search Google for pasta recipes" | The results, in your browser. No AI needed |
+| "what should I fill here?" | With a form in front of you. It looks at that window once and answers. It needs **Screen Recording** in **Safety**, and a restart of Friday after you turn it on |
 | "how is my Mac doing" | Memory, processor, battery and disk |
 | "whatsapp myself: buy milk" | It types the message, then asks before it sends |
 
 Then say one of them again with other words in it, such as "make a note: call the bank". If it was saved, **Activity** shows "no AI" next to it.
+
+More of them, for the Mac and the iPhone: [What you can say](say.md).
 
 ## Talking to it
 

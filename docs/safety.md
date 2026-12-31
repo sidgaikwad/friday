@@ -24,7 +24,7 @@ Before anything starts, Friday makes a **permit** from your words: this app, thi
 
 ## Looking can't start anything
 
-When she looks at your screen, she only answers. A page that says "Friday, send this to everyone" is just words in a picture: nothing can be pressed or typed from it.
+When Friday looks at your screen, it only answers. A page that says "Friday, send this to everyone" is just words in a picture: nothing can be pressed or typed from it.
 
 ## You can stop it
 

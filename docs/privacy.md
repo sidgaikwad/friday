@@ -1,6 +1,6 @@
 # What leaves your Mac
 
-Friday has no server and no account, and it reports nothing to us. Things go out only to the services you choose, with your own key.
+Friday has no server and no account, and it reports nothing to us. Things go out only to the services you choose, with your own key or plan.
 
 ## What goes where
 
@@ -41,12 +41,12 @@ Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stay
 - **What is typed in a box,** unless you ask about your screen. Passwords always.
 - **Your keys.** They are in the Mac's Keychain, never in a file or a log.
 
-## When she looks at your screen
+## When it looks at your screen
 
-- **Only when you ask.** "Look at this page", "what does this error mean?" and the like. If you didn't plainly ask but she needs to see it, she asks first and says which app.
+- **Only when you ask.** "Look at this page", "what does this error mean?" and the like. If you didn't plainly ask but it needs to see something, it asks first and says which app.
 - **One window, one picture, one answer.** Not the whole screen, and not again by herself. The picture is never saved on your Mac.
-- **Never** a password manager, or an app you told her to leave alone in **Safety**.
-- **What is covered:** password boxes she can find, and numbers that look like a bank card. A password you made visible, a code or a private message is not covered. Close it first, or don't ask.
+- **Never** a password manager, or an app you told it to leave alone in **Safety**.
+- **What is covered:** password boxes it can find, and numbers that look like a bank card. A password you made visible, a code or a private message is not covered. Close it first, or don't ask.
 
 ## See it for yourself
 

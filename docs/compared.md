@@ -22,7 +22,7 @@ For Skydive and Freefall, an email window is open and you say "Open Maya's messa
 | **Models** | OpenAI's | almost any, also on your Mac | Claude, OpenAI, Gemini, OpenRouter |
 | **Computers** | macOS 26 or later, Windows | macOS 14 or later, Windows and Linux previews | macOS 15 or later |
 | **Price** | in some paid ChatGPT plans | free, you pay for the model | nothing for the app, you pay for the model |
-| **Open source** | not stated | yes, MIT | yes, MIT; not public yet |
+| **Open source** | not stated | yes, MIT | yes, MIT |
 
 ## What follows from Friday's design
 
@@ -109,7 +109,7 @@ flowchart LR
         end
         subgraph BRAIN["Brain (Python)"]
             STT["Parakeet<br/>speech to text"]
-            FAST{"Very simple<br/>request?"}
+            FAST{"Simple request?"}
             PLAN["Planner"]
             GATE{"Safety gate"}
         end
