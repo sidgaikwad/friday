@@ -993,12 +993,13 @@ public final class Phone {
         }
         return nil
     }
-    /// You tapped one of them.
-    public func pick(_ place: Int) {
-        guard choosing != nil, choices.indices.contains(place) else { return }
+    /// You tapped one of them, or `nil`: none.
+    public func pick(_ place: Int?) {
+        guard choosing != nil, place.map(choices.indices.contains) ?? true else { return }
         cancelListening(); mouth.hush()
         missing = nil
-        chose("\(place + 1)")
+        show(busy(place == nil ? "Leaving it" : "Going on"))
+        chose(place.map { "\($0 + 1)" })
     }
 
     /// The iPhone's own yes or no, with the same rules as the Mac's.

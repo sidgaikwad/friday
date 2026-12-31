@@ -23,11 +23,20 @@ struct ZeptoPage: View {
                 if let news = zepto.news { Label(news.words, systemImage: news.isGood ? "checkmark.circle.fill" : "exclamationmark.circle.fill").foregroundStyle(news.isGood ? theme.good : theme.bad) }
             } footer: { Foot { Text("You type your number and the code on Zepto's own page. I don't see them. Zepto gives me a key, and I keep it in this iPhone's Keychain.") } }
             .disabled(zepto.isBusy)
-            Section("What the key may do") {
-                Text("Read, such as products and your past orders. I ask Zepto for nothing that could change your cart, order or pay.")
-                Text("So far I only check that it works. Finding things and telling you the price comes later.")
+            if zepto.isConnected {
+                Section {
+                    LabeledContent("Address", value: zepto.address ?? "I'll ask you")
+                    if zepto.address != nil { Button("Use another address") { zepto.forgetAddress() } }
+                } footer: { Foot { Text("What there is, and for how much, depends on it. The addresses are the ones you saved at Zepto.") } }
             }
-            Section {} footer: { Foot { Text("This is Zepto's own service for AI apps. Friday isn't made by Zepto. Connected or not, \u{201C}Add milk to my Zepto cart\u{201D} still opens the Zepto app, and you tap Add there.") } }
+            Section("What I do with it") {
+                Text("Say \u{201C}Add milk to my Zepto cart\u{201D}. I find it, tell you the name, the size and the price, and add it after your yes.")
+                Text("I never order and never pay. This app has no step for it.")
+            }
+            Section("What the key could do") {
+                Text("Zepto has no key for the cart alone. This one may be good for more, even for ordering. I use it only for your saved addresses, the search and the cart.")
+            }
+            Section {} footer: { Foot { Text("This is Zepto's own service for AI apps, and it has a cart of its own: the Zepto app doesn't show it. Ask me what's in it. Friday isn't made by Zepto.") } }
         }
         .onChange(of: phase) { if phase == .active { Task { await zepto.cameBack() } } }
     }

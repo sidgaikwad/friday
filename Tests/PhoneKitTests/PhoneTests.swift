@@ -1156,6 +1156,11 @@ extension Stage {
     one.phone.pick(1)
     await one.until { !one.phone.isBusy }
     #expect(one.zepto.cart == ["big": 1] && one.phone.choices.isEmpty)
+    one.phone.say("add Monster to my Zepto cart")
+    await one.until { one.phone.missing != nil }
+    one.phone.pick(nil)
+    await one.until { !one.phone.isBusy }
+    #expect(one.phone.turns.last?.answer == "I left out Monster, so nothing was added" && one.zepto.cart == ["big": 1])
     // By voice. The first answer fits both, so it asks for the number.
     one.ears.says = ["Monster", "the first one"]
     #expect(await one.answer("add Monster to my Zepto cart")?.ending == .done)
