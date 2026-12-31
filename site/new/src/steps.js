@@ -35,8 +35,8 @@ export class Steps {
   }
   /// Where it is on the page, and how far you scroll for one moment.
   resize(calm) { this.calm = calm; const r = this.box.getBoundingClientRect(); this.top = r.top + scrollY; this.tall = r.height; this.long = (r.height - innerHeight) / moments.length; this.room = this.path.clientHeight; this.key = ""; }
-  /// The picture of a moment is only fetched when you come near it.
-  fetch(k) { const m = moments[k], shot = this.shots[k]; if (!m || m.asked || !drawn.has(m.id)) return; m.asked = true; const p = picture(m), img = p.lastChild; img.onload = () => shot.classList.add("here"); shot.append(p); }
+  /// The picture of a moment is only fetched when you come near it, and only shown when it is unpacked, so that the scrolling never waits for it.
+  fetch(k) { const m = moments[k], shot = this.shots[k]; if (!m || m.asked || !drawn.has(m.id)) return; m.asked = true; const p = picture(m), show = () => { shot.append(p); requestAnimationFrame(() => shot.classList.add("here")); }; p.lastChild.decode().then(show, show); }
   frame(step, lean) {
     const H = innerHeight, top = this.top - scrollY; if (top > H * 1.6 || top + this.tall < -H) return; if (top > H) { this.fetch(0); return; }
     const p = clamp(-top / this.long, 0, moments.length - .0001), k = Math.floor(p), f = p - k, key = [p.toFixed(4), top.toFixed(0), lean.map(v => v.toFixed(3))].join(); if (key === this.key) return; this.key = key; for (const j of [k, k + 1, k - 1]) this.fetch(j);

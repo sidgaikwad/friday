@@ -1,4 +1,4 @@
-// How the page is shared between the desk and the kitchen, in points of the page. Small on purpose: the page needs it before the 3D is there.
+// How the page is shared between the desk and the kitchen, in points of the page. Small on purpose: the page needs it before the desk answers.
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = x => x * x * (3 - 2 * x), lerp = (a, b, t) => a + (b - a) * t;
 export const isTall = (w, h) => w / h < 1.05;
 /// `split`: 0 is the desk alone, 1 is both. `share`: how much the kitchen takes. The Mac is at the left and the kitchen with the iPhone at the right, because most people hold their phone in the right hand; on a tall page the kitchen is above. `edge`: where the wall between them stands. `free`: what the bar at the top, the pill at the bottom and, on a tall page, the headline need.
