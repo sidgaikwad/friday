@@ -49,3 +49,11 @@
 @media (hover: hover) and (pointer: fine) { .all28:hover, .shut:hover { background: rgb(255 255 255 / .2); } .path button:hover { color: var(--ink); } }
 @media (prefers-reduced-motion: no-preference) { .sheet { transition: opacity .22s ease, transform .26s cubic-bezier(.23, 1, .32, 1); } @starting-style { .all[open] .sheet { opacity: 0; transform: translateY(14px) scale(.98); } } .all::backdrop { transition: opacity .22s ease; } @starting-style { .all[open]::backdrop { opacity: 0; } } }
 @media (prefers-reduced-transparency: reduce) { .all28 { background: #2a3344; backdrop-filter: none; -webkit-backdrop-filter: none; } .sheet { background: #161c28; } }
+/* A phone on its side: the question is one line, and the words stand on the bottom edge beside the line. */
+@media (max-height: 520px) and (min-aspect-ratio: 105/100) {
+  .tells2 { padding: 84px var(--side) 13vh; } .steps h2 { font-size: clamp(1.9rem, 5.6vw, 3.4rem); } .steps .others h2 { font-size: clamp(1.8rem, 5vw, 3rem); } .tells2 div { grid-template-columns: 1fr 1fr; gap: 1rem 2.4rem; margin-top: 1.4rem; } .tells2 p { font-size: 1.05rem; }
+  .example { --up: 54px; --tall: 36px; } .asked { gap: .6rem; padding: 0 1.1rem 0 .8rem; border-radius: 18px; } .asked svg { width: 18px; } .asked > span { display: flex; align-items: baseline; gap: .6rem; white-space: nowrap; } .asked small { font-size: .76rem; } .asked b { font-size: .88rem; }
+  .words2 { top: auto; bottom: 14px; translate: none; left: calc(var(--side) + 132px); width: 40vw; } .words2 h3 { font-size: clamp(1.4rem, 8.4vh, 2.3rem); } .words2 li p { margin-top: .5rem; max-width: 34vw; font-size: clamp(.86rem, 4.3vh, 1rem); line-height: 1.38; } .deed { margin-top: .7rem; } .all28 { height: 40px; font-size: .92rem; }
+  .path { --gap: 10.6vh; top: auto; bottom: 34px; translate: none; } .path button { height: 36px; gap: 14px; font-size: .9rem; } .path .flyer svg { width: 30px; left: -15px; top: -15px; } .scene > .truth2 { left: calc(var(--side) + 2px); right: auto; bottom: auto; top: 98px; font-size: .68rem; line-height: 1.3; }
+  .others { padding: 15vh var(--side) 13vh; } .asks3 { margin-top: 1.8rem !important; } .asks3 button { padding: 1.1rem 0; grid-template-columns: minmax(0, 1fr) auto auto; } .asks3 button > span { grid-column: auto; } .small3 { margin-top: 2.6rem; }
+}

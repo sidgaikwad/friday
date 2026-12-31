@@ -3,6 +3,7 @@ import { h, sign, tile } from "./dom.js";
 import { icon, photo } from "./icons.js";
 import { Sky, paper } from "./sky.js";
 import { themes, tones } from "./look.js";
+import { isLow } from "./plan.js";
 const $ = s => document.querySelector(s), calm = matchMedia("(prefers-reduced-motion: reduce)").matches, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, x) => a + (b - a) * x, soft = "cubic-bezier(.23, 1, .32, 1)", LONG = 30;
 const lights = () => h("i.dots9"), face = (kind, cls = "") => h("i.face9" + cls, { style: { "background-image": photo(kind) } });
 
@@ -44,7 +45,7 @@ export class Asks {
     new IntersectionObserver(([e]) => { this.on = e.isIntersecting; }, { rootMargin: "12% 0px" }).observe(this.mac); new IntersectionObserver(([e], me) => { if (e.isIntersecting) { const t = themes.midnight ?? Object.values(themes)[0], p = paper(1180, 740, t.light, t.deep, 7, 1.25); p.className = "wall9"; this.wall.replaceWith(p); this.wall = p; me.disconnect(); } }, { rootMargin: "80% 0px" }).observe(this.mac);
   }
   resize() {
-    const wide = innerWidth, slim = wide < 900, W = slim ? clamp(Math.max(wide * .86, wide * 648 / Math.max(420, innerHeight - 195)), 390, 860) : 1180, H = slim ? 648 : 740, k = slim ? wide / W : Math.min((wide - 2 * parseFloat(getComputedStyle(this.box.parentNode).paddingLeft)) / (W + 28), 1360 / W, Math.max(480, innerHeight - 226) / H); this.k = k; this.mac.classList.toggle("slim9", slim); this.mac.style.setProperty("--k", k.toFixed(4)); Object.assign(this.os.style, { width: W + "px", height: H + "px", zoom: k }); this.key = "";
+    const wide = innerWidth, low = isLow(wide, innerHeight), slim = low ? wide < 800 : wide < 900, W = slim ? low ? wide / .65 : clamp(Math.max(wide * .86, wide * 648 / Math.max(420, innerHeight - 195)), 390, 860) : 1180, H = slim ? 648 : 740, k = slim ? wide / W : Math.min((wide - 2 * parseFloat(getComputedStyle(this.box.parentNode).paddingLeft)) / (W + 28), 1360 / W, low ? (innerHeight - 40) / 440 : Math.max(480, innerHeight - 226) / H); this.k = k; this.mac.classList.toggle("slim9", slim); this.mac.style.setProperty("--k", k.toFixed(4)); Object.assign(this.os.style, { width: W + "px", height: H + "px", zoom: k }); this.key = "";
     if (!this.begun) { this.begun = true; this.show(0, true); } else if (this.state === "asks") this.settle(); else this.open();
   }
   spot() { let x = 0, y = 0, el = this.now.aim; const w = el.offsetWidth, t = el.offsetHeight; for (let e = el; e && e !== this.os; e = e.offsetParent) { x += e.offsetLeft - (e === el ? 0 : e.scrollLeft); y += e.offsetTop - (e === el ? 0 : e.scrollTop); } return { x, y, w, h: t }; }

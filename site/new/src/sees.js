@@ -1,5 +1,6 @@
 // What the AI sees when you ask about your screen: one picture goes from your Mac to the AI, and you go along with it, sideways. All of it hangs on how far you have scrolled, so it runs backwards too. What is shown is what Sources/MacHands/FrontWindow.swift and Picture.swift do.
 import { h, sign } from "./dom.js";
+import { isLow } from "./plan.js";
 const $ = s => document.querySelector(s), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = x => x * x * (3 - 2 * x), part = (t, a, b) => smooth(clamp((t - a) / (b - a))), mix = (a, b, x) => a + (b - a) * x;
 const FROM = -.24, LAST = 5, TO = LAST + .34, REST = .3;
 /// Where the camera is when you have scrolled to `t`. Near a stop it only drifts, so that you can read. Between two stops it goes fast.
@@ -40,8 +41,8 @@ export class Sees {
   go(k) { this.goes(this.top + (k + .04 - FROM) / (TO - FROM) * this.long, 1.3); }
   fetch() { const img = h("img", { src: "assets/safe/room.webp", alt: "", draggable: false }), show = () => { this.room.append(img); requestAnimationFrame(() => this.room.classList.add("here")); }; img.decode().then(show, show); }
   resize(calm) {
-    this.calm = calm; const W = this.W = this.stage.clientWidth, H = this.H = this.stage.clientHeight, tall = this.tall = W / H < 1.05, r = this.box.getBoundingClientRect(); this.top = r.top + scrollY; this.long = r.height - H; this.stage.classList.toggle("tall7", tall); this.stage.classList.toggle("slim7", W < 620);
-    const wide = this.pane.offsetWidth, high = this.pane.offsetHeight; if (!wide) return; this.size = tall ? Math.min(W * (W < 620 ? .86 : .78) / wide, H * .46 / high) : Math.min(W * .47 / wide, H * .60 / high); this.mid = tall ? [W * .5, H * .335] : [W * .685, H * .465];
+    this.calm = calm; const W = this.W = this.stage.clientWidth, H = this.H = this.stage.clientHeight, tall = this.tall = W / H < 1.05, low = isLow(W, H), r = this.box.getBoundingClientRect(); this.top = r.top + scrollY; this.long = r.height - H; this.stage.classList.toggle("tall7", tall); this.stage.classList.toggle("slim7", W < 620 && !low);
+    const wide = this.pane.offsetWidth, high = this.pane.offsetHeight; if (!wide) return; this.size = tall ? Math.min(W * (W < 620 ? .86 : .78) / wide, H * .46 / high) : low ? Math.min(W * .50 / wide, (H - 112) / high) : Math.min(W * .47 / wide, H * .60 / high); this.mid = tall ? [W * .5, H * .335] : low ? [W * .69, H * .5 - 4] : [W * .685, H * .465];
     const spot = el => { let x = 0, y = 0; for (let e = el; e && e !== this.pane; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y, el.offsetWidth, el.offsetHeight]; }, [a, b] = this.blocks.map(spot); this.aim = [(a[0] + a[2] / 2 + b[0] + b[2] / 2) / 2 - wide / 2 + (tall ? 60 : 70), (a[1] + b[1] + b[3]) / 2 - high / 2]; this.wide = wide;
     [a, b].forEach((s, i) => { this.tags[i].style.left = s[0] + s[2] + 26 + "px"; this.tags[i].style.top = s[1] + s[3] / 2 + "px"; }); const box = spot(this.sent.querySelector(".post7 .box7")); this.round.style.cssText = `left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;height:${box[3]}px`; this.roomW = Math.max(H * 3.2, W * 1.75); this.room.style.width = this.roomW + "px"; this.track = this.nav.firstChild.clientWidth; this.key = "";
   }

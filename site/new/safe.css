@@ -20,3 +20,7 @@
 @media (max-width: 860px) { .two3 { grid-template-columns: 1fr; } .safe h2 { font-size: clamp(1.9rem, 9.6vw, 4.4rem); } .two3 { margin-top: 3rem; } }
 @media (hover: hover) and (pointer: fine) { .near:has(.esc:hover) .halo3 { opacity: .6; } .links3 a:hover { color: var(--ink); } }
 @media (prefers-reduced-transparency: reduce) { .words3 .runs { background: #161c28; backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@media (max-height: 520px) and (min-aspect-ratio: 105/100) {
+  .safe h2 { font-size: clamp(1.9rem, 5.6vw, 3.4rem); } .escape { height: 100vh; height: 100svh; min-height: 300px; } .words3 { top: calc(50% + 14px); width: 40vw; } .words3 > p { margin-top: .7rem; font-size: 1rem; line-height: 1.4; } .words3 .try3 { margin-top: .5rem; } .words3 .runs { height: 50px; margin-top: 1rem; } .runs b { font-size: .98rem; } .runs small { font-size: .82rem; }
+  .leaves3 { padding: 15vh var(--side); } .two3 { grid-template-columns: 1fr 1fr; gap: 2rem 2.4rem; margin-top: 2rem; } .two3 li { padding: .85rem 0; font-size: 1.02rem; } .never3 { margin-top: 2.4rem; }
+}
