@@ -17,13 +17,13 @@ Written on 31 December 2026, after a hard look at the first one (`site/`).
 
 Apple's [marketing rules](https://developer.apple.com/app-store/marketing/guidelines/) forbid 3D copies of its products, tilting or moving its product pictures, and things that come out of the screen. Its own pictures may only be used for apps in the App Store, and Friday isn't there.
 
-So: a laptop and a phone made of dark glass, with lit edges, without a notch, an island or a logo. They fit the glass look, they may turn and open in 3D, and nobody else has them. What is on their screens is the real Friday.
+So: a laptop and a phone made of dark glass, with lit edges, without a notch, an island or a logo. (The island in the phone's picture is painted out.) They fit the glass look, they may turn and open in 3D, and nobody else has them. What is on their screens is the real Friday.
 
 ## The new story
 
 One room in 3D. Scrolling moves the camera through it, and the mouse moves your head.
 
-1. **First view.** The glass laptop stands in the room. Friday's real windows float in front of it and behind it, at six depths. The headline says what it does, not its name. The star is small, and works.
+1. **First view. Built, in `site/new/`.** A desk at night, with the moon through a window. The glass laptop and the phone stand on it, and five apps hang around them in frosted glass, at six depths. The star flies from app to app and does one step in each. At the end the pill asks, and you press Send, or No. The headline says what Friday does, not its name.
 2. **Phone and Mac.** The camera goes around both. You ask on the phone, light runs to the laptop, and the steps come back. Then the Mac asks, and you say yes on the phone.
 3. **A trip to Paris.** One sentence, sixteen steps, five apps. The apps stand around a big table. The star goes from app to app, and each row shows the step, the app, and the proof that it worked. Below.
 4. **Next time, no AI.** The same table again, with other names, much faster.
@@ -61,9 +61,9 @@ It books and pays nothing. That stays yours.
 | Ask on the iPhone, the Mac does it | Built. The one whole try ended early, because a message from the Mac was in the way. **Needs a good test first** |
 | The Mac asks, you say yes on the iPhone | Built, tried only with a made-up question. **Needs a real test** |
 | The Mac presses buttons on the iPhone | **Not built.** Not on the page |
-| One request through several Mac apps | **Not built.** A Mac task stays in one app. The apps were each tried alone |
+| One request through several Mac apps | Built, tried only with made-up apps. **Needs a real test** (13.5 in the checklist) |
 
-Until the last one works, the trip says "Coming next" on the page. Better: build it, and film it for real.
+Until the last one is tried for real, the page says that the trip is made up, and that this is not tried with real apps yet. Better: film it for real.
 
 ## What we build with
 
@@ -77,3 +77,20 @@ Until the last one works, the trip says "Coming next" on the page. Better: build
 | [A MacBook model](https://sketchfab.com/3d-models/macbook-pro-proled-xdr-3e67c4dc4c124d94a33489f844584d08) by Ranguel | CC BY | **No.** See Apple's rules above |
 
 Read about how others do it: [cinematic scrolling in 3D](https://tympanus.net/codrops/2025/11/19/how-to-build-cinematic-3d-scroll-experiences-with-gsap/). A camera on a path, fog for depth, slow curves.
+
+## What others taught us
+
+On 31 December 2026 we read what people say who build such pages with Opus 5.5 and 5.6: on X, in open skills, and in Anthropic's own guides. What we took, in our own words and with our own code:
+
+- **Let people touch the product at once.** In a [test of seven design skills](https://founden.ai/articles/claude-code-design-skills-on-github-7-tested-2026) the best page had the product in the first view, and you could play with it. So visitors press Send themselves.
+- **One thing travels through the whole story.** [throughline](https://github.com/alii13/throughline) calls it a carrier. Ours is the star.
+- **Light it like a room.** One window, a matte wall, real wood, and things with real thickness, as in [Meng To's skills](https://github.com/MengTo/Skills). The mouse turns the camera by a few degrees, no more.
+- **Ask for more than the first try.** Anthropic [says](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6) that Opus 5.6 keeps 3D scenes simple until it is asked for better ones. So the look got two rounds of its own.
+- **Every moment can be stopped and looked at.** [A guide for 5.6](https://x.com/m4lkxx/article/2135324556688511312) works out each picture from the time alone, and lets a script look for things that go through each other. Ours is `tools/clip.js`. It found six on a computer. They are gone, except for one pane that brushes another for a moment. On a phone five still do, in passing.
+
+## How to work on it
+
+- `cd site/new && bun install && tools/build.sh` puts `src/` and three.js into `room.js`.
+- `?t=12` stops the trip at 12 seconds. `&yes` or `&no` is the answer, `&k=0.5` is half of the scroll, `&bare` hides the words.
+- `./mocks room` draws the screens and the pill again, from the real app. `bun tools/surfaces.js <folder>` draws the wood and the wall.
+- Measured on an M5, 1440 by 900 points, with the page on the same Mac: 120 pictures a second, the first after half a second, 1.7 MB in all. Not measured on an older Mac or a real phone. A slower Mac gets fewer points instead of fewer pictures. Without 3D there is a still picture, and with movement turned off nothing flies.
