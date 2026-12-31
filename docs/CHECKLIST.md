@@ -240,6 +240,7 @@ Built on 30 December 2026, all in Swift, with the core, themes, star and weather
 - [x] **The look:** the star, 8 themes, the weather, day and night, very large text, a widget.
 - [x] **Siri, Control Center and the Action button:** built. Not tried, because the simulator can't.
 - [x] **The line to the Mac:** found by itself, encrypted, off until you turn it on, one iPhone. Every question from the Mac has its own number, so a late yes can't answer the next one.
+- [ ] **The Mac's questions on the iPhone, also for a task started on the Mac.** The first answer counts, on either one. Built, and tried in tests and in the simulator. With Friday closed on the iPhone nothing comes, because iOS doesn't allow it. *Done when: a real message is sent by a yes on a real iPhone.*
 - [ ] **A whole task on the Mac, asked for on the iPhone.** The request, the steps and the end came through; the task itself was stopped by a message on the Mac's screen.
 - [ ] **On a real iPhone:** talking, Siri, the camera, WhatsApp, and how warm it gets.
 - [ ] **Kokoro's voice on the phone.** Apple's voice speaks for now.
