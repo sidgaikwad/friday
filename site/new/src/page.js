@@ -33,7 +33,7 @@ function frame(time) {
   for (const i of [0, 1]) { const to = calm ? 0 : page.aim[i]; page.lean[i] += (to - page.lean[i]) * (1 - Math.exp(-step * 4)); if (Math.abs(to - page.lean[i]) < .002) page.lean[i] = to; }
   page.free = page.free.map((v, i) => Math.abs(page.need[i] - v) < .5 || calm ? page.need[i] : v + (page.need[i] - v) * (1 - Math.exp(-step * 8)));
   page.steps?.frame(step, page.lean); const gone = page.cover >= 1; if (gone !== page.gone) { page.gone = gone; box.style.visibility = gone ? "hidden" : ""; } if (gone) return;
-  const split = page.desk?.frame(time, step) ?? { split: 0, share: .4 }; tasks.lay(plan(page.w, page.h, { ...split, free: page.free }).desk, page.lean, page.tall);
+  const split = page.desk?.frame(time, step) ?? { split: 0, share: .4 }; tasks.lay(plan(page.w, page.h, { ...split, free: page.free }).desk, page.lean, page.tall, step, calm);
 }
 resize(true); addEventListener("resize", () => resize(true)); new ResizeObserver(() => resize()).observe(below); root.classList.add("here"); requestAnimationFrame(frame);
 
