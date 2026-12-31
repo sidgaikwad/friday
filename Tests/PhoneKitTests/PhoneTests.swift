@@ -847,3 +847,232 @@ private let trip = """
         }
     }
 }
+
+// MARK: Questions of a task that began on the Mac
+
+/// The Mac's side: the real line and the real questions. Only what would press buttons is missing.
+@MainActor private final class Desk {
+    let pairing = Pairing(mac: "Mac")
+    private var host: LinkHost?, line: LinkHost.Call?
+    var heard: [ToMac] = []
+    private(set) lazy var questions = Questions { [weak self] in self?.line?.send($0) }
+
+    func open() async throws -> UInt16 {
+        let (open, opened) = AsyncStream.makeStream(of: Bool.self)
+        host = try LinkHost(pairing, isOpen: { opened.yield($0) }) { line in Task { @MainActor [weak self] in await self?.take(line) } }
+        for await isOpen in open where isOpen { break }
+        return try #require(host?.port)
+    }
+    private func take(_ line: LinkHost.Call) async {
+        for await message in line.incoming {
+            guard case .hello = message else { heard.append(message); questions.heard(message); continue }
+            self.line = line
+            line.send(.hello(version: linkVersion, mac: "Mac", brain: "Claude"))
+            questions.phoneCame()
+        }
+    }
+    func hangUp() { line?.close(); line = nil }
+    func close() { hangUp(); host?.close() }
+
+    func send(within seconds: Double = 30) -> Task<Bool, Never> { Task { await questions.agree("Send this to Sam?", message: "Hi", yes: "Send", byHand: false, within: seconds) } }
+    func list() -> Task<String?, Never> { Task { await questions.words("Which list?") } }
+}
+
+@MainActor private func together(_ one: Stage) async throws -> Desk {
+    let desk = Desk()
+    one.phone.macPort = try await desk.open()
+    try one.phone.pair(desk.pairing.code)
+    await one.until { one.phone.mac == .here(brain: "Claude") }
+    return desk
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func aQuestionFromTheMacIsAnsweredOnTheIPhone() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    let send = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    #expect(one.phone.isFromMac && one.phone.agreeing?.title == "Send this to Sam?" && one.phone.agreeing?.message == "Hi" && desk.questions.waitsForYes)
+    // The Mac speaks and listens already.
+    #expect(one.mouth.said.isEmpty && one.ears.listened == 0 && one.mouth.sounds == [.ask])
+    one.phone.agree(true)
+    #expect(await send.value)
+    await one.until { one.phone.star == .done("Your Mac goes on") }
+    #expect(one.phone.agreeing == nil && one.phone.turns.isEmpty && one.phone.history.isEmpty)
+    let no = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    one.phone.say("no")
+    #expect(await !no.value)
+    await one.until { one.phone.star == .done("Your Mac leaves it") }
+    let list = desk.list()
+    await one.until { one.phone.missing == "Which list?" }
+    one.phone.say("Shopping")
+    #expect(await list.value == "Shopping" && one.phone.missing == nil)
+    let left = desk.list()
+    await one.until { one.phone.missing != nil }
+    one.phone.say("never mind")
+    await one.until { desk.heard.last == .stop(id: ToPhone.macsOwn) }
+    desk.questions.stop()
+    #expect(await left.value == nil)
+    // Then the star rests again.
+    await one.until { one.phone.star == .hidden && !one.phone.isFromMac }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func answeredOnTheMacItGoesAwayOnTheIPhone() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    let send = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    desk.questions.answer(true)
+    #expect(await send.value)
+    await one.until { one.phone.agreeing == nil }
+    #expect(one.phone.star == .done("Answered on your Mac"))
+    one.phone.agree(true)
+    let list = desk.list()
+    await one.until { one.phone.missing != nil }
+    desk.questions.reply("Garden")
+    #expect(await list.value == "Garden")
+    await one.until { one.phone.missing == nil }
+    // In another app nothing comes up for it.
+    one.hands.isInFront = false
+    let next = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    desk.questions.answer(false)
+    #expect(await !next.value)
+    await one.until { one.phone.agreeing == nil }
+    #expect(one.phone.star == .hidden && desk.heard.isEmpty)
+}
+
+/// Both press at the same time, again and again. One of the two counts, and both sides close.
+@Test(.timeLimit(.minutes(1))) @MainActor func whoIsFirstCounts() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    var byPhone = 0
+    for round in 0..<24 {
+        let isYes = round.isMultiple(of: 2), send = desk.send()
+        await one.until { one.phone.agreeing != nil }
+        one.phone.agree(isYes)
+        // The Mac answers before the iPhone's answer is there, while it is on its way, or after it.
+        switch round % 3 {
+        case 0: break
+        case 1: try await Task.sleep(for: .microseconds(150 * (round % 8)))
+        default: await one.until { !desk.questions.waitsForYes }
+        }
+        let isPhoneFirst = !desk.questions.waitsForYes
+        desk.questions.answer(!isYes)
+        #expect(await send.value == (isPhoneFirst ? isYes : !isYes))
+        if isPhoneFirst { byPhone += 1 }
+        await one.until { one.phone.star == .done(isPhoneFirst ? isYes ? "Your Mac goes on" : "Your Mac leaves it" : "Answered on your Mac") }
+        #expect(one.phone.agreeing == nil && !desk.questions.waitsForYes)
+        // The late one doesn't answer what comes next.
+        #expect(desk.questions.number == round + 1)
+    }
+    #expect((8...16).contains(byPhone))
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func theTimeRunsOutOnBoth() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    let began = Date.now, send = desk.send(within: 0.6)
+    await one.until { one.phone.agreeing != nil }
+    #expect(await !send.value)
+    #expect(-began.timeIntervalSinceNow >= 0.6)
+    await one.until { one.phone.agreeing == nil }
+    #expect(one.phone.star == .stopped("No answer, so your Mac left it"))
+    one.phone.agree(true)
+    one.phone.agree(true, to: desk.questions.number)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(desk.heard.isEmpty)
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func whatYouDoOnTheIPhoneComesFirst() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    // Its own question makes room, and is back afterwards.
+    _ = await one.say("wake me up")
+    #expect(one.phone.missing == "At what time?")
+    let list = desk.list()
+    await one.until { one.phone.missing == "Which list?" }
+    one.phone.say("Shopping")
+    #expect(await list.value == "Shopping")
+    await one.until { one.phone.missing == "At what time?" }
+    #expect(await one.say("at 6")?.answer == "Alarm set" && one.hands.did == ["alarm 6"])
+    // Not a yes and not a no: a wish of yours. The Mac still waits, and asks here again after it.
+    let send = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    #expect(await one.say("set a timer for ten minutes")?.answer == "Timer set" && desk.questions.waitsForYes)
+    await one.until { one.phone.agreeing != nil }
+    one.phone.say("send")
+    #expect(await send.value && one.hands.did == ["alarm 6", "timer 600"])
+    // While you talk, nothing comes in between.
+    one.ears.waits = true
+    await one.until { one.phone.star == .hidden }
+    one.phone.listen()
+    let next = desk.send()
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(one.phone.agreeing == nil)
+    one.phone.stopListening()
+    await one.until { one.phone.agreeing != nil }
+    desk.questions.answer(false)
+    #expect(await !next.value)
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func aLockedIPhoneSaysNoButNeverYes() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday, one.phone.settings.heyFridayAway) = (true, true, true)
+    await one.until { one.phone.waking == .on }
+    (one.hands.isLocked, one.hands.isInFront, one.hands.mayNote) = (true, false, true)
+    let send = desk.send()
+    await one.until { one.phone.agreeing != nil && one.hands.offers == ["Your Mac asks you something"] }
+    // The star says that there is a question, and not which one.
+    #expect(one.phone.glance == .asking && one.phone.glanceWords == nil && one.phone.glanceAsk == nil)
+    one.waker.hears("Hey Friday, yes")
+    await one.until { one.mouth.said == ["Unlock your iPhone for that"] }
+    one.phone.agree(true)
+    #expect(desk.questions.waitsForYes && desk.heard.isEmpty)
+    try await Task.sleep(for: .milliseconds(450))
+    one.waker.hears("Hey Friday, no")
+    #expect(await !send.value)
+    await one.until { one.hands.offers.isEmpty }
+}
+
+/// Said to the iPhone, it isn't the word that the Mac waits for.
+@Test(.timeLimit(.minutes(1))) @MainActor func heyFridayIsAWishAndNotTheMissingWord() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
+    await one.until { one.phone.waking == .on }
+    let list = desk.list()
+    await one.until { one.phone.missing != nil }
+    one.waker.hears("Hey Friday, set a timer for ten minutes")
+    await one.until { one.hands.did == ["timer 600"] }
+    #expect(desk.questions.waitsForWords && desk.heard.isEmpty)
+    desk.questions.reply(nil, by: .nobody)
+    #expect(await list.value == nil)
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func anIPhoneThatComesLateIsStillAsked() async throws {
+    let one = Stage(), desk = Desk()
+    one.phone.macPort = try await desk.open()
+    defer { desk.close() }
+    // Nobody is there: the Mac asks as it always did.
+    let send = desk.send()
+    try one.phone.pair(desk.pairing.code)
+    await one.until { one.phone.agreeing != nil }
+    // The line breaks, and with it the question. An answer would get nowhere.
+    desk.hangUp()
+    await one.until { one.phone.agreeing == nil }
+    #expect(one.phone.star == .hidden && desk.questions.waitsForYes)
+    one.phone.callMac()
+    await one.until { one.phone.agreeing != nil }
+    one.phone.agree(true)
+    #expect(await send.value)
+    // You leave the app, and it closes the line.
+    let next = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    one.hands.isInFront = false
+    one.phone.wentAway()
+    #expect(one.phone.agreeing == nil && one.phone.mac == .away && desk.questions.waitsForYes)
+    desk.questions.answer(false)
+    #expect(await !next.value)
+}
