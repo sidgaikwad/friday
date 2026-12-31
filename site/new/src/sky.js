@@ -2,7 +2,8 @@
 import { css } from "./look.js";
 const TAU = Math.PI * 2, wave = (d, k) => Math.abs(Math.sin(d * k));
 const rays = Array.from({ length: 34 }, (_, d) => ({ angle: d / 34 * TAU + Math.sin(d * 7.3) * .12, phase: d * 2.39, size: .5 + .5 * wave(d, 3.1) }));
-export const starPath = "M0 17Q15.4 15.6 17 1Q18.6 15.6 34 17Q18.6 18.4 17 33Q15.4 18.4 0 17Z";
+import { starPath } from "./path.js";
+export { starPath };
 const star = new Path2D(starPath), rnd = (a = 1, b = 0) => b + Math.random() * (a - b);
 
 /// `at` says where the star is: { x, y, size }. All in the units of the screen it lies on.

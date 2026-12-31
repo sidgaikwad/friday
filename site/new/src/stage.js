@@ -6,7 +6,8 @@ import { MacBook } from "./macbook.js";
 import { IPhone, deep } from "./iphone.js";
 import { mm } from "./shape.js";
 import { Table } from "./table.js";
-export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = x => x * x * (3 - 2 * x), part = (x, a, b) => clamp((x - a) / (b - a)), lerp = (a, b, t) => a + (b - a) * t;
+import { clamp, smooth, lerp, plan, isTall } from "./plan.js";
+const part = (x, a, b) => clamp((x - a) / (b - a));
 const slow = x => x * x * x * (x * (x * 6 - 15) + 10), fov = 20, tan = Math.tan(fov * Math.PI / 360), eye = () => new THREE.PerspectiveCamera(fov, 1, .5, 90);
 /// The screen of the Mac, and the middle of the iPhone on the kitchen table: what the two cameras look at.
 const screen = new THREE.Vector3(0, 1.28, -1.3), plate = new THREE.Vector3(0, .06, 0);
@@ -42,7 +43,7 @@ export class Stage {
     const maker = new THREE.PMREMGenerator(renderer), map = maker.fromScene(s, .03).texture; maker.dispose(); return map;
   }
   resize() {
-    const w = this.w = this.box.clientWidth, h = this.h = this.box.clientHeight; this.tall = w / h < 1.05; this.shade = { desk: 2, table: 2 }; this.settle(); if (!this.renderer) return;
+    const w = this.w = this.box.clientWidth, h = this.h = this.box.clientHeight; this.tall = isTall(w, h); this.shade = { desk: 2, table: 2 }; this.settle(); if (!this.renderer) return;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.most ?? 1.75)); this.renderer.setSize(w, h, false); const at = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.desk.target.setSize(Math.ceil(at.x / 3), Math.ceil(at.y / 3));
   }
   /// Where the things on the desk stand: closer together on a tall page.
@@ -54,15 +55,9 @@ export class Stage {
   async ready() { const { renderer, table } = this; if (!renderer) return; this.aim({ split: 1, share: .42, lean: [0, 0], free: [76, 150] }); table.scene.updateMatrixWorld(); await renderer.compileAsync(table.scene, table.camera); const small = new THREE.WebGLRenderTarget(16, 16); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(small); renderer.render(table.scene, table.camera); renderer.setRenderTarget(null); small.dispose(); this.shade = { desk: 2, table: 2 }; this.box.dispatchEvent(new Event("again")); }
   cast() { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.veil); m.castShadow = true; m.visible = false; this.scene.add(m); this.veils.push(m); return m; }
 
-  /// How the page is shared between the two rooms. `split`: 0 is the desk alone, 1 is both. `share`: how much the kitchen takes. The kitchen is at the left; on a tall page it is above.
-  plan({ split, share, free, words = 1 }) {
-    const { w, h, tall } = this, [top, low, said = 0] = free, room = h - top - low, whole = tall ? h - low * .55 : w, E = whole * share, edge = E * split;
-    if (!tall) { const left = lerp(w * .315 * words, E, split), wide = w - left, u = Math.min(wide * .52 / 3.44, room * .222); return { edge, E, desk: { x: left + wide * .50, y: top + room - u * 1.98 - 4, u, left, wide, top, room }, table: { x: edge - E * .5, y: top + room * .50, u: Math.min(room * .88 / 1.70, E * .60 / .79) } }; }
-    const up = lerp(Math.min(Math.max(top + room * .34, said) * words, h - low - 236), edge + 8, split), high = h - low - up, u = Math.min(w * .94 / lerp(4.62, 3.9, split), high * .40 / 1.8); return { edge, E, desk: { x: w * lerp(.60, .54, split), y: up + high * .60, u, left: 0, wide: w, top: up, room: high }, table: { x: w * .5, y: edge - E * .5 + top * .36, u: Math.min((E - top - 14) / 1.62, w * .60 / .79) } };
-  }
   /// Points the two cameras. `u`: how many points of the page one unit takes.
   aim(s, now = true) {
-    const p = this.plan(s), { w, h } = this, lean = now ? s.lean : [0, 0], set = (c, to, { x, y, u }, swing, rise) => { const long = h / (2 * u * tan); c.position.set(to.x + long * Math.sin(swing) * Math.cos(rise), to.y + long * Math.sin(rise), to.z + long * Math.cos(swing) * Math.cos(rise)); c.lookAt(to); c.aspect = w / h; c.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h); c.updateProjectionMatrix(); c.updateMatrixWorld(); };
+    const p = plan(this.w, this.h, s), { w, h } = this, lean = now ? s.lean : [0, 0], set = (c, to, { x, y, u }, swing, rise) => { const long = h / (2 * u * tan); c.position.set(to.x + long * Math.sin(swing) * Math.cos(rise), to.y + long * Math.sin(rise), to.z + long * Math.cos(swing) * Math.cos(rise)); c.lookAt(to); c.aspect = w / h; c.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h); c.updateProjectionMatrix(); c.updateMatrixWorld(); };
     set(now ? this.camera : this.still.desk, screen, p.desk, lean[0] * .062 - .035 * s.split, .185 + lean[1] * .018);
     if (s.split > 0 || !now) set(now ? this.table.camera : this.still.table, plate, { ...p.table, u: p.table.u * lerp(.80, 1, smooth(s.split)) }, lean[0] * .05 - .05, (this.tall ? 1.28 : 1.17) + lean[1] * .03);
     return p;

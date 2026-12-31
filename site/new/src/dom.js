@@ -1,5 +1,5 @@
 // A small way to make pieces of a page, and all signs, drawn here.
-import { starPath } from "./sky.js";
+import { starPath } from "./path.js";
 /// `h("button.big", { onclick }, "Words", other)`
 export function h(what, props = {}, ...inside) {
   const [tag, ...names] = what.split("."), e = document.createElement(tag || "div"); if (names.length) e.className = names.join(" "); if (tag === "button") e.type = "button";
