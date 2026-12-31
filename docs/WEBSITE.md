@@ -13,21 +13,23 @@ Written on 31 December 2026, after a hard look at the first one (`site/`).
 | Nothing hard happens | Five steps, one app, one message. It doesn't show why anybody needs this |
 | Eight colours | The longest section, for the least important thing. It goes |
 
-## The devices are our own
+## The devices look like the real ones
 
-Apple's [marketing rules](https://developer.apple.com/app-store/marketing/guidelines/) forbid 3D copies of its products, tilting or moving its product pictures, and things that come out of the screen. Its own pictures may only be used for apps in the App Store, and Friday isn't there.
+A MacBook and an iPhone in burgundy, built in 3D from Apple's published sizes, with our own code. No model or picture from anybody else. The lid shows Friday's star, not Apple's logo.
 
-So: a laptop and a phone made of dark glass, with lit edges, without a notch, an island or a logo. (The island in the phone's picture is painted out.) They fit the glass look, they may turn and open in 3D, and nobody else has them. What is on their screens is the real Friday.
+**A risk to know before it goes online:** Apple's [marketing rules](https://developer.apple.com/app-store/marketing/guidelines/) forbid 3D copies of its products, and tilting or moving its product pictures. They are written for apps in the App Store, and Friday isn't there. But Apple could still ask us to change it.
+
+The small apps look the way such apps look today, and the icons are drawn by us. Everything in them is made up: people, flights, hotels and prices. The hotel rooms are drawn by `tools/rooms.js`.
 
 ## The new story
 
-One room in 3D. Scrolling moves the camera through it, and the mouse moves your head.
-
-1. **First view. Built, in `site/new/`.** A desk at night, with the moon through a window. The glass laptop and the phone stand on it, and five apps hang around them in frosted glass, at six depths. The star flies from app to app and does one step in each. At the end the pill asks, and you press Send, or No. The headline says what Friday does, not its name.
-2. **Phone and Mac.** The camera goes around both. You ask on the phone, light runs to the laptop, and the steps come back. Then the Mac asks, and you say yes on the phone.
+1. **First view. Built, in `site/new/`.** A shut MacBook on a desk at night. Scrolling opens it. Five apps float around it, and Friday is on its screen with four tasks. Press one, and the tasks come out of the screen as cards. Pick one, and it runs step by step in the apps, and stops to ask you. Everything can be used: windows, dock, settings, themes, typing to Friday.
+2. **Mac and iPhone. Built, in the first view.** The iPhone lies on a dining table, seen from above. When one runs the other, the view swipes there and back. On a touch screen you can swipe too.
 3. **A trip to Paris.** One sentence, sixteen steps, five apps. The apps stand around a big table. The star goes from app to app, and each row shows the step, the app, and the proof that it worked. Below.
 4. **Next time, no AI.** The same table again, with other names, much faster.
 5. **What it will never do, what leaves your Mac, what we measured, download.** Short.
+
+Parts 3 to 5 are not built yet.
 
 ### The trip
 
@@ -60,7 +62,7 @@ It books and pays nothing. That stays yours.
 |---|---|
 | Ask on the iPhone, the Mac does it | Built. The one whole try ended early, because a message from the Mac was in the way. **Needs a good test first** |
 | The Mac asks, you say yes on the iPhone | Built, tried only with a made-up question. **Needs a real test** |
-| The Mac presses buttons on the iPhone | **Not built.** Not on the page |
+| The Mac gets the iPhone ready | **Not built.** The page shows it with the words "Not built yet" |
 | One request through several Mac apps | Built, tried only with made-up apps. **Needs a real test** (13.5 in the checklist) |
 
 Until the last one is tried for real, the page says that the trip is made up, and that this is not tried with real apps yet. Better: film it for real.
@@ -86,11 +88,15 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 - **One thing travels through the whole story.** [throughline](https://github.com/alii13/throughline) calls it a carrier. Ours is the star.
 - **Light it like a room.** One window, a matte wall, real wood, and things with real thickness, as in [Meng To's skills](https://github.com/MengTo/Skills). The mouse turns the camera by a few degrees, no more.
 - **Ask for more than the first try.** Anthropic [says](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6) that Opus 5.6 keeps 3D scenes simple until it is asked for better ones. So the look got two rounds of its own.
-- **Every moment can be stopped and looked at.** [A guide for 5.6](https://x.com/m4lkxx/article/2135324556688511312) works out each picture from the time alone, and lets a script look for things that go through each other. Ours is `tools/clip.js`. It found six on a computer. They are gone, except for one pane that brushes another for a moment. On a phone five still do, in passing.
 
 ## How to work on it
 
-- `cd site/new && bun install && tools/build.sh` puts `src/` and three.js into `room.js`.
-- `?t=12` stops the trip at 12 seconds. `&yes` or `&no` is the answer, `&k=0.5` is half of the scroll, `&bare` hides the words.
-- `./mocks room` draws the screens and the pill again, from the real app. `bun tools/surfaces.js <folder>` draws the wood and the wall.
-- Measured on an M5, 1440 by 900 points, with the page on the same Mac: 120 pictures a second, the first after half a second, 1.7 MB in all. Not measured on an older Mac or a real phone. A slower Mac gets fewer points instead of fewer pictures. Without 3D there is a still picture, and with movement turned off nothing flies.
+- `cd site/new && bun install && tools/build.sh` puts `src/`, three.js and Lenis into `page.js`. Then open `site/new/` from any small web server.
+- There are two versions. The plain address has a bar with Mac, iPhone and Get Friday. `?plain` has no bar, only the logo and GitHub.
+- `?flat` shows the page as it is without 3D.
+- `src/stage.js` draws, `src/page.js` moves, `src/around.js` holds what floats, `src/tasks.js` has the four tasks. A window that floats and a window on the screen are the same piece, so a half-written note comes along.
+- The apps are real HTML, laid exactly on the 3D screen. `src/wheel.js` scrolls them, because the browser's own scrolling makes tilted text blurry.
+- Nothing is drawn while nothing moves.
+- `bun tools/surfaces.js <folder>` draws the plaster. The wood is drawn while the page runs, in `src/wood.js`.
+- `./mocks room` draws screens of the real app into `assets/`. The first view doesn't use them any more.
+- Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: 60 pictures a second in every part. The code is 225 KB. **Not tried:** Safari, an older Mac, a real phone.
