@@ -97,7 +97,7 @@ export const acts = [
       step("browser", "web", "Ask for a review", "42 of 42 pass", async w => { w.web.go("code.example/shop", "merge"); await w.nap(300); await w.touch(w.web.find("checks"), { press: false }); }),
       step("friday", "phone", "Tell you that it's ready", "On your iPhone", async w => { w.phone.open("friday"); w.phone.note("Dark mode is ready", "3 commits, 42 tests pass"); await w.nap(1500); }),
     ] },
-  { id: "order", name: "Zepto, on the iPhone", short: "Order", from: "phone", away: true, solo: true, said: "Search for Monster Pipeline Punch and order it for me.", truth: "Not built yet: an iPhone lets no app press buttons in another. Friday has no deal with Zepto or Monster.", end: w => `${w.said.count ?? first} arrive${(w.said.count ?? first) === "1 can" ? "s" : ""} in 6 minutes`,
+  { id: "order", name: "Zepto, on the iPhone", short: "Order", from: "phone", away: true, solo: true, said: "Search for Monster Pipeline Punch and order it for me.", truth: "Not built yet: Friday can't press buttons in other iPhone apps today. It has no deal with Zepto or Monster.", end: w => `${w.said.count ?? first} arrive${(w.said.count ?? first) === "1 can" ? "s" : ""} in 6 minutes`,
     cards: () => ({}),
     steps: [
       step("zepto", "phone", "Open Zepto", "Delivers in 7 minutes", async w => { w.shop = w.phone.shop ??= new Zepto(w.phone); w.shop.reset(); w.shop.go("home", w); w.phone.open("shop"); await w.nap(900); }),
