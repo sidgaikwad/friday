@@ -110,15 +110,23 @@ export class MacBook {
     for (const [x, y] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const foot = mesh(new THREE.CylinderGeometry(8, 7.4, feet + .4, 32).rotateX(Math.PI / 2), black, false); foot.position.set(x * (wide / 2 - 24) * mm, y * (deep / 2 - 22) * mm, -feet / 2 * mm); low.add(foot); }
 
     // The lid turns about the black bar at the back.
-    const lid = this.lid = new THREE.Group(), high = 215.6, thick = 3.9, back = -deep / 2 * mm; lid.position.set(0, (feet + base - 1.1) * mm, back - .6 * mm); g.add(lid);
+    const lid = this.lid = new THREE.Group(), high = 215.6, thick = 3.9, back = -deep / 2 * mm; this.top = (feet + base) * mm; lid.position.set(0, this.top, back - .6 * mm); g.add(lid);
     const bar = mesh(new THREE.CylinderGeometry(3.3, 3.3, 268, 24).rotateZ(Math.PI / 2), black, false); bar.position.set(0, (feet + base - 3) * mm, back + 1.2 * mm); g.add(bar);
     const shell = merge([loft(wide, high, corner, [[...round(2.6, -thick, -1, 7).reverse(), [0, -.5]], [[0, -.5], [.15, -.12], [.5, 0]]], { corner: 16 }), face(outline(wide - 5.2, high - 5.2, corner - 2.6, { corner: 16 }), -thick, [], true), face(outline(wide - 1, high - 1, corner - .5, { corner: 16 }), 0, [outline(wide - 2.6, high - 2.6, corner - 1.3, { corner: 16 })])]); shell.translate(0, high / 2, 0); lid.add(mesh(shell, metal, true, false));
     const front = merge([face(outline(wide - 2.6, high - 2.6, corner - 1.3, { corner: 16 }), -.12)]); front.translate(0, high / 2, 0); lid.add(mesh(front, pane, true, false));
     this.face = mesh(new THREE.PlaneGeometry(display.w, display.h), screen, false, false); this.face.position.set(0, (high - 5.2 - display.h / 2) * mm, -.02 * mm); lid.add(this.face);
+    // On the lid, where the maker's mark would be, sits Friday's star. It is polished, and a light behind it glows.
+    const star = new THREE.Shape(), long = 23, thin = 2; star.moveTo(0, long); star.quadraticCurveTo(thin, thin, long, 0); star.quadraticCurveTo(thin, -thin, 0, -long); star.quadraticCurveTo(-thin, -thin, -long, 0); star.quadraticCurveTo(-thin, thin, 0, long);
+    this.badge = new THREE.MeshPhysicalMaterial({ color: 0xe8edf5, metalness: 1, roughness: .16, envMapIntensity: 1.6, emissive: 0x9cc6ff, emissiveIntensity: 0, side: THREE.DoubleSide }); const mark = mesh(new THREE.ShapeGeometry(star, 24), this.badge, false); mark.position.set(0, high * .5 * mm, -(thick + .10) * mm); mark.rotation.y = Math.PI; lid.add(mark);
+    const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"), shine = x.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [t, a] of [[0, 1], [.16, .52], [.38, .17], [.7, .035], [1, 0]]) shine.addColorStop(t, `rgb(255 255 255 / ${a})`); x.fillStyle = shine; x.fillRect(0, 0, 128, 128);
+    this.aura = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }); const aura = mesh(new THREE.PlaneGeometry(150, 150), this.aura, false); aura.position.set(0, high * .5 * mm, -(thick + .05) * mm); lid.add(aura);
     this.open(1);
   }
   /// 0 is shut, 1 is open.
-  open(much) { this.lid.rotation.x = 1.555 - 1.80 * much; }
+  open(much) {
+    // Shut, the lid lies flat on the body and covers all of it; the hinge takes it down and back as it opens.
+    const up = Math.min(1, much / .12), { lid } = this; lid.rotation.x = Math.PI / 2 - 1.8158 * much; lid.position.y = this.top + (.45 - 1.55 * up) * mm; lid.scale.y = 1 + .0252 * (1 - Math.min(1, much / .5));
+  }
   /// The four corners of the display, from the upper left, with the clock.
   corners() { const w = display.w * mm / 2, h = display.h * mm / 2; return [[-w, h], [w, h], [w, -h], [-w, -h]].map(([x, y]) => this.face.localToWorld(new THREE.Vector3(x, y, .001))); }
 }
