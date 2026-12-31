@@ -45,8 +45,8 @@ public enum WakeWord {
     }
 
     /// Whether its name could be in there, from ears that weren't told to expect it. "Fry day" and "Frida" are close enough, "today" and "Monday" aren't.
-    public static func isNamed(in heard: String) -> Bool {
-        let words = heard.split(whereSeparator: \.isWhitespace).prefix(6).map { folded(String($0)).filter(\.isLetter) }
+    public static func isNamed(in heard: String, anywhere: Bool = false) -> Bool {
+        let words = heard.split(whereSeparator: \.isWhitespace).prefix(anywhere ? .max : 6).map { folded(String($0)).filter(\.isLetter) }
         let pairs = zip(words, words.dropFirst()).map { $0 + $1 }
         return (words + pairs).contains { word in names.contains(word) || (5...8).contains(word.count) && distance(word, "friday") <= 2 && word.contains("r") }
     }

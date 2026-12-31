@@ -340,7 +340,7 @@ public final class Phone {
         if agreeing == nil, missing == nil { isFromMac = false }
         (isListening, wasStopped) = (true, false)
         if settings.speaks { mouth.getReady(settings.voice) }
-        let isYesOrNo = agreeing != nil, looks = (byItself || agreeing != nil) && settings.onlyMyVoice && mine != nil
+        let isYesOrNo = agreeing != nil, looks = (byItself || agreeing != nil || isCalled) && settings.onlyMyVoice && mine != nil
         if isYesOrNo { hears(agreeing?.ears == .notYou ? .notYou : .open) } else { show(.listening("")) }
         hearing = Task {
             var last = "", isWell = true, sound: [Float] = []
@@ -373,8 +373,13 @@ public final class Phone {
                 guard said.isEmpty else { return answered(said, isYours: isYours) }
                 hears(.off)
             }
-            guard isYours else { show(waiting); return askAgain("I'm not sure that was you.") }
-            guard said.isEmpty else { return say(said, bySpeech: true) }
+            guard isYours else {
+                // The iPhone takes many a sound for its name, and then somebody else talks on. That was no wish.
+                if isCalled, missing == nil { turnedAway = .now }
+                show(waiting)
+                return askAgain("I'm not sure that was you.")
+            }
+            guard said.isEmpty else { if looks { turnedAway = nil }; return say(said, bySpeech: true) }
             if case .listening = star { show(waiting) }
             if isWell, !wasStopped { askAgain("I didn't hear you.") }
         }
@@ -510,12 +515,15 @@ public final class Phone {
         (isCalled, calledAt, comes) = (true, .now, nil)
         // Friday may just have been started for this.
         if settings.speaks { mouth.getReady(settings.voice) }
+        if settings.onlyMyVoice, mine != nil, let waker { Task { await waker.ready() } }
         defer { isCalled = false }
         let last = turns.last?.id
         if waking == .on, !isListening, work == nil {
             // Its own ears may hear the same words just now, and what comes after them. Listening twice would cut that in half.
             show(.listening(""))
-            for _ in 0..<25 where !isListening && work == nil && turns.last?.id == last { try? await Task.sleep(for: .milliseconds(100)) }
+            for _ in 0..<25 where !isListening && work == nil && turns.last?.id == last && !wasMistaken(since: calledAt) { try? await Task.sleep(for: .milliseconds(100)) }
+            // They heard something else at that moment. The iPhone took it for its name.
+            if wasMistaken(since: calledAt.addingTimeInterval(-1.5)), !isListening, work == nil, turns.last?.id == last { show(waiting); return false }
         }
         if !isListening, work == nil, turns.last?.id == last { listen() }
         var still = 0.0
@@ -527,6 +535,11 @@ public final class Phone {
         }
         return comes != nil
     }
+
+    /// The last sentence without its name that its own ears heard: when it began, and when they knew. No words.
+    @ObservationIgnored private var other: (since: Date, known: Date)?
+    /// The iPhone called while somebody said something else.
+    private func wasMistaken(since date: Date) -> Bool { other.map { $0.since < calledAt && $0.known > date } ?? false }
 
     /// How many of iOS's calls aren't over yet. iOS looks for the star at the very end of each, and ends Friday if the star went a moment before.
     private var holds = 0
@@ -577,6 +590,8 @@ public final class Phone {
 
     private func overheard(_ one: Overheard) async {
         if let pupil { self.pupil = nil; return pupil.resume(returning: one.sound) }
+        // Without any words it was a noise, or they aren't sure. Then the iPhone may be right.
+        other = one.words.isEmpty || WakeWord.isNamed(in: one.words, anywhere: true) ? nil : (one.since, .now)
         // "Hey Friday", a breath, "open WhatsApp": the second half came while it was still getting ready to listen.
         if let called, one.since > called.since, one.since < called.until, lesson == nil, work == nil, !isSpeaking, case let more = WakeWord.request(in: one.words) ?? one.words, !more.isEmpty {
             // Somebody else's words leave it listening to you.

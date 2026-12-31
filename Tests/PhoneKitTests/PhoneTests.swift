@@ -1187,3 +1187,41 @@ private let trip = """
     await one.until { !new.isBusy }
     #expect(!brain.asked[2].contains("lassi"), "a new talk begins from nothing")
 }
+
+@Test @MainActor func calledByMistakeItDoesntListen() async {
+    let one = Stage()
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday, one.phone.settings.heyFridayAway, one.hands.isInFront) = (true, true, true, false)
+    one.phone.updateWaking()
+    await one.until { one.phone.waking == .on && one.waker.room != nil }
+    one.ears.says = ["what's 5 plus 5"]
+    // Its own ears heard what that was.
+    let began = Date.now
+    let call = Task { await one.phone.calledFromOutside(stays: 0.2) }
+    await one.until { one.phone.isCalled }
+    one.waker.room?.yield(Overheard("we could fly today", sound: [], since: began))
+    #expect(await call.value == false && one.ears.listened == 0 && one.phone.turns.isEmpty && one.phone.star == .hidden)
+    // The name came late in a long sentence: no mistake.
+    let next = Date.now, second = Task { await one.phone.calledFromOutside(stays: 0.2) }
+    await one.until { one.phone.isCalled }
+    one.waker.room?.yield(Overheard("and then we went home and had dinner hey Friday", sound: [], since: next))
+    #expect(await second.value == false && one.ears.listened == 1 && one.phone.turns.last?.answer == "That's 10")
+}
+
+@Test @MainActor func calledByTheIPhoneItFollowsOnlyYou() async throws {
+    let one = Stage()
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
+    await one.until { one.phone.waking == .on }
+    let lesson = Task { try await one.phone.learnMyVoice() }
+    for line in Phone.lines { await one.until { one.phone.lesson?.line == line }; try await Task.sleep(for: .milliseconds(20)); one.waker.hears(line) }
+    try await lesson.value
+    // Friday was closed: only the iPhone listens.
+    one.hands.isInFront = false
+    one.phone.updateWaking()
+    one.waker.isMine = false
+    one.ears.says = ["what's 5 plus 5"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
+    #expect(one.phone.turns.isEmpty && one.mouth.said.isEmpty && one.phone.star == .hidden && one.phone.turnedAway != nil)
+    one.waker.isMine = true
+    one.ears.says = ["what's 5 plus 5"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false && one.phone.turns.last?.answer == "That's 10")
+}
