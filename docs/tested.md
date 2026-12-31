@@ -99,6 +99,8 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
   - Simulator (iPhone 13, iOS 26.5), once each, with a stand-in for the Mac that uses the same line and the same questions: "Send" pressed on the iPhone counted. Answered on the Mac, the iPhone said so and closed the question. With no answer, both left it. Friday left and opened again in time: the question was back. Over another app the pill came up, and **Send** there counted. For that one, silence was played in place of the microphone
   - The Mac app itself, without an iPhone: 10 of 10 ways to answer went as they should
   - Not tried: a real iPhone, the real Mac app together with an iPhone, a whole task, the Dynamic Island, and the note. That a locked iPhone hides the words is only proven by a test, because the simulator has no passcode
+- Zepto: only in tests, with made-up hands, that 16 ways to say it become the right search link. On a real iPhone, such a link, tapped once in WhatsApp on 31 December 2026, opened the Zepto app on the search, with the right can in it. Not tried: saying it to Friday on that iPhone
+- Connecting Zepto: only with a made-up Zepto, in tests and in the iPhone simulator. The login page came back to Friday by itself, also after 40 seconds on the Home Screen. Checking, disconnecting and closing the page halfway worked too. **Not tried: the real Zepto's login, and any of this on a real iPhone.** The real one may refuse Friday, or its page may not find the way back
 - Not tried: on that iPhone, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real
@@ -114,7 +116,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 ## Running it yourself
 
 ```bash
-./test                 # 448 tests: no network, no key, nothing is pressed
+./test                 # 459 tests: no network, no key, nothing is pressed
 ./practice             # the pretend chat app, in the Terminal
 ./friday sums          # 10 sums with Calculator's real buttons
 ./friday notes-ten     # 10 test notes; you delete them after

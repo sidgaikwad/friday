@@ -11,6 +11,7 @@
 | Messages, WhatsApp, Telegram, Mail | "Text Mum I'm late", or "WhatsApp Mum saying hi". It writes the message. **You press send**. Wrong app? Say "on WhatsApp" | none |
 | Other apps | "Open WhatsApp", "open my WhatsApp chat with Mum" | none |
 | Calls, maps, websites, your own shortcuts | It opens the right place | none |
+| Zepto | "Add a can of Monster to my Zepto cart". It opens Zepto with the search for it. **You tap Add, and you pay** | none |
 | Sums and units | "What's 18 percent of 2450?" | none |
 | More than one thing | "Set a timer for 10 minutes and open WhatsApp" | none, if it knows each part |
 | Said in your own way | The AI you picked writes a small plan. Plain code checks it and does it | yes |
@@ -19,6 +20,12 @@
 | **Things in other Mac apps** | "On my Mac, make a note: buy milk" | your Mac's |
 
 **It can't press buttons in other iPhone apps.** Apple gives apps no permission for that, so you press send yourself. On iOS 27, a Mac with Apple's developer tools can press things on an iPhone in Developer Mode. Friday doesn't use that yet.
+
+**Zepto, more exactly.** Friday can't put things in your Zepto cart, doesn't see the price, and never orders. It opens Zepto's own search link, and you are signed in there as always. "Milk, eggs and bread" are three searches: come back to Friday for the next one. Without the Zepto app, its website opens. On a real iPhone, that link opened the Zepto app on the right search, on 31 December 2026. It was tapped in WhatsApp: **saying it to Friday there is not tried yet.** The first thing in the list can be an advertisement for something else, so look before you tap Add.
+
+Zepto also has a [connection for AI apps](https://github.com/zeptonow/mcp), but what is put in the cart there [doesn't show up in the Zepto app](https://github.com/zeptonow/mcp/issues/73). So "Add milk to my Zepto cart" doesn't use it, connected or not.
+
+**Settings > Zepto > Connect Zepto** is a first step towards using it, for the price and more later. You log in on Zepto's own page, and Friday keeps the key in the iPhone's Keychain. The key can only read. **For now Friday only checks that it works:** it finds nothing, fills no cart and orders nothing. This was tried with a made-up Zepto only, [not with the real one](tested.md).
 
 ## Ways to start it
 

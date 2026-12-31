@@ -30,7 +30,7 @@ public struct PhonePlan: Equatable, Sendable {
             {"act":"message","app":"WhatsApp|Messages|Telegram|Mail","to":"Mum","text":"I'm late"}   it is only written: the user presses send
             {"act":"chat","app":"WhatsApp","to":"Mum"}   {"act":"call","to":"Mum"}
             {"act":"open","app":"Spotify"}
-            {"act":"find","in":"Web|YouTube|Spotify|Maps|App Store|Amazon","what":"lo-fi"}   also to play something
+            {"act":"find","in":"Web|YouTube|Spotify|Maps|App Store|Amazon|Zepto","what":"lo-fi"}   also to play something. Zepto only if they name it, one step for each product: they tap Add and pay there themselves
             {"act":"map","to":"Pune airport"}   the way there
             {"act":"light","on":true}   {"act":"battery"}
             {"act":"settings","page":"\(Order.SettingsPage.allCases.map(\.rawValue).joined(separator: "|"))"}   no app may switch these, so this only shows the page
