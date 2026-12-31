@@ -8,8 +8,6 @@
 <meta name="theme-color" content="#0a0e15">
 <link rel="icon" href="../assets/star.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
-<link rel="preload" as="image" type="image/webp" href="assets/still.webp" media="(min-aspect-ratio: 1.05)">
-<link rel="preload" as="image" type="image/webp" href="assets/still-tall.webp" media="(max-aspect-ratio: 1.05)">
 <link rel="modulepreload" href="js/page.js">
 </head>
 <body>
@@ -21,7 +19,11 @@
 <main id="top">
   <section class="opening">
     <div class="stage">
-      <canvas id="room" aria-hidden="true"></canvas>
+      <div class="plate desk" aria-hidden="true"><picture>
+        <source media="(max-width: 700px) and (max-aspect-ratio: 1049/1000)" srcset="assets/desk-tall-1.webp">
+        <source media="(max-aspect-ratio: 1049/1000)" srcset="assets/desk-tall-1.webp 2192w, assets/desk-tall-2.webp 3151w" sizes="200vw">
+        <img src="assets/desk-1.webp" srcset="assets/desk-1.webp 2128w, assets/desk-2.webp 4043w" sizes="140vw" alt="" fetchpriority="high" draggable="false">
+      </picture></div>
       <div class="screens"></div>
       <i class="seam" aria-hidden="true"></i>
       <p class="place" aria-hidden="true">In the kitchen</p>
@@ -54,7 +56,7 @@
     <p class="go"><a class="button" href="https://github.com/sidgaikwad/friday/releases/latest">Download for Mac</a><a class="more" href="https://github.com/sidgaikwad/friday#what-works-today">What works today</a></p>
   </section>
 </main>
-<!-- js/ holds our own code with three.js and Lenis, both MIT: licences.txt -->
+<!-- js/ holds our own code and Lenis (MIT): licences.txt -->
 <script type="module" src="js/page.js"></script>
 </body>
 </html>

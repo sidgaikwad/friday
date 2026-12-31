@@ -1,7 +1,8 @@
-// The page starts here, and this part is small: the headline, the four tasks and the scrolling. The desk in 3D and the big table come after it, when the page is already there to read and to press.
+// The page starts here, and this part is small: the headline, the four tasks and the scrolling. The desk that answers and the big table come after it, when the page is already there to read and to press.
 import Lenis from "lenis";
 import { Tasks } from "./tasks.js";
 import { clamp, isTall, plan } from "./plan.js";
+import { size, lay, boxOf } from "./plate.js";
 
 const $ = s => document.querySelector(s), ask = new URLSearchParams(location.search), box = $(".stage"), below = $(".below"), root = document.documentElement, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 root.classList.toggle("plain", ask.has("plain")); root.classList.toggle("calm", calm);
@@ -20,13 +21,13 @@ addEventListener("pointermove", e => { if (e.pointerType !== "touch") page.aim =
 
 // MARK: Sizes and frames
 function resize(now) {
-  page.w = box.clientWidth; page.h = box.clientHeight; const tall = page.tall = isTall(page.w, page.h), size = tasks.size(page.w); root.classList.toggle("tall", tall); root.classList.toggle("slim", tall && size.slim);
-  const said = $(".words"), foot = page.foot = below.offsetTop + $(".truth").offsetTop, row = tall && !tasks.small(true) ? foot - 14 - size.h - 10 : below.offsetTop - 6; page.need = [innerWidth <= 700 ? 64 : 76, Math.round(page.h - row), tall ? said.offsetTop + said.offsetHeight + 12 : 0];
-  if (now) page.free = [...page.need]; if (!page.desk) lay(); mark(); page.desk?.resize(); page.steps?.resize(calm);
+  page.w = box.clientWidth; page.h = box.clientHeight; const tall = page.tall = isTall(page.w, page.h), sizes = tasks.size(page.w); root.classList.toggle("tall", tall); root.classList.toggle("slim", tall && sizes.slim);
+  const said = $(".words"), foot = page.foot = below.offsetTop + $(".truth").offsetTop, row = tall && !tasks.small(true) ? foot - 14 - sizes.h - 10 : below.offsetTop - 6; page.need = [innerWidth <= 700 ? 64 : 76, Math.round(page.h - row), tall ? said.offsetTop + said.offsetHeight + 12 : 0];
+  if (now) page.free = [...page.need]; if (!page.desk) first(); mark(); page.desk?.resize(); page.steps?.resize(calm);
 }
-/// The first picture was taken on a page of this size. It is laid so that its Mac stands where the real one will be.
-const stills = { wide: [1700, 1100, [126, 154, 0]], tall: [652, 1000, [64, 262, 400]] };
-function lay() { const [w, h, free] = stills[page.tall ? "tall" : "wide"], a = plan(w, h, { split: 0, share: .4, free }).desk, b = plan(page.w, page.h, { split: 0, share: .4, free: page.need }).desk, k = Math.max(b.u / a.u, page.w / w, page.h / h), at = (from, to, size, room) => clamp(to - from * k, room - size * k, 0).toFixed(1) + "px"; box.style.setProperty("--still", `${at(a.x, b.x, w, page.w)} ${at(a.y, b.y, h, page.h)} / ${(w * k).toFixed(1)}px auto`); }
+/// Until the desk is there, only its picture is: laid so that the Mac stands where it will stand.
+const plate = $(".desk"), photo = plate.querySelector("img"), sharp = () => plate.classList.add("sharp"); if (photo.complete && photo.naturalWidth) sharp(); else photo.onload = sharp;
+function first() { const { desk } = plan(page.w, page.h, { split: 0, share: .4, free: page.need }); size(plate, boxOf(page.tall), desk.u); lay(plate, desk); }
 let before = performance.now();
 function frame(time) {
   // One bad picture must not stop the page, so the next one is asked for first.
@@ -43,6 +44,6 @@ const once = make => { let one; return () => one ??= make(); }, look = name => n
 const looks = once(() => Promise.all([look("screens.css"), look("cards.css")]));
 const steps = once(async () => { const [{ Steps }] = await Promise.all([import("./steps.js"), look("steps.css"), looks()]); page.steps = new Steps(y => goes(y, 1.1)); new ResizeObserver(() => page.steps.resize(calm)).observe($(".flow")); resize(); });
 const desk = once(async () => { const [{ open }] = await Promise.all([import("./desk.js"), looks()]); page.desk = await open(page); resize(true); root.classList.add("lit"); const first = waits >= 0 ? waits : +(ask.get("task") ?? 0) - 1; if (first >= 0) page.desk.pick(first); });
-/// On a slow or counted connection the 3D waits until somebody picks a task.
+/// On a slow or counted connection the rest of the desk waits until somebody picks a task.
 const line = navigator.connection, thrifty = line?.saveData || /2g|3g/.test(line?.effectiveType ?? "");
 const later = async () => { await steps(); if (!thrifty || ask.has("task")) await desk(); }; if (document.readyState === "complete") later(); else addEventListener("load", () => setTimeout(later, 60), { once: true });
