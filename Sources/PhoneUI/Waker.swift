@@ -17,7 +17,7 @@ public final class Waker: PhoneWaker {
     public func open(_ language: String) async throws -> AsyncStream<Overheard> {
         close()
         guard await AVCaptureDevice.requestAccess(for: .audio) else { throw PhoneTrouble("I'm not allowed to use the microphone. You can turn it on in the Settings app, under Friday") }
-        let ears = AppleEars(language: language)
+        let ears = AppleEars(language: language), strict = AppleEars(language: language, hints: [])
         do { try await ears.load { _ in } } catch { throw PhoneTrouble("\(error)") }
         do { try await listener.load() } catch { throw PhoneTrouble("I need the internet once for this, to get a small model of 1 MB") }
         try Task.checkCancellation()
@@ -43,6 +43,10 @@ public final class Waker: PhoneWaker {
                         Task {
                             var words = ""
                             do { words = try await ears.words(in: sound) } catch { tell("ears: \(error)") }
+                            // Told to expect its name, they find it in a cough or a slammed door too. So it must also be there for ears that weren't told.
+                            if WakeWord.request(in: words) != nil {
+                                do { if !WakeWord.isNamed(in: try await strict.words(in: sound)) { words = ""; tell("its name was only a guess") } } catch { words = ""; tell("ears: \(error)") }
+                            }
                             tell("a sentence, \(WakeWord.request(in: words) == nil ? "not for me" : "for me")")
                             out.yield(Overheard(words, sound: sound, since: began))
                         }

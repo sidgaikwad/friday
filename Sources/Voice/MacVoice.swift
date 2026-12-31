@@ -56,9 +56,10 @@ public final class MacMouth: Mouth {
 /// Apple's own speech to text, kept on this device. For Hindi, Marathi and others that Parakeet lacks.
 public struct AppleEars: Ears {
     public let name = "Apple"
-    let language: String
+    let language: String, hints: [String]
 
-    public init(language: String) { self.language = language }
+    /// `hints`: names it wouldn't know. It then finds them where they weren't said, too.
+    public init(language: String, hints: [String] = ["Friday", "Hey Friday", "WhatsApp"]) { (self.language, self.hints) = (language, hints) }
 
     public func load(_ progress: @escaping @Sendable (Double) -> Void) async throws {
         let allowed = await withCheckedContinuation { go in SFSpeechRecognizer.requestAuthorization(answer(go)) }
@@ -80,7 +81,7 @@ public struct AppleEars: Ears {
         // Never to Apple's servers.
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = false
-        request.contextualStrings = ["Friday", "Hey Friday", "WhatsApp"]
+        request.contextualStrings = hints
         request.append(buffer)
         request.endAudio()
         return try await withCheckedThrowingContinuation { go in

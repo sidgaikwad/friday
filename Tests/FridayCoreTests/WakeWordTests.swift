@@ -52,3 +52,8 @@ import Testing
     for words in ["Thanks", "Okay, thank you so much.", "No, thanks", "That's all", "never mind", "Great"] { #expect(WakeWord.isEnough(words), "\(words)") }
     for words in ["and tomorrow?", "Yes, open it", "thank Maya for me", "no, the other one"] { #expect(!WakeWord.isEnough(words), "\(words)") }
 }
+
+@Test func itsNameMustSoundLikeItsName() {
+    for heard in ["Hey Friday", "friday open WhatsApp", "Hey fry day set a timer", "Hey Frida", "Hey Fridays", "hey freeday"] { #expect(WakeWord.isNamed(in: heard), "\(heard)") }
+    for heard in ["", "today", "Monday morning", "hey", "holiday", "find a way", "hey there", "ready", "birthday", "yesterday", "I'll be there right away", "fire", "Hey Brody", "every day"] { #expect(!WakeWord.isNamed(in: heard), "\(heard)") }
+}
