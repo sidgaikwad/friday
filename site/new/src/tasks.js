@@ -7,17 +7,17 @@ const places = [[-1, 0, 5, .7], [1, 0, -5, .7], [-2, 1, 15, 1.3], [2, 1, -15, 1.
 export class Tasks {
   constructor(pick) {
     this.row = 0;
-    this.cards = tasks.map((t, i) => { const el = h("button.task", { style: { "--i": i }, onclick: () => pick(i) }, h("b", {}, h("span.long", {}, t.title), h("span.short", {}, t.short)), h("span.with", {}, h("i.apps", {}, t.apps.map(a => tile(a))), h("small", {}, t.note)), h("i.play", { "aria-hidden": "true" }, h("i.ring", { html: `<svg viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="18.200"/><circle class="much" cx="20" cy="20" r="18.200" pathLength="1" transform="rotate(-90 20 20)"/></svg>` }), sign("play"), sign("stop"), sign("check"))); return { el, t, much: el.querySelector(".much") }; });
+    this.cards = tasks.map((t, i) => { const el = h("button.task", { style: { "--i": i }, onclick: () => pick(i) }, h("b", {}, h("span.long", {}, t.title), h("span.short", {}, t.short)), h("em.way4", {}, t.way.map(s => sign(s)), h("span", {}, t.on)), h("span.with", {}, h("i.apps", {}, t.apps.map(a => tile(a))), h("small", {}, t.note)), h("i.play", { "aria-hidden": "true" }, h("i.ring", { html: `<svg viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="18.200"/><circle class="much" cx="20" cy="20" r="18.200" pathLength="1" transform="rotate(-90 20 20)"/></svg>` }), sign("play"), sign("stop"), sign("check"))); return { el, t, much: el.querySelector(".much") }; });
     this.el = h("div.tasks", { role: "group", "aria-label": "Pick a task" }, this.cards.map(c => c.el)); this.show(-1, 0, "rest");
   }
   /// `on`: the task that runs. `much`: how much of it is done.
   show(on, much, phase) {
-    this.el.dataset.phase = phase; this.cards.forEach((c, i) => { const mine = i === on, end = mine && phase === "done", s = !mine ? "" : phase === "done" ? "done" : phase === "stopped" ? "" : phase === "wait" ? "wait" : "on"; if (c.s !== s) { c.el.dataset.s = c.s = s; c.el.setAttribute("aria-label", s === "on" || s === "wait" ? `Stop: ${c.t.title}` : `${s === "done" ? "Again" : "Start"}: ${c.t.title}, ${c.t.note}`); } c.much.style.strokeDashoffset = mine ? 1 - (end ? 1 : much) : 1; });
+    this.el.dataset.phase = phase; this.cards.forEach((c, i) => { const mine = i === on, end = mine && phase === "done", s = !mine ? "" : phase === "done" ? "done" : phase === "stopped" ? "" : phase === "wait" ? "wait" : "on"; if (c.s !== s) { c.el.dataset.s = c.s = s; c.el.setAttribute("aria-label", s === "on" || s === "wait" ? `Stop: ${c.t.title}` : `${s === "done" ? "Again" : "Start"}: ${c.t.title}. ${c.t.on}, ${c.t.note}`); } c.much.style.strokeDashoffset = mine ? 1 - (end ? 1 : much) : 1; });
   }
   /// While Friday works the cards are small and in one row, so that nothing lies over the Mac's screen.
   small(tall) { const { phase } = this.el.dataset; return phase !== "rest" && phase !== "wait" && (tall || phase !== "done" && phase !== "stopped"); }
   /// How big a card is on a tall page: with its apps, or on a phone only its name.
-  size(w) { const slim = w < 560, k = slim ? 1 : clamp(w / 720, .86, 1.12); return { slim, k, w: slim ? Math.min(230, (w - 34) / 2) : 262 * k, h: slim ? 76 : 112 * k }; }
+  size(w) { const slim = w < 560, k = slim ? 1 : clamp(w / 720, .86, 1.12); return { slim, k, w: slim ? Math.min(230, (w - 34) / 2) : 262 * k, h: slim ? 78 : 118 * k }; }
   /// Hangs the cards around the Mac: in an arc, or on a tall page two above it and two below. `said`: where the headline ends. `foot`: where the small line at the bottom begins.
   lay({ x, y, u, wide }, { lean, tall, w: page, said, foot, step, calm }) {
     const small = this.small(tall); if (small !== this.was) { this.was = small; this.el.toggleAttribute("data-small", small); }

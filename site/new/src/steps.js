@@ -28,7 +28,8 @@ class List {
 const others = [
   { i: 1, apps: ["browser", "calendar", "maps", "whatsapp"], now: "24 steps. New, and not tried with real apps yet." },
   { i: 2, apps: ["terminal", "code", "browser"], now: "24 steps. This is the plan, and not built yet." },
-  { i: 3, apps: ["calendar", "contacts", "video"], now: "8 steps, and no AI. Not tried with the calendar yet." },
+  { i: 3, apps: ["zepto", "upi"], now: "12 steps, on the iPhone alone. This is the plan, and not built yet." },
+  { i: 4, apps: ["calendar", "contacts", "video"], now: "8 steps, and no AI. Not tried with the calendar yet." },
 ];
 /// Small things that worked in the real apps: see "What works today" in the README.
 const today = [["calculator", "What is 18 percent of 2,450?"], ["notes", "Make a note: buy milk."], ["reminders", "Remind me at nine to call the bank."], ["whatsapp", "Send myself the address on WhatsApp."]];
