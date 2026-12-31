@@ -15,7 +15,7 @@ const tasks = page.tasks = new Tasks(i => { if (page.desk) return page.desk.pick
 
 // MARK: Scrolling. The table comes up over the desk like a cover.
 const lenis = calm ? null : new Lenis({ lerp: .1 }), next = $("#steps"), goes = page.goes = (to, long = 1.5, then) => { if (lenis) return lenis.scrollTo(to, { duration: long, onComplete: then }); scrollTo({ top: typeof to === "number" ? to : $(to).offsetTop }); then?.(); };
-const links = [...document.querySelectorAll(".sections a")]; function mark() { page.cover = clamp(1 - next.getBoundingClientRect().top / innerHeight); for (const e of [box, next, $(".crown")]) e.style.setProperty("--cover", page.cover.toFixed(4)); const above = id => $(id).getBoundingClientRect().top < innerHeight * .5, at = ["get", "safe", "steps"].find(id => above("#" + id)) ?? "top"; for (const a of links) if (a.dataset.to === at) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }
+const links = [...document.querySelectorAll(".sections a[data-to]")]; function mark() { page.cover = clamp(1 - next.getBoundingClientRect().top / innerHeight); for (const e of [box, next, $(".crown")]) e.style.setProperty("--cover", page.cover.toFixed(4)); const above = id => $(id).getBoundingClientRect().top < innerHeight * .5, at = ["get", "safe", "steps"].find(id => above("#" + id)) ?? "top"; for (const a of links) if (a.dataset.to === at) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }
 addEventListener("scroll", mark, { passive: true }); for (const a of [...links, $(".logo"), ...document.querySelectorAll(".ways11 a[href^='#']")]) a.onclick = e => { e.preventDefault(); const to = a.dataset.to ?? a.hash.slice(1); goes(to === "top" ? 0 : "#" + to); };
 addEventListener("pointermove", e => { if (e.pointerType !== "touch") page.aim = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
 
@@ -47,4 +47,7 @@ const desk = once(async () => { const [{ open }] = await Promise.all([import("./
 /// On a very slow or counted connection the rest of the desk waits until somebody picks a task.
 const line = navigator.connection, thrifty = line?.saveData || /2g/.test(line?.effectiveType ?? "");
 const end = once(async () => { const { Foot } = await import("./foot.js"); page.foot11 = new Foot($(".foot11"), { calm, top: () => goes(0, 1.8) }); });
-const later = async () => { await steps(); end(); if (!thrifty || ask.has("task")) await desk(); }; if (document.readyState === "complete") later(); else addEventListener("load", () => setTimeout(later, 60), { once: true });
+/// Somebody who comes from the docs to a section of this page lands there.
+let moved = false; for (const type of ["wheel", "touchmove", "keydown"]) addEventListener(type, () => { moved = true; }, { once: true, passive: true });
+const lands = () => { const to = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (!to || moved) return; if (lenis) { lenis.resize(); lenis.scrollTo(to, { immediate: true, force: true }); } else scrollTo(0, to.offsetTop); };
+const later = async () => { await steps(); lands(); end(); if (!thrifty || ask.has("task")) await desk(); }; if (document.readyState === "complete") later(); else addEventListener("load", () => setTimeout(later, 60), { once: true });

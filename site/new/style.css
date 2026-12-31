@@ -5,6 +5,7 @@
   font: 100%/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box; margin: 0; }
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
 html.lenis, html.lenis body { height: auto; } .lenis.lenis-smooth { scroll-behavior: auto !important; }
 a { color: inherit; } [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid rgb(var(--light)); outline-offset: 4px; border-radius: 10px; }
@@ -74,8 +75,8 @@ h1 { font-size: clamp(2.6rem, min(5.4vw, 10.4vh), 6.2rem); line-height: .95; let
   .pill { flex-wrap: wrap; height: 102px; padding: 0 9px 0 56px; align-content: flex-start; } .pill .spark { left: -18px; top: -9px; } .pill .icon { margin: 0 10px 0 0; } .pill .icon .tile { --size: 30px; } .tells { flex: 1 0 calc(100% - 96px); max-width: calc(100% - 84px); height: 58px; display: grid; align-content: center; } .pill .zigzag { order: 5; margin: -7px 0 0 -40px; } .halt { background: none; } .see10 { order: 6; height: 36px; margin: -3px 0 0 auto; padding: 0 13px 0 9px; border-radius: 18px; font-size: .87rem; gap: 5px; } .see10 .sign { width: 19px; height: 19px; } .see10::before { content: ""; position: absolute; inset: -6px -4px; }
 }
 /* The star goes to the top too, so a slim phone needs no word for it. */
-@media (max-width: 480px) { .crown .sections a:first-child { display: none; } }
-@media (max-width: 380px) { .crown { padding: 0 12px; } .crown .sections a { padding: .36rem .5rem; font-size: .8rem; } .logo .one { width: 1.4rem; } .github svg { width: 1.3rem; } }
+@media (max-width: 480px) { .crown .sections a:nth-child(-n + 2) { display: none; } }
+@media (max-width: 380px) { .crown { padding: 0 12px; } .crown .sections a { padding: .36rem .46rem; font-size: .78rem; } .logo .one { width: 1.4rem; } .github svg { width: 1.3rem; } }
 .tall .pill[data-state="rest"] { display: none; } .tall .pill { margin-bottom: 53px; } .tall .tasks[data-small] .task { font-size: 14px; height: 44px; }
 .slim .task { font-size: 14.5px; padding: 0 12px 0 15px; grid-template: 1fr / minmax(0, 1fr) auto; align-items: center; align-content: center; gap: 0 10px; border-radius: 22px; } .slim .task { grid-template: auto auto / minmax(0, 1fr) auto; gap: 2px 8px; } .slim .task b { grid-area: 1 / 1; font-size: 1em; } .slim .task .with { display: none; } .slim .task .way4 { grid-area: 2 / 1; margin: 0; font-size: .86em; letter-spacing: -.01em; } .slim .task .way4 .sign { display: none; } .slim .task .way4 span { margin: 0; } .slim .play { grid-area: 1 / 2 / 3 / 3; align-self: center; width: 34px; height: 34px; }
 .slim .tasks[data-small] .task { padding: 0 6px; font-size: 13px; grid-template: 1fr / 1fr; justify-items: center; } .slim .tasks[data-small] .task b { padding: 0; font-size: 1em; } .slim .tasks[data-small] .play { display: none; } .tall .tasks[data-small] .task:is([data-s="on"], [data-s="done"]) { background-color: rgb(255 255 255 / .24); }
