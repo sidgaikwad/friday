@@ -22,7 +22,7 @@ main { position: relative; } .opening { position: sticky; top: 0; height: 100vh;
 .stage { position: absolute; inset: 0; overflow: clip; --words: 1; --edge: 0px; --cover: 0; }
 #room, #star { position: absolute; inset: 0; width: 100%; height: 100%; } #star { pointer-events: none; z-index: 6; }
 /* The same desk as a picture, until the 3D is there. */
-.stage::before { content: ""; position: absolute; inset: 0; background: url("assets/still.webp") center / cover; } @media (max-aspect-ratio: 1.05) { .stage::before { background-image: url("assets/still-tall.webp"); } }
+.stage::before { content: ""; position: absolute; inset: 0; background: url("assets/still.webp") var(--still, center / cover) no-repeat; } @media (max-aspect-ratio: 1.05) { .stage::before { background: url("assets/still-tall.webp") var(--still, center / cover) no-repeat; } }
 #room { opacity: 0; transition: opacity .6s ease; } .lit #room { opacity: 1; } .lay { opacity: 0; transition: opacity .5s ease .2s; } .lit .lay { opacity: 1; }
 .screens, .room, .around { position: absolute; inset: 0; pointer-events: none; } .around > .asks2 { pointer-events: auto; } .hand { pointer-events: none; } .hand .asks2 { pointer-events: auto; } .hand.up { z-index: 4; } .moving :is(.lay, .float) { will-change: transform; }
 /* The wall between the desk and the kitchen, cut through. */
@@ -56,7 +56,7 @@ h1 { font-size: clamp(2.8rem, 5.4vw, 6.2rem); line-height: .95; letter-spacing: 
 .truth { margin-top: 9px; font-size: .78rem; line-height: 1.35; color: rgb(218 228 248 / .62); text-align: center; padding: 0 14px; text-wrap: balance; } .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .get { min-height: 74vh; display: grid; align-content: center; justify-items: center; text-align: center; padding: 12vh var(--side); } h2 { font-size: clamp(2.3rem, 4.6vw, 4.6rem); letter-spacing: -.038em; line-height: 1; font-weight: 650; } .get .lead { max-width: 31rem; } .get .go { grid-auto-flow: column; align-items: center; gap: 1.3rem; } .more { color: var(--quiet); text-underline-offset: .22em; text-decoration-color: rgb(255 255 255 / .3); }
-.get, .steps { position: relative; z-index: 2; } .get { background: rgb(var(--ground)); }
+.get, .steps { position: relative; z-index: 2; } .steps { min-height: 100vh; } .get { background: rgb(var(--ground)); }
 .flat .stage::before { background: radial-gradient(80% 70% at 60% 40%, #1c2b47, #0a0e15 75%); } .flat #room { display: none; } .flat .on-mac { box-shadow: 0 0 0 13px #08090c, 0 0 0 16px #878a90, 0 40px 80px rgb(0 0 0 / .5); border-radius: 14px; overflow: visible; } .flat .on-phone { box-shadow: 0 0 0 8px #08090c, 0 0 0 12px #6b383d, 0 30px 60px rgb(0 0 0 / .6); overflow: visible; } .flat :is(.os, .ios) { border-radius: inherit; } .flat .split::before, .flat .stage.split::before { background: linear-gradient(90deg, #6d4a30 var(--edge), #121a2a var(--edge)); }
 @media (hover: hover) and (pointer: fine) { .button:hover { background: #fff; } .crown .sections a:hover, .more:hover { color: var(--ink); } .task:hover { scale: 1.045; background-color: rgb(255 255 255 / .10); opacity: 1 !important; } .halt:hover { background: rgb(255 255 255 / .2); } .asks2 button:hover { filter: brightness(1.12); } }
 @media (max-width: 700px) {

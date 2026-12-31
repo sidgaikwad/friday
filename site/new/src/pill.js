@@ -6,7 +6,7 @@ import { themes, tones, settings } from "./look.js";
 export class Pill {
   constructor({ stop }) {
     this.canvas = h("canvas.spark", { "aria-hidden": "true" }); this.sky = new Sky(this.canvas, 96, 76); this.sky.at = { x: 48, y: 38, size: 50 }; this.sky.dots = 3; this.sky.sparks = false;
-    this.icon = h("i.icon"); this.words = h("b"); this.under = h("small"); this.line = new Zigzag({ w: 330, h: 54, gap: 11.4, high: 9.5, size: 8.2, big: 25 }); this.halt = h("button.halt", { onclick: stop, "aria-label": "Stop, and back to the tasks" }, sign("cross")); this.el = h("div.pill", {}, this.canvas, this.icon, h("span.tells", {}, this.words, this.under), this.line.whole, this.halt);
+    this.icon = h("i.icon"); this.words = h("b"); this.under = h("small"); this.line = new Zigzag({ w: 330, h: 54, gap: 11.4, high: 9.5, size: 8.2, big: 25 }); this.halt = h("button.halt", { onclick: stop, "aria-label": "Stop, and back to the tasks" }, sign("cross")); this.el = h("div.pill", { "data-state": "rest" }, this.canvas, this.icon, h("span.tells", {}, this.words, this.under), this.line.whole, this.halt);
   }
   fit(w) { const slim = w <= 700, wide = slim ? w - 64 : w < 1100 ? 250 : 338; this.line.gap = slim ? Math.max(15, (wide - 60) / 27) : 11.4; this.line.fit(wide); }
   show(s) {

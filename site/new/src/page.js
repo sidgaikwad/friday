@@ -21,8 +21,11 @@ addEventListener("pointermove", e => { if (e.pointerType !== "touch") page.aim =
 // MARK: Sizes and frames
 function resize(now) {
   page.w = box.clientWidth; page.h = box.clientHeight; page.tall = isTall(page.w, page.h); root.classList.toggle("tall", page.tall); const home = page.tall ? below : room; if (tasks.el.parentNode !== home) page.tall ? below.insertBefore(tasks.el, $(".truth")) : room.insertBefore(tasks.el, room.querySelector(".around"));
-  const said = $(".words"); page.need = [innerWidth <= 700 ? 64 : 76, Math.round(page.h - below.offsetTop) + 6, page.tall ? said.offsetTop + said.offsetHeight + 12 : 0]; if (now) page.free = [...page.need]; mark(); page.desk?.resize(); page.steps?.resize(calm);
+  const said = $(".words"); page.need = [innerWidth <= 700 ? 64 : 76, Math.round(page.h - below.offsetTop) + 6, page.tall ? said.offsetTop + said.offsetHeight + 12 : 0]; if (now) page.free = [...page.need]; if (!page.desk) lay(); mark(); page.desk?.resize(); page.steps?.resize(calm);
 }
+/// The first picture was taken on a page of this size. It is laid so that its Mac stands where the real one will be.
+const stills = { wide: [1600, 1000, [76, 104, 0]], tall: [390, 720, [64, 242, 289]] };
+function lay() { const [w, h, free] = stills[page.tall ? "tall" : "wide"], a = plan(w, h, { split: 0, share: .4, free }).desk, b = plan(page.w, page.h, { split: 0, share: .4, free: page.need }).desk, k = Math.max(b.u / a.u, page.w / w, page.h / h), at = (from, to, size, room) => clamp(to - from * k, room - size * k, 0).toFixed(1) + "px"; box.style.setProperty("--still", `${at(a.x, b.x, w, page.w)} ${at(a.y, b.y, h, page.h)} / ${(w * k).toFixed(1)}px auto`); }
 let before = performance.now();
 function frame(time) {
   // One bad picture must not stop the page, so the next one is asked for first.
@@ -37,7 +40,7 @@ resize(true); addEventListener("resize", () => resize(true)); new ResizeObserver
 // MARK: What comes later
 const once = make => { let one; return () => one ??= make(); }, look = name => new Promise(ok => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = name; l.onload = l.onerror = ok; document.head.append(l); });
 const looks = once(() => Promise.all([look("screens.css"), look("cards.css")]));
-const steps = once(async () => { const [{ Steps }] = await Promise.all([import("./steps.js"), looks()]); page.steps = new Steps(y => goes(y, 1.1)); new ResizeObserver(() => page.steps.resize(calm)).observe($(".flow")); resize(); });
+const steps = once(async () => { const [{ Steps }] = await Promise.all([import("./steps.js"), look("steps.css"), looks()]); page.steps = new Steps(y => goes(y, 1.1)); new ResizeObserver(() => page.steps.resize(calm)).observe($(".flow")); resize(); });
 const desk = once(async () => { const [{ open }] = await Promise.all([import("./desk.js"), looks()]); page.desk = await open(page); resize(true); root.classList.add("lit"); const first = waits >= 0 ? waits : +(ask.get("task") ?? 0) - 1; if (first >= 0) page.desk.pick(first); });
 /// On a slow or counted connection the 3D waits until somebody picks a task.
 const line = navigator.connection, thrifty = line?.saveData || /2g|3g/.test(line?.effectiveType ?? "");
