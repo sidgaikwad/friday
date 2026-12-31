@@ -15,7 +15,9 @@ Written on 31 December 2026, after a hard look at the first one (`site/`).
 
 ## The devices look like the real ones
 
-A MacBook and an iPhone in burgundy, built in 3D from Apple's published sizes, with our own code. No model or picture from anybody else. The lid shows Friday's star, not Apple's logo.
+A MacBook and an iPhone in burgundy, built from Apple's published sizes, with our own code. No model or picture from anybody else. The lid shows Friday's star, not Apple's logo.
+
+**They are pictures now, not live 3D.** The first try drew the desk in the visitor's browser, and it looked like a cartoon: a browser has a few thousandths of a second for a picture. Blender takes a minute for each, follows the light through the room, and the visitor only loads the result. So it looks real, and it is lighter too. The screens on the pictures are still real HTML, laid exactly on the glass.
 
 **A risk to know before it goes online:** Apple's [marketing rules](https://developer.apple.com/app-store/marketing/guidelines/) forbid 3D copies of its products, and tilting or moving its product pictures. They are written for apps in the App Store, and Friday isn't there. But Apple could still ask us to change it.
 
@@ -25,7 +27,7 @@ The small apps look the way such apps look today, and the icons are drawn by us.
 
 1. **The desk. Built.** An open MacBook and an iPhone on a stand, together on one desk at night. The Mac is left and the iPhone right, because most people hold their phone in the right hand. Four task cards float around the Mac, each with a play button: in an arc on a wide window, two above and two below on a narrow one. Nothing plays by itself. Pick one, and the cards become a small row above the Mac. The app that Friday needs comes up in front of the Mac, big enough to read, and goes away when it isn't needed any more. The pill at the bottom says what happens now, and its zigzag of small stars fills step by step. At the end the zigzag is full, and the four cards come back.
 2. **The iPhone leaves. Built, in the same view.** When a task needs it, the iPhone is picked up, goes through the wall to the right, and lies on the kitchen table. The Mac works on. Questions come to the iPhone, with real buttons. At the end the iPhone goes back to its stand.
-3. **Every step. Built, below the desk.** The desk stays where it is, and the next part comes up over it like a cover. It fills the whole page. The table stays at the left, with one straight line through it, which fills while you scroll. A new app has its picture on the line, and every other step a dot. At the right the flights, the rooms, the week, the map and the message go by over Paris, with nothing in a box. Pick the other flight, or say no to the message, and what comes after it changes.
+3. **Five moments. Built, below the desk.** The desk stays where it is, and the next part comes up over it like a cover. Flight, hotel, week, plan, message: each has the whole page, one picture and one sentence. A straight line with five stops fills while you scroll. One press shows all 28 steps. The flight and the hotel have no picture yet: they need two photos.
 4. **What it will never do, what leaves your Mac, what we measured, download.** Short. Not built yet, except the download.
 
 Why together first, and not split into Mac and iPhone: people understand "one assistant, two devices" at once, and they only see the iPhone leave when that means something.
@@ -41,7 +43,7 @@ Press a card to start it, and press it again, the cross or Escape to stop. When 
 | Claude Code, from the kitchen | 24 | Starts in the kitchen | You allow or refuse what Claude Code wants to do |
 | Meeting, with no AI | 8 | Stays on the desk | It knows this one, so no AI is asked |
 
-All steps and their words are in `src/acts.js`. The windows, the pill, both screens and the big table read that one list, so they can't say different things.
+All steps and their words are in `src/acts.js`. The windows, the pill, both screens and the list of all 28 steps read that one list, so they can't say different things.
 
 It books and pays nothing in the vacation. If you say no, the steps after it don't run, and the page says so.
 
@@ -61,7 +63,8 @@ A small line at the bottom says this for the task that is playing. Better than a
 
 | | Licence | Use it? |
 |---|---|---|
-| [three.js](https://github.com/mrdoob/three.js) 0.188 | MIT | **Yes.** The room, the glass, the camera |
+| [Blender](https://www.blender.org/about/license/) 5.3 | GPL, and what you make with it is yours | **Yes**, to draw the rooms. Visitors load nothing of it |
+| [three.js](https://github.com/mrdoob/three.js) 0.188 | MIT | Not any more. It drew the first desk |
 | [Lenis](https://github.com/darkroomengineering/lenis) 1.3.32 | MIT | **Yes.** Soft scrolling. It is off for people who turn movement off |
 | [Magic UI](https://github.com/magicuidesign/magicui) | MIT | Two ideas: the [beam between two things](https://magicui.design/docs/components/animated-beam) and the list that fills itself. It needs React, so we write ours, with its notice where code is taken |
 | [GSAP](https://gsap.com/community/standard-license/) 3.15 | its own, free | Not needed. It isn't open source, and its licence doesn't say if a copy may lie in a public repository |
@@ -81,24 +84,25 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 
 ## How to work on it
 
-- `cd site/new && bun install && tools/build.sh` puts `src/`, three.js and Lenis into `js/`. Then open `site/new/` from any small web server.
-- `?plain` has no bar, only the logo and GitHub. `?flat` shows the page without 3D. `?task=3` starts with the third task.
-- **The start is small on purpose.** `src/page.js` is the headline, the four cards (`src/tasks.js`) and the scrolling. `src/desk.js` with the 3D and `src/steps.js` with the big table are loaded when that is on the screen. On a slow or counted connection the 3D waits until somebody picks a task. Keep it that way: don't import three.js, or anything that does, in `src/page.js`.
+- `cd site/new && bun install && tools/build.sh` puts `src/` and Lenis into `js/`. Then open `site/new/` from any small web server.
+- `?plain` has no bar, only the logo and GitHub. `?task=3` starts with the third task.
+- **The start is small on purpose.** `src/page.js` is the headline, the four cards (`src/tasks.js`), the desk's picture and the scrolling. `src/desk.js` and `src/steps.js` come when that is on the screen, the kitchen and the flying iPhone only when somebody picks a task, and each picture of the trip when you come near it.
 - **The show:** `src/acts.js` has the tasks, `src/show.js` plays them, `src/clock.js` is its clock, so that one press stops everything. `window.friday.show.start(0, 12)` in the console jumps to step 13 of the first task.
-- **The rooms:** `src/stage.js` draws both rooms and carries the iPhone from one to the other. `src/macbook.js`, `src/iphone.js`, `src/things.js` and `src/table.js` are what stands in them.
+- **The rooms:** `src/stage.js` lays the pictures of both rooms and carries the iPhone from one to the other: 26 pictures of it on its way, each with real light on the glass. `src/plan.js` shares the page between the rooms, and `src/places.js` says where things are in the pictures. The last one is written by `finish.py`, so don't change it by hand.
+- **Draw them again:** `sh tools/render/draw.sh <folder>`, about 20 minutes on an M5, without a window. What is what: `tools/render/README.md`.
 - **The windows:** `src/cards.js` has the apps, `src/deck.js` where they hang. `src/screen.js` is the Mac's screen, `src/ios.js` the iPhone's. All of it is real HTML, laid exactly on the 3D picture.
-- **The big table:** `src/steps.js` and `steps.css`. `src/city.js` draws Paris on a canvas, from evening to morning, sharp or out of focus. There is no photo.
-- `assets/still.webp` and `still-tall.webp` are the desk as a picture, for the moment before the 3D is there. `lay()` in `src/page.js` puts their Mac exactly where the real one will be, so make new ones when the desk changes, and write down there how big the page was.
+- **The trip:** `src/steps.js` and `steps.css`. The pictures are in `assets/trip/`, wide and upright, in two sizes.
 - Nothing is drawn while nothing moves.
-- `bun tools/surfaces.js <folder>` draws the plaster. The wood is drawn while the page runs, in `src/wood.js`.
 - People who turn movement off get the same page. The windows and the iPhone are then simply there, without flying.
-- Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: our code needs about 3 thousandths of a second for a picture (99 of 100 under 4). There are 16 for 60 pictures a second. **Not tried:** Safari, an older Mac, a real phone.
+- Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: 60 pictures a second while a task runs, while the iPhone travels, and while you scroll. **Not tried:** Safari, an older Mac, a real phone.
 
 ### How heavy it is
 
-| | Before | Now |
-|---|---|---|
-| Until you can read and press | about 370 KB | 40 KB on a phone, 45 KB on a Mac |
-| All of it | about 370 KB | 283 KB on a phone, 288 KB on a Mac |
+| | First version | Live 3D | Pictures, now |
+|---|---|---|---|
+| Until you can read and press | about 370 KB | 40 KB on a phone, 45 KB on a Mac | 97 KB on a phone, 162 KB on a Mac with a sharp screen, 83 KB on another |
+| With everything that comes by itself | about 370 KB | 283 KB on a phone, 288 KB on a Mac | 150 KB on a phone, 215 KB on a Mac with a sharp screen, 136 KB on another |
+| The first task you pick | nothing more | nothing more | about 0.6 to 0.8 MB: the kitchen and the iPhone's way there |
+| Each picture of the trip | | | 23 to 109 KB |
 
-Measured compressed, in Chrome. On a slow phone line (1.6 megabits, 150 thousandths of a second away) the page is there after 0.4 seconds, can be pressed after 0.7, and the 3D is in after 2.7.
+Measured compressed, in Chrome. On a slow phone line (1.6 megabits, 150 thousandths of a second away) the page is there after 0.4 seconds, can be pressed after 0.7, and everything is in after 1.8.
