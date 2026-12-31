@@ -858,3 +858,11 @@ private let trip = """
     await one.until { one.hands.opened.count == 3 }
     #expect(one.hands.opened.last == "https://www.zepto.com/search?query=eggs" && one.phone.spending.isEmpty)
 }
+
+/// Even in a long list you hear that Zepto isn't done: adding and paying are yours.
+@Test @MainActor func aPlanWithZeptoSaysWhatIsLeftToYou() async {
+    let brain = PlanBrain([#"{"do":[{"act":"find","in":"Zepto","what":"Oat milk"},{"act":"timer","seconds":60},{"act":"remind","what":"Breakfast"},{"act":"remind","what":"Lunch"}]}"#]), one = Stage(plans: brain)
+    let all = await one.say("sort out my breakfast with oat milk from that Zepto place")
+    #expect(all?.answer.contains("Here is Oat milk in Zepto. You tap Add, and you pay there.") == true && all?.ending == .done)
+    #expect(one.hands.opened == ["https://www.zepto.com/search?query=Oat%20milk"] && one.hands.did.count == 3)
+}

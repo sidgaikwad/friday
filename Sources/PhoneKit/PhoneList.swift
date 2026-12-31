@@ -134,10 +134,10 @@ extension Order {
         }
     }
 
-    /// It is only written, or only an answer: you should hear that.
+    /// It is only written, only an answer, or still yours to add and pay: you should hear that.
     var isWorthSaying: Bool {
         switch self {
-        case .message, .words, .agenda, .reminders, .battery, .settings: true
+        case .message, .words, .agenda, .reminders, .battery, .settings, .find(.zepto, _): true
         case .fill(_, let like, _): like.isWorthSaying
         default: false
         }
