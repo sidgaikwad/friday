@@ -82,20 +82,35 @@ public struct PhoneSpent: Codable, Equatable, Identifiable, Sendable {
     public var id: String { "\(day.timeIntervalSince1970) \(brain)" }
 }
 
-/// The app's own files. They can't be read while the phone is locked.
+/// The app's own files. What you said can't be read while the phone is locked. What you chose, and how your voice sounds, can:
+/// "Hey Friday" may start the app on a locked phone, and without these it would speak with the wrong voice, and to anybody.
 public struct PhoneStore: Sendable {
     let folder: URL
     public init(_ folder: URL = .applicationSupportDirectory.appending(path: "Friday")) { self.folder = folder }
+    static let choices = "settings.json", voice = "voice.json"
+    /// Both are needed on a locked phone, once it was unlocked after a restart.
+    private static let early: Set = [choices, voice]
 
     func read<T: Decodable>(_ type: T.Type, _ name: String) -> T? { (try? Data(contentsOf: folder.appending(path: name))).flatMap { try? JSONDecoder().decode(type, from: $0) } }
+    /// It is there, and nobody may read it now. That isn't the same as nothing being there.
+    func isShut(_ name: String) -> Bool {
+        let place = folder.appending(path: name)
+        return FileManager.default.fileExists(atPath: place.path) && (try? Data(contentsOf: place, options: .mappedIfSafe)) == nil
+    }
     func forget(_ name: String) { try? FileManager.default.removeItem(at: folder.appending(path: name)) }
     func write(_ value: some Encodable, _ name: String) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         #if os(iOS)
-        let how: Data.WritingOptions = [.atomic, .completeFileProtection]
+        let how: Data.WritingOptions = [.atomic, Self.early.contains(name) ? .completeFileProtectionUntilFirstUserAuthentication : .completeFileProtection]
         #else
         let how: Data.WritingOptions = [.atomic]
         #endif
         try? JSONEncoder().encode(value).write(to: folder.appending(path: name), options: how)
+    }
+    /// An older Friday locked these away with the rest.
+    func openEarly() {
+        #if os(iOS)
+        for name in Self.early { try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: folder.appending(path: name).path) }
+        #endif
     }
 }

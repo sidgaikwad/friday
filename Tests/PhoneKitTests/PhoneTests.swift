@@ -1096,3 +1096,26 @@ private let trip = """
     #expect(all?.answer.contains("Here is Oat milk in Zepto. You tap Add, and you pay there.") == true && all?.ending == .done)
     #expect(one.hands.opened == ["https://www.zepto.com/search?query=Oat%20milk"] && one.hands.did.count == 3)
 }
+
+@Test @MainActor func startedOnALockedPhoneItKeepsWhatYouChose() async throws {
+    let one = Stage()
+    one.phone.settings.voice = "kokoro:af_nicole"
+    _ = await one.say("remind me to buy milk")
+    // iOS lets nobody read these while it is locked.
+    let files = ["settings.json", "history.json"].map { one.folder.appending(path: $0).path }
+    for file in files { try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file) }
+    one.hands.isLocked = true
+    let new = Phone(hands: one.hands, ears: one.ears, mouth: one.mouth, waker: one.waker, store: PhoneStore(one.folder), vault: .empty)
+    #expect(new.settings.voice.isEmpty && new.history.isEmpty)
+    // Nothing is written over what it couldn't read.
+    new.settings.speed = 1.2
+    new.say("set a timer for ten minutes")
+    await one.until { !new.isBusy }
+    for file in files { try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file) }
+    new.unlocked()
+    #expect(new.settings.voice.isEmpty)
+    one.hands.isLocked = false
+    new.unlocked()
+    #expect(new.settings.voice == "kokoro:af_nicole" && new.settings.speed == 1 && new.history.map(\.said) == ["remind me to buy milk", "set a timer for ten minutes"])
+    #expect(PhoneStore(one.folder).read([Turn].self, "history.json")?.count == 2)
+}

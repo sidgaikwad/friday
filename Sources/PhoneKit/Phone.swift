@@ -110,7 +110,7 @@ public struct Agreeing: Equatable, Sendable {
 /// The iPhone app's one model: what you say goes in, and what it shows comes out.
 @MainActor @Observable
 public final class Phone {
-    public var settings: PhoneSettings { didSet { if settings != oldValue { store.write(settings, "settings.json"); changed(oldValue) } } }
+    public var settings: PhoneSettings { didSet { if settings != oldValue { keep(settings, PhoneStore.choices); changed(oldValue) } } }
     public private(set) var star = BarState.hidden
     /// How loud you are, for the star.
     public private(set) var voice = 0.0
@@ -218,15 +218,48 @@ public final class Phone {
     public init(hands: any PhoneHands, ears: any PhoneEars, mouth: any PhoneMouth, waker: (any PhoneWaker)? = nil, store: PhoneStore = PhoneStore(), vault: Vault = .keychain, brain: (@Sendable (String) -> (any Brain)?)? = nil) {
         (self.hands, self.ears, self.mouth, self.waker, self.store, self.vault, makeBrain) = (hands, ears, mouth, waker, store, vault, brain)
         zepto = ZeptoAccount(vault)
-        settings = store.read(PhoneSettings.self, "settings.json") ?? PhoneSettings()
+        settings = store.read(PhoneSettings.self, PhoneStore.choices) ?? PhoneSettings()
+        store.openEarly()
         history = store.read([Turn].self, "history.json") ?? []
         spending = store.read([PhoneSpent].self, "spending.json") ?? []
         plan = store.read(PlanUse.self, "plan.json")
         keys = Set(Self.companies.map(\.0).filter { vault.read($0) != nil })
         pairing = vault.read("mac-pairing").flatMap(Pairing.init(code:))
         mac = pairing == nil ? .none : .away
-        mine = store.read([Float].self, "voice.json")
+        mine = store.read([Float].self, PhoneStore.voice)
         knowsMyVoice = mine != nil
+        shut = Set(Self.files.filter(store.isShut))
+        startedLocked = hands.isLocked
+    }
+
+    private static let files = [PhoneStore.choices, "history.json", "spending.json", "plan.json", PhoneStore.voice]
+    /// What couldn't be read, because Friday was started while the iPhone was locked. Until it is read, nothing may be written over it.
+    @ObservationIgnored private var shut: Set<String> = []
+    /// The Keychain was locked then too.
+    @ObservationIgnored private var startedLocked = false
+
+    private func keep(_ value: some Encodable, _ name: String) { if !shut.contains(name) { store.write(value, name) } }
+
+    /// The iPhone was unlocked: now all of it can be read.
+    public func unlocked() {
+        guard !shut.isEmpty || startedLocked, !hands.isLocked else { return }
+        let old = shut
+        shut = Set(Self.files.filter(store.isShut))
+        func now(_ name: String) -> Bool { old.contains(name) && !shut.contains(name) }
+        if now(PhoneStore.choices), let kept = store.read(PhoneSettings.self, PhoneStore.choices) { settings = kept; store.openEarly() }
+        if now(PhoneStore.voice) { mine = store.read([Float].self, PhoneStore.voice); knowsMyVoice = mine != nil }
+        if now("plan.json"), plan == nil { plan = store.read(PlanUse.self, "plan.json") }
+        // What came while it was locked goes after what was there.
+        if now("history.json"), let kept = store.read([Turn].self, "history.json") { history = Array((kept + history).suffix(200)); keep(history, "history.json") }
+        if now("spending.json"), let kept = store.read([PhoneSpent].self, "spending.json") {
+            let new = spending
+            spending = kept
+            for one in new { add(one) }
+        }
+        guard startedLocked else { return }
+        startedLocked = false
+        keys = Set(Self.companies.map(\.0).filter { vault.read($0) != nil })
+        if pairing == nil, let kept = vault.read("mac-pairing").flatMap(Pairing.init(code:)) { (pairing, mac) = (kept, .away); callMac() }
     }
 
     /// For the star on the Lock Screen. Nothing there while Friday doesn't listen from there.
@@ -445,6 +478,7 @@ public final class Phone {
     /// iOS heard "Hey Friday" itself, or you pressed a button for it. Friday is behind then, or wasn't even running.
     /// It listens, does it, and stays until you could read the answer. True: it must come to the front to go on.
     public func calledFromOutside(stays: Double = 6) async -> Bool {
+        unlocked()
         guard settings.welcomed else { return true }
         guard !isCalled else { return false }
         if missing != nil { mineFirst() }
@@ -546,6 +580,7 @@ public final class Phone {
 
     /// The app comes to the front.
     public func cameBack() {
+        unlocked()
         callMac()
         updateWaking()
         hands.takeBackOffer()
@@ -600,13 +635,13 @@ public final class Phone {
             sounds.append(sound)
         }
         let new = try await waker.learn(sounds)
-        store.write(new, "voice.json")
+        keep(new, PhoneStore.voice)
         (mine, knowsMyVoice, turnedAway) = (new, true, nil)
         settings.onlyMyVoice = true
     }
 
     public func forgetMyVoice() {
-        store.forget("voice.json")
+        store.forget(PhoneStore.voice)
         (mine, knowsMyVoice, turnedAway) = (nil, false, nil)
         settings.onlyMyVoice = false
     }
@@ -904,7 +939,7 @@ public final class Phone {
         func mark(_ one: inout Turn) { if let place = one.list?.firstIndex(where: { $0.id == number }) { (one.list![place].state, one.list![place].proof) = (state, proof) } }
         rest?.mark(number, state, proof)
         change(turn, mark)
-        if let place = history.firstIndex(where: { $0.id == turn }) { mark(&history[place]); store.write(history, "history.json") }
+        if let place = history.firstIndex(where: { $0.id == turn }) { mark(&history[place]); keep(history, "history.json") }
     }
 
     /// Your answers in place of the gaps. If a time is missing, it asks for that once.
@@ -1210,7 +1245,7 @@ public final class Phone {
 
     private func heard(_ message: ToPhone) {
         if case .hello(_, _, let brain) = message { mac = .here(brain: brain); return }
-        if case .plan(let use) = message { plan = use; store.write(use, "plan.json"); return }
+        if case .plan(let use) = message { plan = use; keep(use, "plan.json"); return }
         switch message {
         case .agree(ToPhone.macsOwn, _, _, _, _, _), .missing(ToPhone.macsOwn, _, _): return macAsks(message)
         case .ended(ToPhone.macsOwn, let words, let went): return macIsSettled(went ? .done(words) : .stopped(words))
@@ -1387,15 +1422,15 @@ public final class Phone {
         Task {
             await one.undo()
             change(one.turn) { $0.answer = "Undone" }
-            if let place = history.firstIndex(where: { $0.id == one.turn }) { history[place].answer = "Undone"; store.write(history, "history.json") }
+            if let place = history.firstIndex(where: { $0.id == one.turn }) { history[place].answer = "Undone"; keep(history, "history.json") }
         }
     }
 
     /// A clean screen. What you did stays in History.
     public func clear() { guard work == nil else { return }; if !isFromMac { stop() }; turns = []; (undoing, canUndo) = (nil, nil) }
     public func openLink(_ url: URL) { Task { _ = await hands.open(url) } }
-    public func forgetHistory() { history = []; store.write(history, "history.json") }
-    public func forget(_ id: UUID) { history.removeAll { $0.id == id }; store.write(history, "history.json") }
+    public func forgetHistory() { history = []; keep(history, "history.json") }
+    public func forget(_ id: UUID) { history.removeAll { $0.id == id }; keep(history, "history.json") }
 
     private func change(_ id: UUID, _ how: (inout Turn) -> Void) { if let place = turns.firstIndex(where: { $0.id == id }) { how(&turns[place]) } }
 
@@ -1407,7 +1442,7 @@ public final class Phone {
         if settings.keepsHistory, let turn = turns.first(where: { $0.id == id }) {
             // A list that went on is still one thing.
             history = Array((history.filter { $0.id != id } + [turn]).suffix(200))
-            store.write(history, "history.json")
+            keep(history, "history.json")
         }
         show(ending == .failed ? .stopped(words) : .done(words))
         guard aloud else { return }
@@ -1462,12 +1497,17 @@ public final class Phone {
     }
 
     private func count(_ answer: BrainAnswer, _ brain: String) {
-        let day = Calendar.current.startOfDay(for: .now)
-        var one = spending.last { $0.day == day && $0.brain == brain } ?? PhoneSpent(day: day, brain: brain)
-        one.calls += 1; one.tokensIn += answer.tokensIn; one.tokensOut += answer.tokensOut
-        if let dollars = answer.dollars { one.dollars = (one.dollars ?? 0) + dollars }
+        var one = PhoneSpent(day: Calendar.current.startOfDay(for: .now), brain: brain)
+        (one.calls, one.tokensIn, one.tokensOut, one.dollars) = (1, answer.tokensIn, answer.tokensOut, answer.dollars)
+        add(one)
+    }
+
+    private func add(_ new: PhoneSpent) {
+        var one = spending.last { $0.id == new.id } ?? PhoneSpent(day: new.day, brain: new.brain)
+        one.calls += new.calls; one.tokensIn += new.tokensIn; one.tokensOut += new.tokensOut
+        if let dollars = new.dollars { one.dollars = (one.dollars ?? 0) + dollars }
         spending = Array((spending.filter { $0.id != one.id } + [one]).suffix(400))
-        store.write(spending, "spending.json")
+        keep(spending, "spending.json")
     }
 }
 
