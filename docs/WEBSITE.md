@@ -23,7 +23,7 @@ The small apps look the way such apps look today, and the icons are drawn by us.
 
 ## The new story
 
-1. **The desk. Built.** An open MacBook and an iPhone on a stand, together on one desk at night. Four task cards float around the Mac, each with a play button. Nothing plays by itself. Pick one, and the cards become a small row above the Mac. The app that Friday needs comes up in front of the Mac, big enough to read, and goes away when it isn't needed any more. The pill at the bottom says what happens now, and its zigzag of small stars fills step by step. At the end the zigzag is full, and the four cards come back.
+1. **The desk. Built.** An open MacBook and an iPhone on a stand, together on one desk at night. Four task cards float around the Mac, each with a play button: in an arc on a wide window, two above and two below on a narrow one. Nothing plays by itself. Pick one, and the cards become a small row above the Mac. The app that Friday needs comes up in front of the Mac, big enough to read, and goes away when it isn't needed any more. The pill at the bottom says what happens now, and its zigzag of small stars fills step by step. At the end the zigzag is full, and the four cards come back.
 2. **The iPhone leaves. Built, in the same view.** When a task needs it, the iPhone is picked up, goes through the wall, and lies on the kitchen table. The Mac works on. Questions come to the iPhone, with real buttons. At the end the iPhone goes back to its stand.
 3. **Every step. Built, below the desk.** The desk stays where it is, and the next part comes up over it like a cover. It fills the whole page. The table stays at the left, with one straight line through it, which fills while you scroll. A new app has its picture on the line, and every other step a dot. At the right the flights, the rooms, the week, the map and the message go by over Paris, with nothing in a box. Pick the other flight, or say no to the message, and what comes after it changes.
 4. **What it will never do, what leaves your Mac, what we measured, download.** Short. Not built yet, except the download.
@@ -98,7 +98,7 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 
 | | Before | Now |
 |---|---|---|
-| Until you can read and press | about 370 KB | 35 KB on a phone, 45 KB on a Mac |
-| All of it | about 370 KB | 278 KB on a phone, 288 KB on a Mac |
+| Until you can read and press | about 370 KB | 40 KB on a phone, 45 KB on a Mac |
+| All of it | about 370 KB | 283 KB on a phone, 288 KB on a Mac |
 
-Measured compressed, in Chrome. On a slow phone line (1.6 megabits, 150 thousandths of a second away) the page is there after 0.4 seconds, can be pressed after 0.7, and the 3D is in after 2.6.
+Measured compressed, in Chrome. On a slow phone line (1.6 megabits, 150 thousandths of a second away) the page is there after 0.4 seconds, can be pressed after 0.7, and the 3D is in after 2.7.
