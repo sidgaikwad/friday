@@ -22,7 +22,7 @@ export async function open(page) {
   const lays = { mac: { el: h("div.lay.on-mac", { "aria-hidden": "true" }, screen.el), w: M.W, h: M.H }, phone: { el: h("div.lay.on-phone", {}, phone.el), w: P.W, h: P.H } }, hand = h("div.room.hand"), windows = h("div.around"); for (const l of Object.values(lays)) { l.el.style.width = l.w + "px"; l.el.style.height = l.h + "px"; } desk.prepend(lays.mac.el); desk.append(windows); hand.append(lays.phone.el); $(".screens").append(hand);
   const pill = new Pill({ stop: () => show.rest() }); $(".bar").append(pill.el);
   let stage; try { if (page.ask.has("flat")) throw 0; stage = new Stage($("#room"), box, { plaster: await load("assets/plaster.webp") }); } catch (error) { if (error) console.info("No 3D here:", error.message); stage = new Stage(null, box); document.documentElement.classList.add("flat"); }
-  const deck = new Deck(stage, windows), over = (l, x, y) => () => l.map ? l.map.to(x, y) : [innerWidth / 2, innerHeight / 2], show = new Show({ clock, star, phone, screen, pill, deck, spots: { pill: pill.canvas, phone: over(lays.phone, P.W / 2, 40), task: i => tasks.cards[i].el.querySelector(".play") } }); show.calm = calm;
+  const deck = new Deck(stage, windows), over = (l, x, y) => () => l.map ? l.map.to(x, y) : [innerWidth / 2, innerHeight / 2], show = new Show({ clock, star, phone, screen, pill, deck, spots: { pill: pill.canvas, phone: over(lays.phone, P.W / 2, 40), task: i => { const { el } = tasks.cards[i], play = el.querySelector(".play"); return play.getClientRects().length ? play : el; } } }); show.calm = calm;
 
   // MARK: What everybody shows
   const truth = $(".truth"), said = $(".said"), rest = truth.textContent;

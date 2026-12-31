@@ -14,12 +14,19 @@ export class Tasks {
   show(on, much, phase) {
     this.el.dataset.phase = phase; this.cards.forEach((c, i) => { const mine = i === on, end = mine && phase === "done", s = !mine ? "" : phase === "done" ? "done" : phase === "stopped" ? "" : phase === "wait" ? "wait" : "on"; if (c.s !== s) { c.el.dataset.s = c.s = s; c.el.setAttribute("aria-label", s === "on" || s === "wait" ? `Stop: ${c.t.title}` : `${s === "done" ? "Again" : "Start"}: ${c.t.title}, ${c.t.note}`); } c.much.style.strokeDashoffset = mine ? 1 - (end ? 1 : much) : 1; });
   }
-  /// Hangs the cards around the Mac. While Friday works they are small, in one row above it, so that nothing lies over its screen. On a tall page the style sheet puts them below the Mac.
-  lay({ x, y, u, wide }, lean, tall, step, calm) {
-    const { phase } = this.el.dataset, over = phase === "done" || phase === "stopped", small = tall ? phase !== "rest" && phase !== "wait" : !over && phase !== "rest" && phase !== "wait"; if (small !== this.small) { this.small = small; this.el.toggleAttribute("data-small", small); }
+  /// While Friday works the cards are small and in one row, so that nothing lies over the Mac's screen.
+  small(tall) { const { phase } = this.el.dataset; return phase !== "rest" && phase !== "wait" && (tall || phase !== "done" && phase !== "stopped"); }
+  /// How big a card is on a tall page: with its apps, or on a phone only its name.
+  size(w) { const slim = w < 560, k = slim ? 1 : clamp(w / 720, .86, 1.12); return { slim, k, w: slim ? Math.min(230, (w - 34) / 2) : 262 * k, h: slim ? 76 : 112 * k }; }
+  /// Hangs the cards around the Mac: in an arc, or on a tall page two above it and two below. `said`: where the headline ends. `foot`: where the small line at the bottom begins.
+  lay({ x, y, u, wide }, { lean, tall, w: page, said, foot, step, calm }) {
+    const small = this.small(tall); if (small !== this.was) { this.was = small; this.el.toggleAttribute("data-small", small); }
     this.row += (+small - this.row) * (calm ? 1 : 1 - Math.exp(-step * 9)); if (Math.abs(+small - this.row) < .002) this.row = +small;
-    const key = [x, y, u, wide, lean, tall, this.row].join(); if (key === this.key) return; this.key = key; if (tall) { for (const c of this.cards) c.el.style.transform = ""; this.el.style.removeProperty("--k"); return; }
-    const k = clamp(u / 150, .82, 1.34), w = 262 * k, high = 118 * k, far = Math.min(Math.max(2.28 * u, w * 1.06), wide / 2 - w / 2 - 8), top = y - 1.12 * u, gap = 8 * k, chip = Math.min(150 * k, (wide - 20 - gap * 3) / 4); for (const [n, v] of [["--k", k.toFixed(3)], ["--chip", chip.toFixed(1) + "px"]]) this.el.style.setProperty(n, v);
-    this.cards.forEach((c, i) => { const [side, row, turn, near] = places[i], r = this.row, X = lerp(x + (Math.abs(side) === 1 ? side * (w / 2 + 9 * k) : Math.sign(side) * far) - lean[0] * near * 13, x + (i - 1.5) * (chip + gap), r), Y = lerp(top - high / 2 - 20 * k + row * (high + 24 * k) - lean[1] * near * 8, top - 38 * k, r); c.el.style.transform = `translate3d(${X.toFixed(2)}px, ${Y.toFixed(2)}px, 0) translate(-50%, -50%) perspective(1000px) rotateY(${(turn * (1 - r)).toFixed(2)}deg)`; });
+    const key = [x, y, u, wide, lean, tall, page, said, foot, this.row].join(); if (key === this.key) return; this.key = key; const r = this.row, top = y - 1.12 * u, has = this.size(page), k = tall ? has.k : clamp(u / 150, .82, 1.34), w = tall ? has.w : 262 * k, high = tall ? has.h : 118 * k, gap = tall ? 7 : 8 * k, chip = tall ? (Math.min(page, 744) - 24 - gap * 3) / 4 : Math.min(150 * k, (wide - 20 - gap * 3) / 4), far = Math.min(Math.max(2.28 * u, w * 1.06), wide / 2 - w / 2 - 8);
+    for (const [n, v] of [["--k", k.toFixed(3)], ["--wide", w.toFixed(1) + "px"], ["--high", high.toFixed(1) + "px"], ["--chip", chip.toFixed(1) + "px"]]) this.el.style.setProperty(n, v);
+    this.cards.forEach((c, i) => {
+      const [side, row, turn, near] = places[i]; let X, Y, tilt = turn; if (tall) { const s = i % 2 ? 1 : -1; tilt = -s * (has.slim ? 3 : 7); X = page / 2 + s * (w / 2 + 5); Y = i < 2 ? Math.max(top - 16 - high / 2, said + high / 2) : foot - 14 - high / 2; if (!has.slim) Y += (i === 1 || i === 2 ? -5 : 5); } else { X = x + (Math.abs(side) === 1 ? side * (w / 2 + 9 * k) : Math.sign(side) * far); Y = top - high / 2 - 20 * k + row * (high + 24 * k); }
+      X = lerp(X - lean[0] * near * 13, (tall ? page / 2 : x) + (i - 1.5) * (chip + gap), r); Y = lerp(Y - lean[1] * near * 8, tall ? foot - 31 : top - 38 * k, r); c.el.style.transform = `translate3d(${X.toFixed(2)}px, ${Y.toFixed(2)}px, 0) translate(-50%, -50%) perspective(1000px) rotateY(${(tilt * (1 - r)).toFixed(2)}deg)`;
+    });
   }
 }

@@ -10,7 +10,7 @@ const page = window.friday = { calm, ask, lean: [0, 0], aim: [0, 0], cover: 0, f
 
 // MARK: The four tasks. Press one, and the desk starts it. Press it again, and it stops.
 let waits = -1; const room = document.createElement("div"); room.className = "room"; $(".screens").append(room);
-const tasks = page.tasks = new Tasks(i => { if (page.desk) return page.desk.pick(i); waits = waits === i ? -1 : i; tasks.show(waits, 0, waits < 0 ? "rest" : "wait"); desk(); }); page.room = room;
+const tasks = page.tasks = new Tasks(i => { if (page.desk) return page.desk.pick(i); waits = waits === i ? -1 : i; tasks.show(waits, 0, waits < 0 ? "rest" : "wait"); desk(); }); page.room = room; box.insertBefore(tasks.el, $("#star"));
 
 // MARK: Scrolling. The table comes up over the desk like a cover.
 const lenis = calm ? null : new Lenis({ lerp: .1 }), next = $("#steps"), goes = page.goes = (to, long = 1.5) => lenis ? lenis.scrollTo(to, { duration: long }) : scrollTo({ top: typeof to === "number" ? to : $(to).offsetTop });
@@ -20,11 +20,12 @@ addEventListener("pointermove", e => { if (e.pointerType !== "touch") page.aim =
 
 // MARK: Sizes and frames
 function resize(now) {
-  page.w = box.clientWidth; page.h = box.clientHeight; page.tall = isTall(page.w, page.h); root.classList.toggle("tall", page.tall); const home = page.tall ? below : room; if (tasks.el.parentNode !== home) page.tall ? below.insertBefore(tasks.el, $(".truth")) : room.insertBefore(tasks.el, room.querySelector(".around"));
-  const said = $(".words"); page.need = [innerWidth <= 700 ? 64 : 76, Math.round(page.h - below.offsetTop) + 6, page.tall ? said.offsetTop + said.offsetHeight + 12 : 0]; if (now) page.free = [...page.need]; if (!page.desk) lay(); mark(); page.desk?.resize(); page.steps?.resize(calm);
+  page.w = box.clientWidth; page.h = box.clientHeight; const tall = page.tall = isTall(page.w, page.h), size = tasks.size(page.w); root.classList.toggle("tall", tall); root.classList.toggle("slim", tall && size.slim);
+  const said = $(".words"), foot = page.foot = below.offsetTop + $(".truth").offsetTop, row = tall && !tasks.small(true) ? foot - 14 - size.h - 10 : below.offsetTop - 6; page.need = [innerWidth <= 700 ? 64 : 76, Math.round(page.h - row), tall ? said.offsetTop + said.offsetHeight + 12 : 0];
+  if (now) page.free = [...page.need]; if (!page.desk) lay(); mark(); page.desk?.resize(); page.steps?.resize(calm);
 }
 /// The first picture was taken on a page of this size. It is laid so that its Mac stands where the real one will be.
-const stills = { wide: [1600, 1000, [76, 104, 0]], tall: [390, 720, [64, 242, 289]] };
+const stills = { wide: [1600, 1000, [76, 104, 0]], tall: [652, 1000, [64, 262, 400]] };
 function lay() { const [w, h, free] = stills[page.tall ? "tall" : "wide"], a = plan(w, h, { split: 0, share: .4, free }).desk, b = plan(page.w, page.h, { split: 0, share: .4, free: page.need }).desk, k = Math.max(b.u / a.u, page.w / w, page.h / h), at = (from, to, size, room) => clamp(to - from * k, room - size * k, 0).toFixed(1) + "px"; box.style.setProperty("--still", `${at(a.x, b.x, w, page.w)} ${at(a.y, b.y, h, page.h)} / ${(w * k).toFixed(1)}px auto`); }
 let before = performance.now();
 function frame(time) {
@@ -33,7 +34,7 @@ function frame(time) {
   for (const i of [0, 1]) { const to = calm ? 0 : page.aim[i]; page.lean[i] += (to - page.lean[i]) * (1 - Math.exp(-step * 4)); if (Math.abs(to - page.lean[i]) < .002) page.lean[i] = to; }
   page.free = page.free.map((v, i) => Math.abs(page.need[i] - v) < .5 || calm ? page.need[i] : v + (page.need[i] - v) * (1 - Math.exp(-step * 8)));
   page.steps?.frame(step, page.lean); const gone = page.cover >= 1; if (gone !== page.gone) { page.gone = gone; box.style.visibility = gone ? "hidden" : ""; } if (gone) return;
-  const split = page.desk?.frame(time, step) ?? { split: 0, share: .4 }; tasks.lay(plan(page.w, page.h, { ...split, free: page.free }).desk, page.lean, page.tall, step, calm);
+  const split = page.desk?.frame(time, step) ?? { split: 0, share: .4 }; tasks.lay(plan(page.w, page.h, { ...split, free: page.free }).desk, { lean: page.lean, tall: page.tall, w: page.w, said: page.need[2], foot: page.foot, step, calm });
 }
 resize(true); addEventListener("resize", () => resize(true)); new ResizeObserver(() => resize()).observe(below); root.classList.add("here"); requestAnimationFrame(frame);
 
