@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Friday for Mac</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Friday is a free, open-source assistant for the Mac. You say what you want, it works in your apps, checks every step, and asks before it sends, deletes or pays.">
+<meta name="theme-color" content="#0a0e15">
+<link rel="icon" href="../assets/star.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="room.js">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="#top" aria-label="Friday, to the top"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M0 17Q15.4 15.6 17 1Q18.6 15.6 34 17Q18.6 18.4 17 33Q15.4 18.4 0 17Z"/></svg>Friday</a>
+  <a class="plain" href="https://github.com/sidgaikwad/friday">GitHub</a>
+</header>
+<main id="top">
+  <section class="first">
+    <div class="stage">
+      <canvas id="room" role="img" aria-label="A desk at night. Friday, on a laptop, plans a trip to Paris: a star flies between a browser, a calendar, notes, reminders and WhatsApp, and does one step in each. Then Friday asks before it sends a message to Maya."></canvas>
+      <div class="words">
+        <h1>Say it. <br>Your&nbsp;Mac <br>does&nbsp;it.</h1>
+        <p class="lead">Friday works in your apps, one step at a time. It checks each step, and asks before it sends, deletes or pays.</p>
+        <p class="go"><a class="button" href="https://github.com/sidgaikwad/friday/releases/latest">Download for Mac</a><span>Free and open source</span></p>
+      </div>
+      <div class="answers" hidden><button class="no" type="button">No, don’t send it</button><button class="yes" type="button">Send it to Maya</button></div>
+      <button class="again" type="button" hidden>Watch it again</button>
+      <p class="said" role="status"></p>
+      <p class="note">The real Friday, with a made-up trip. Several apps in one wish is new, and not tried with real apps yet.</p>
+    </div>
+  </section>
+</main>
+<!-- room.js holds our own code with three.js and Lenis, both MIT: licences.txt -->
+<script type="module" src="room.js"></script>
+<noscript><style>.stage { background: url("assets/still.webp") 62% 50% / cover; } #room { display: none; }</style></noscript>
+</body>
+</html>
