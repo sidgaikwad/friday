@@ -8,15 +8,15 @@
 <meta name="theme-color" content="#0a0e15">
 <link rel="icon" href="../assets/star.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="cards.css">
 <link rel="stylesheet" href="screens.css">
-<link rel="stylesheet" href="apps.css">
-<link rel="stylesheet" href="trip.css">
+<link rel="stylesheet" href="steps.css">
 <link rel="modulepreload" href="page.js">
 </head>
 <body>
 <header class="crown">
   <a class="logo" href="#top" aria-label="Friday, to the top"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M0 17Q15.4 15.6 17 1Q18.6 15.6 34 17Q18.6 18.4 17 33Q15.4 18.4 0 17Z"/></svg>Friday</a>
-  <nav class="sections" aria-label="On this page"><a href="#top" data-to="mac">Mac</a><a href="#top" data-to="phone">iPhone</a><a href="#trip" data-to="trip">Paris</a><a href="#get" data-to="get">Get Friday</a></nav>
+  <nav class="sections" aria-label="On this page"><a href="#top" data-to="top">See it work</a><a href="#steps" data-to="steps">Every step</a><a href="#get" data-to="get">Get Friday</a></nav>
   <a class="github" href="https://github.com/sidgaikwad/friday"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 .2a8 8 0 0 0-2.500 15.600c.4.100.550-.170.550-.380v-1.330c-2.230.480-2.700-1.070-2.700-1.070-.360-.930-.890-1.170-.890-1.170-.730-.500.060-.490.060-.490.800.060 1.230.830 1.230.830.710 1.220 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.200-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.200-.360-1.020.080-2.120 0 0 .670-.210 2.200.820a7.700 7.700 0 0 1 4 0c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480v2.200c0 .210.150.460.550.380A8 8 0 0 0 8 .2Z"/></svg>GitHub</a>
 </header>
 <main id="top">
@@ -25,30 +25,23 @@
       <canvas id="room" aria-hidden="true"></canvas>
       <div class="screens"></div>
       <i class="seam" aria-hidden="true"></i>
+      <p class="place" aria-hidden="true">In the kitchen</p>
       <canvas id="star" aria-hidden="true"></canvas>
       <div class="words">
         <h1>Say it. <br>Your&nbsp;Mac <br>does&nbsp;it.</h1>
-        <p class="lead">Friday works in your apps, one step at a time. It checks each step, and asks before it sends, deletes or pays.</p>
+        <p class="lead">Friday works through 20 or 30 steps in your apps and checks each one. Take your iPhone along: your Mac goes on, and asks you there.</p>
         <p class="go"><a class="button" href="https://github.com/sidgaikwad/friday/releases/latest">Download for Mac</a><span>Free and open source</span></p>
       </div>
-      <p class="hint" aria-hidden="true">Scroll to open it<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"><path d="m3.500 6 4.500 4.500L12.500 6"/></svg></p>
-      <div class="below"><div class="panel">
-        <div class="which" role="group" aria-label="What you look at"><button type="button" data-room="mac" aria-pressed="true">Mac</button><button type="button" data-room="phone" aria-pressed="false">iPhone</button></div>
-        <p class="does" data-idle="Click anything, it all works"><b>Click anything, it all works</b><small>Everything here is made up</small></p>
-        <button type="button" class="choose">Pick a task</button>
-      </div></div>
+      <div class="below">
+        <div class="bar"></div>
+        <div class="tabs" role="group" aria-label="Four tasks to watch"></div>
+        <p class="truth"></p>
+      </div>
       <p class="said" role="status"></p>
+      <i class="veil" aria-hidden="true"></i>
     </div>
   </section>
-  <section class="trip" id="trip">
-    <i class="dusk" aria-hidden="true"></i><div class="paris" aria-hidden="true"><canvas></canvas></div>
-    <div class="saying">
-      <h2>“Plan my trip to Paris, 3 to 7 March, and tell Maya.”</h2>
-      <p class="lead">One sentence, sixteen steps, five apps. A step is only done when Friday has seen that it worked.</p>
-      <p class="made">An example with made-up data. It is new, and not tried with real apps yet.</p>
-    </div>
-    <div class="table"></div>
-  </section>
+  <section class="steps" id="steps"></section>
   <section class="get" id="get">
     <h2>Get Friday</h2>
     <p class="lead">For Macs with Apple silicon and macOS 15 or later. It is an early version, so read what works first.</p>
