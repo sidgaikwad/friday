@@ -94,7 +94,10 @@ public enum PhoneSound: Sendable { case listen, ask, done, stop }
     func say(_ words: String, voice: String, speed: Double) async
     func hush()
     func play(_ sound: PhoneSound)
+    /// This voice will be needed soon.
+    func getReady(_ voice: String)
 }
+extension PhoneMouth { public func getReady(_ voice: String) {} }
 
 /// A question that waits for your yes or no.
 public struct Agreeing: Equatable, Sendable {
@@ -328,6 +331,7 @@ public final class Phone {
         mouth.hush()
         if agreeing == nil, missing == nil { isFromMac = false }
         (isListening, wasStopped) = (true, false)
+        if settings.speaks { mouth.getReady(settings.voice) }
         let isYesOrNo = agreeing != nil, looks = (byItself || agreeing != nil) && settings.onlyMyVoice && mine != nil
         if isYesOrNo { hears(agreeing?.ears == .notYou ? .notYou : .open) } else { show(.listening("")) }
         hearing = Task {
@@ -485,6 +489,8 @@ public final class Phone {
         // Its own ears were quicker, and it asks for the tap already. Now it may go on without.
         if offered != nil, let last = turns.last, last.date.timeIntervalSinceNow > -10 { return true }
         (isCalled, calledAt, comes) = (true, .now, nil)
+        // Friday may just have been started for this.
+        if settings.speaks { mouth.getReady(settings.voice) }
         defer { isCalled = false }
         let last = turns.last?.id
         if waking == .on, !isListening, work == nil {

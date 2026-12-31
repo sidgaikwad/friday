@@ -40,7 +40,7 @@ public struct PhoneRoom: View {
                 .dressed(theme)
             }
             .onChange(of: phone.finished) { burst += 1 }
-            .onChange(of: phase) { if phase == .active { phone.cameBack() } else if phase == .background { phone.wentAway() } }
+            .onChange(of: phase) { if phase == .active { phone.cameBack() } else if phase == .background { phone.wentAway(); PhoneVoices.shared.wentAway() } }
             #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in PhoneVoices.shared.rest() }
             #endif

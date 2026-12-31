@@ -149,16 +149,16 @@ struct VoicePage: View {
                 NavigationLink { VoicesPage(phone: phone) } label: { LabeledContent("Friday's voice", value: voiceName) }
                 VStack(alignment: .leading) { Text("Speed"); Slider(value: $phone.settings.speed, in: 0.6...1.6) { Text("Speed") } minimumValueLabel: { Image(systemName: "tortoise") } maximumValueLabel: { Image(systemName: "hare") } }
                 Button("Say something") { phone.sample() }
-            }
+            } footer: { if let why = PhoneVoices.shared.trouble { Foot { Text(why) } } }
             Section {
                 Picker("I speak", selection: $phone.settings.language) { ForEach(languages, id: \.id) { Text($0.name).tag($0.id) } }
             } footer: { Foot { Text("Your voice is turned into text on this iPhone. The sound never leaves it.") } }
         }
         .alert(trouble ?? "", isPresented: .init(get: { trouble != nil }, set: { if !$0 { trouble = nil } })) { Button("OK") {} }
         .task {
-            voices = Speaking.voices()
             languages = Hearing.languages()
             if !languages.contains(where: { $0.id == phone.settings.language }) { languages.insert((phone.settings.language, Locale.current.localizedString(forIdentifier: phone.settings.language) ?? phone.settings.language), at: 0) }
+            voices = await Speaking.voices()
         }
     }
 }
