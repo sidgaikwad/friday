@@ -24,16 +24,16 @@ export class Show {
   async run(act, to) {
     const w = this.world = { said: {}, phone: this.phone, nap: ms => this.nap(ms * 1.4), touch: (el, how) => this.star.touch(el, this.stop.signal, how), type: async (text, put, each = 34) => { if (this.calm || this.clock.speed === Infinity) return put(text); for (let n = 1; n <= text.length; n++) { put(text.slice(0, n)); await this.nap(each); } } };
     this.phone.reset(); const cards = act.cards(); for (const [k, [card]] of Object.entries(cards)) w[k] = card; this.deck.deal(cards); const lines = act.steps.map(s => ({ app: s.app, words: "", state: "wait", see: "" }));
-    this.tell({ phase: "hear", act, lines: [], at: -1, heard: "", words: "I'm listening", under: act.from === "mac" ? "You talk to your Mac" : "You talk to your iPhone", where: act.from, step: "" }); if (act.away) await this.take(); else if (this.away) await this.bring(); else await this.nap(260);
+    this.tell({ phase: "hear", act, lines: [], at: -1, heard: "", words: "I'm listening", under: act.from === "mac" ? "You talk to your Mac" : "You talk to your iPhone", where: act.from, step: "" }); if (this.away && (!act.away || !!act.solo !== !!this.solo)) await this.bring(); else if (!act.away) await this.nap(260); if (act.away) await this.take();
     // You say it, word by word.
     const say = act.said.split(" "); this.want(act.away ? .47 : this.share); this.tell({ phase: "hear", words: "I'm listening", under: act.from === "mac" ? "You talk to your Mac" : "You talk to your iPhone" }); for (let n = 1; n <= say.length; n++) { this.tell({ heard: say.slice(0, n).join(" ") }); await this.nap(190); } await this.nap(650);
     this.tell({ phase: "think", lines, at: -1, words: act.fast ? "I know this one" : "Thinking once", under: act.fast ? "No AI, no waiting" : `${lines.length} steps` }); await this.nap(act.fast ? 900 : 1700); this.star.show(this.spots.task(this.i));
     let end = "done", skip = 0, no = ""; for (let n = 0; n < act.steps.length; n++) {
       if (n === to) { this.clock.speed = 1; this.star.hide(); this.star.show(this.spots.task(this.i)); } const s = act.steps[n], line = lines[n]; if (skip > 0) { skip--; line.state = "skipped"; line.words = words(s.words, w); continue; }
-      if (s.take && !this.away) await this.take(); line.words = words(s.words, w); line.state = s.ask ? "asks" : "going"; if (s.ask) { const v = await this.ask(s, line, n, w); if (v === false) { skip = s.ask.no.skip; if (skip > 90) { end = "stopped"; no = s.ask.no.words; } } } else await this.do_(s, line, n, w, act);
+      if (s.take && !this.away) await this.take(); line.words = words(s.words, w); line.state = s.ask ? "asks" : "going"; if (s.ask) { const v = await this.ask(s, line, n, w); if (v === false) { skip = s.ask.no.skip; if (skip > 90) { end = "stopped"; no = s.ask.no.words; } } } else if (s.hand) { if (!await this.hand(s, line, n, w)) { end = "stopped"; no = s.no; skip = 99; } } else await this.do_(s, line, n, w, act);
       if (this.clock.speed === Infinity && to === n) this.clock.speed = 1;
     }
-    this.clock.speed = 1; this.star.hide(); this.deck.focus(null); this.tell({ phase: end, at: lines.length - 1, words: no || act.end(w), under: end === "stopped" ? "Friday stopped where you said no" : `${lines.filter(l => l.state === "done").length} steps, each one checked`, step: "" }); if (this.away) { await this.nap(this.way(1900)); await this.bring(true); }
+    this.clock.speed = 1; this.star.hide(); this.deck.focus(null); this.tell({ phase: end, at: lines.length - 1, words: no || act.end(w), under: end === "stopped" ? "Friday stopped where you said no" : `${lines.filter(l => l.state === "done").length} steps, each one checked`, step: "" }); if (this.away) { await this.nap(this.way(act.solo ? 3200 : 1900)); await this.bring(true); }
   }
   async do_(s, line, n, w, act) {
     const phone = s.on === "phone", quick = act.fast ? .7 : 1, fresh = this.last !== s.on; this.want(phone ? .47 : .40); if (!phone) { this.deck.focus(s.on); if (this.phone.now !== "friday" && this.phone.now) this.phone.open("friday"); }
@@ -48,9 +48,15 @@ export class Show {
     const v = this.clock.speed === Infinity ? ask.options ? ask.options[0][0] : true : await answered; this.answer = null; if (ask.key) w.said[ask.key] = v; line.see = s.see(v); line.state = v === false ? "skipped" : "done"; if (v === false) line.words = ask.no.words;
     if (!far) this.deck.ask(null); this.star.show(best); this.tell({ phase: "work", under: line.see, words: v === false ? ask.no.words : line.words, step: line.words }); await this.nap(1000); return v;
   }
+  /// The one thing that only you can do. Friday goes as far as it may, and then it is your finger and your face.
+  async hand(s, line, n, w) {
+    const { signal } = this.stop; line.state = "going"; this.tell({ phase: "work", at: n, words: line.words, step: line.words, where: "phone", under: `Step ${n + 1} of ${this.state.lines.length}` }); await s.act(w); this.star.hide(); line.state = "asks";
+    const answered = new Promise((ok, no) => { this.answer = v => { this.answer = null; ok(v); }; signal.addEventListener("abort", () => no(new Stopped()), { once: true }); }); answered.catch(() => {}); s.hand(w, v => this.answer?.(v)); this.tell({ phase: "asks", sheet: true, words: s.turn, under: s.under, asked: s.turn });
+    const v = this.clock.speed === Infinity ? true : await answered; this.answer = null; this.tell({ phase: "work", sheet: false, words: v ? line.words : s.no, under: "" }); line.see = v ? words(s.see, w) : "You said no"; await s.after(w, v); line.state = v ? "done" : "skipped"; if (!v) line.words = s.no; this.tell({ under: line.see }); await this.nap(v ? 1500 : 500); return v;
+  }
   // MARK: You take the iPhone with you, and put it back
   want(share) { if (this.away && this.shared !== share) { this.shared = share; this.aims?.(); } }
-  async take() { await Promise.race([this.before?.(), this.nap(4000)]); this.away = true; this.shared = .47; this.star.hide(); this.deck.focus(null); this.tell({ phase: this.state.phase === "hear" ? "hear" : "moves", words: "Taking your iPhone", under: "To the kitchen", step: "" }); this.aims?.(); this.split.go(1, this.way(1500)); this.carry.go(1, this.way(1950), this.way(240)); await this.nap(this.way(2250)); }
+  async take() { const solo = this.solo = !!this.act.solo; await Promise.race([this.before?.(solo), this.nap(4000)]); if (!this.away) this.goes?.(solo); this.away = true; this.shared = .47; this.star.hide(); this.deck.focus(null); this.tell({ phase: this.state.phase === "hear" ? "hear" : "moves", words: "Taking your iPhone", under: "To the kitchen", step: "" }); this.aims?.(); this.split.go(1, this.way(1500)); this.carry.go(1, this.way(1950), this.way(240)); await this.nap(this.way(2250)); }
   async bring(over) { this.star.hide(); this.deck.focus(null); if (!over) this.tell({ phase: "hear", words: "You come back to your desk", under: "With your iPhone" }); this.carry.go(0, this.way(1900)); this.split.go(0, this.way(1450), this.way(620)); this.away = false; this.aims?.(); await this.nap(this.way(2150)); }
   pause(on = this.clock.runs) { this.clock.runs = !on; }
 }

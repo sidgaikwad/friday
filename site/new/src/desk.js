@@ -8,6 +8,7 @@ import { Clock } from "./clock.js";
 import { Star } from "./star.js";
 import { Deck } from "./deck.js";
 import { Show } from "./show.js";
+import { acts } from "./acts.js";
 import { Pill } from "./pill.js";
 import * as M from "./screen.js";
 import * as P from "./ios.js";
@@ -20,7 +21,7 @@ export async function open(page) {
   const lays = { mac: { el: h("div.lay.on-mac", { "aria-hidden": "true" }, screen.el), w: M.W, h: M.H }, phone: { el: h("div.lay.on-phone", {}, phone.el), w: P.W, h: P.H } }, hand = h("div.room.hand"), windows = h("div.around"); for (const l of Object.values(lays)) { l.el.style.width = l.w + "px"; l.el.style.height = l.h + "px"; } desk.prepend(lays.mac.el); desk.append(windows); hand.append(lays.phone.el);
   const pill = new Pill({ stop: () => show.rest() }); $(".bar").append(pill.el);
   const stage = new Stage(box, $(".desk"), hand); $(".screens").append(stage.kitchen, hand);
-  const deck = new Deck(stage, windows), over = (l, x, y) => () => l.map ? l.map.to(x, y) : [innerWidth / 2, innerHeight / 2], show = new Show({ clock, star, phone, screen, pill, deck, spots: { pill: pill.canvas, phone: over(lays.phone, P.W / 2, 40), task: i => { const { el } = tasks.cards[i], play = el.querySelector(".play"); return play.getClientRects().length ? play : el; } } }); show.calm = calm;
+  const deck = new Deck(stage, windows), over = (l, x, y) => () => l.map ? l.map.to(x, y) : [innerWidth / 2, innerHeight / 2], show = new Show({ clock, star, phone, screen, pill, deck, spots: { pill: pill.canvas, phone: over(lays.phone, P.W / 2, 40), task: i => { const el = tasks.cards[i]?.el, play = el?.querySelector(".play"); return play?.checkVisibility({ visibilityProperty: true }) ? play : el?.checkVisibility({ visibilityProperty: true }) ? el : pill.canvas; } } }); show.calm = calm;
 
   // MARK: What everybody shows
   const truth = $(".truth"), said = $(".said"), rest = truth.textContent;
@@ -37,18 +38,20 @@ export async function open(page) {
     clock.tick(step); share.step(step); show.split.step(); show.carry.step(); const { free } = page;
     // What Friday says, the light of its screens says too: amber for a question, green for done.
     const { phase } = show.state, tone = phase === "asks" ? tones.asks : phase === "done" ? tones.done : phase === "stopped" ? tones.stopped : null, soft = 1 - Math.exp(-step * 4); if (tone) for (const i of [0, 1, 2]) light[i] += (tone[i] - light[i]) * (tint < .02 ? 1 : soft); tint += ((tone ? 1 : 0) - tint) * soft; if (!tone && tint < .004) tint = 0;
-    const x = show.split.at, split = x * x * x * (x * (x * 6 - 15) + 10), carry = show.carry.at, shape = `${split} ${share.at} ${free}`; star.draw(time, step); if (shape !== state.shape) { state.shape = shape; deck.aim({ split, share: share.at, free, lean: [0, 0] }); } const moves = deck.step(step, calm); put(box, "--words", (1 - smooth(clamp(split * 2.2))).toFixed(3));
-    const mark = [split, free, carry, share.at, page.lean.map(v => v.toFixed(3)), tint.toFixed(3), stage.w, stage.h, stage.has, moves ? time : 0].join(); if (mark !== key) {
+    const x = show.split.at, split = x * x * x * (x * (x * 6 - 15) + 10), carry = show.carry.at, solo = stage.solo, shape = `${split} ${share.at} ${free} ${solo}`; star.draw(time, step); if (shape !== state.shape) { state.shape = shape; deck.aim({ split, share: share.at, free, lean: [0, 0] }); } const moves = deck.step(step, calm); put(box, "--words", (1 - smooth(clamp(split * 2.2))).toFixed(3));
+    const mark = [split, solo, free, carry, share.at, page.lean.map(v => v.toFixed(3)), tint.toFixed(3), stage.w, stage.h, stage.has, moves ? time : 0].join(); if (mark !== key) {
       key = mark; still = 0; const points = stage.look({ split, carry, share: share.at, free, lean: page.lean, tint }), glow = tint ? light.map(v => Math.round(v * 255)).join(" ") : "140 204 255"; put(box, "--glow", glow);
       for (const [name, l] of Object.entries(lays)) { const p = points[name], front = facing(p); if (front !== l.seen) { l.seen = front; l.el.classList.toggle("there", front); } if (front) { l.map = mapping(l.w, l.h, p); l.el.style.transform = fit(l.w, l.h, p); } }
-      deck.lay(page.lean); const edge = Math.round(stage.edge); if (edge !== state.edge || stage.tall !== state.tall) { state.edge = edge; state.tall = stage.tall; put(box, "--edge", edge + "px"); box.classList.toggle("split", split > 0); } const up = carry > 0; if (up !== state.up) { state.up = up; hand.classList.toggle("up", up); }
+      deck.lay(page.lean); const edge = Math.round(stage.edge); if (edge !== state.edge || stage.tall !== state.tall) { state.edge = edge; state.tall = stage.tall; put(box, "--edge", edge + "px"); box.classList.toggle("split", split > 0); } const full = split >= 1; if (solo !== state.solo || full !== state.full) { state.solo = solo; state.full = full; box.classList.toggle("solo", solo); box.classList.toggle("full", solo && full); } const up = carry > 0; if (up !== state.up) { state.up = up; hand.classList.toggle("up", up); }
     } else still += step;
     const moving = still < .14; if (moving !== state.moving) { state.moving = moving; box.classList.toggle("moving", moving); } screen.draw(step); phone.draw(step); pill.draw(step);
-    now.split = split; now.share = share.at; return now;
+    now.split = split; now.share = share.at; now.solo = solo; return now;
   }
   const resize = () => { star.resize(); pill.fit(page.w); stage.resize(); share.want = shared(); state.shape = ""; key = ""; };
-  deck.aim({ split: 0, share: share.at, free: page.free, lean: [0, 0] }); show.tell({}); resize(); Object.assign(page, { clock, show, star, stage, deck, phone, screen, pill }); show.before = () => stage.ready();
+  deck.aim({ split: 0, share: share.at, free: page.free, lean: [0, 0] }); show.tell({}); resize(); Object.assign(page, { clock, show, star, stage, deck, phone, screen, pill }); show.before = solo => stage.ready(solo); show.goes = solo => { stage.solo = !!solo; };
   // The kitchen is fetched while you read, so that the first step into it does not wait.
   setTimeout(() => stage.ready(), 700); addEventListener("keydown", e => { if (e.key === "Escape") show.rest(); });
+  /// The counter is only fetched when somebody is about to start the task that needs it.
+  for (const e of ["pointerenter", "focus", "touchstart"]) tasks.cards.forEach((c, i) => { if (acts[i].solo) c.el.addEventListener(e, () => stage.ready(true), { passive: true, once: true }); });
   return { frame, resize, start: i => show.start(i), pick: i => show.i === i && !["rest", "done", "stopped"].includes(show.state.phase) ? show.rest() : show.start(i) };
 }

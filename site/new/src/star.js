@@ -5,8 +5,8 @@ const clamp = x => Math.min(1, Math.max(0, x)), shape = new Path2D(starPath);
 export class Star {
   constructor(canvas, box, clock) { this.clock = clock; this.way = []; this.flash = 0; this.canvas = canvas; this.pen = canvas.getContext("2d"); this.box = box; this.at = null; this.bits = []; this.much = 0; this.calm = false; }
   resize() { const c = this.canvas; this.dots = Math.min(2, devicePixelRatio || 1); c.width = this.box.clientWidth * this.dots; c.height = this.box.clientHeight * this.dots; }
-  /// The middle of something on the page, or a place that is worked out anew in every frame.
-  spot(to) { if (typeof to === "function") return to(); const a = to.getBoundingClientRect(), b = this.box.getBoundingClientRect(); return [a.left + a.width / 2 - b.left, a.top + a.height / 2 - b.top]; }
+  /// The middle of something on the page, or a place that is worked out anew in every frame. What has left the page keeps the star where it was.
+  spot(to) { if (typeof to === "function") return to(); const a = to.getBoundingClientRect(), b = this.box.getBoundingClientRect(); if (!a.width && !a.height && this.at) return [...this.at]; return [a.left + a.width / 2 - b.left, a.top + a.height / 2 - b.top]; }
   show(where) { this.at = this.spot(where); this.on = where; this.want = 1; }
   hide() { this.want = 0; }
   go(to, long = 430, arc = .16) { if (!this.at || !this.want) { this.at = this.at && this.much > .1 ? this.at : this.spot(to); } this.want = 1; this.path = { from: [...this.at], to, start: performance.now(), long, arc }; }
