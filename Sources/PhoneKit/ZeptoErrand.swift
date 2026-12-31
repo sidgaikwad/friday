@@ -113,7 +113,7 @@ import Foundation
 
     func look(_ wish: Order.Basket) async throws -> Came {
         switch wish {
-        case .show: try await show()
+        case .show, .pay: try await show()
         case .empty: try await remove(nil)
         case .remove(let what): try await remove(what)
         }

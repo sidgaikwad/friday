@@ -1128,7 +1128,7 @@ private let trip = """
     one.phone.say("add Monster to my Zepto cart", bySpeech: true)
     await one.until { one.phone.connectsZepto }
     await one.logIn()
-    await one.until { !one.phone.isBusy }
+    _ = await one.press(false)
     #expect(one.zepto.cart == ["can": 1] && one.phone.zepto.isConnected && one.phone.turns.last?.ending == .done)
 }
 
@@ -1143,7 +1143,7 @@ private let trip = """
         await one.until { one.phone.connectsZepto }
         #expect(one.mouth.said.last == (isOld ? "Zepto says my key isn't good for a cart" : "Zepto ended the login") + ". Shall I connect it, or only open the search in the Zepto app?" && one.zepto.cart.isEmpty)
         await one.logIn()
-        await one.until { !one.phone.isBusy }
+        _ = await one.press(false)
         #expect(one.zepto.cart == ["can": 1] && one.phone.turns.last?.ending == .done && one.hands.opened.isEmpty)
     }
     // A new login doesn't help: it says so, and doesn't ask for one for ever.
@@ -1168,6 +1168,10 @@ extension Stage {
         zepto.set { $0.sells = sells }
         phone.zepto.look()
     }
+    /// The question before paying, which only a finger can answer with yes.
+    func asksToPay() async { await until { phone.agreeing?.title == "Go to pay at Zepto?" } }
+    func press(_ yes: Bool) async -> Turn? { await asksToPay(); phone.agree(yes); await until { !phone.isBusy }; return phone.turns.last }
+    var placed: [String] { zepto.now.withLock { $0.placed } }
     /// You, on Zepto's page, after Friday brought it up.
     func logIn() async {
         await phone.zepto.connect(again: true) { [zepto] page in _ = try await Browser.open(zepto.loggedIn(on: page)) }
@@ -1179,20 +1183,26 @@ extension Stage {
 @Test @MainActor func itAsksAndFillsYourZeptoCart() async {
     let one = Stage()
     one.connectZepto()
-    // Said and answered out loud.
-    one.ears.says = ["yes"]
-    let turn = await one.answer("add a Monster Pipeline Punch can to my Zepto cart")
-    #expect(one.mouth.said.first == "Monster Pipeline Punch, 350 ml, ₹110. Shall I add it?")
-    #expect(turn?.ending == .done && turn?.answer.hasPrefix("Added Monster Pipeline Punch, 350 ml, ₹110.") == true && one.zepto.cart == ["can": 1])
+    // Said and answered out loud. A spoken yes adds it, and orders nothing.
+    one.ears.says = ["yes", "yes"]
+    one.phone.say("add a Monster Pipeline Punch can to my Zepto cart", bySpeech: true)
+    await one.asksToPay()
+    await one.until { one.mouth.said.count == 2 }
+    #expect(one.mouth.said == ["Monster Pipeline Punch, 350 ml, ₹110. Shall I add it?", "1 thing, ₹144 with all fees, to Home. This places the order at Zepto, and then you pay on its page. You have to press that one yourself."] && one.zepto.cart == ["can": 1])
+    #expect(one.phone.agreeing?.byHand == true && one.phone.agreeing?.yes == "Place order" && one.phone.agreeing?.place == "Zepto")
+    one.phone.say("yes", bySpeech: true)
+    #expect(one.phone.agreeing?.ears == .byHand && one.placed.isEmpty)
+    var turn = await one.press(false)
+    #expect(turn?.ending == .done && turn?.answer == "Added Monster Pipeline Punch, 350 ml, ₹110. Nothing is ordered, and it stays in the cart. Say \u{201C}pay for my Zepto cart\u{201D} when you want it.")
     // Nothing else came up, and no AI was asked.
-    #expect(one.hands.opened.isEmpty && one.phone.spending.isEmpty && one.phone.agreeing == nil)
+    #expect(one.hands.opened.isEmpty && one.phone.spending.isEmpty && one.phone.agreeing == nil && one.placed.isEmpty)
     // Typed and tapped.
     one.phone.say("add 2 cans of Monster to my Zepto cart")
     await one.until { one.phone.agreeing != nil }
     #expect(one.phone.agreeing?.title == "Add it to your Zepto cart?" && one.phone.agreeing?.message == "2 \u{00D7} Monster Pipeline Punch, 350 ml, ₹110 each, ₹220 together" && one.phone.agreeing?.yes == "Add" && one.phone.agreeing?.byHand == false && one.phone.agreeing?.place == "Zepto")
     one.phone.agree(true)
-    await one.until { !one.phone.isBusy }
-    #expect(one.zepto.cart == ["can": 3])
+    turn = await one.press(false)
+    #expect(one.zepto.cart == ["can": 3] && turn?.ending == .done)
     #expect(await one.say("what's in my Zepto cart?")?.answer.hasPrefix("In your Zepto cart with me: 3 \u{00D7} Monster Pipeline Punch") == true)
 }
 
@@ -1230,7 +1240,7 @@ extension Stage {
     one.phone.pick(7)
     #expect(one.phone.missing != nil)
     one.phone.pick(1)
-    await one.until { !one.phone.isBusy }
+    _ = await one.press(false)
     #expect(one.zepto.cart == ["big": 1] && one.phone.choices.isEmpty)
     one.phone.say("add Monster to my Zepto cart")
     await one.until { one.phone.missing != nil }
@@ -1239,7 +1249,8 @@ extension Stage {
     #expect(one.phone.turns.last?.answer == "I left out Monster, so nothing was added" && one.zepto.cart == ["big": 1])
     // By voice. The first answer fits both, so it asks for the number.
     one.ears.says = ["Monster", "the first one"]
-    #expect(await one.answer("add Monster to my Zepto cart")?.ending == .done)
+    one.phone.say("add Monster to my Zepto cart", bySpeech: true)
+    #expect(await one.press(false)?.ending == .done)
     #expect(one.zepto.cart == ["big": 1, "can": 1] && one.mouth.said.contains("I didn't get which one. Please say the number."))
     // An address, too.
     one.phone.zepto.forgetAddress()
@@ -1252,8 +1263,15 @@ extension Stage {
     let one = Stage()
     one.connectZepto()
     one.ears.says = ["yes", "yes"]
-    let turn = await one.answer("add milk and Monster to my Zepto cart")
-    #expect(turn?.answer == "Added Toned Milk, 500 ml, ₹30. Added Monster Pipeline Punch, 350 ml, ₹110." && one.zepto.cart == ["milk": 1, "can": 1])
+    one.phone.say("add milk and Monster to my Zepto cart", bySpeech: true)
+    await one.asksToPay()
+    // It asks once, with all of it.
+    #expect(one.phone.agreeing?.message?.hasSuffix("1 \u{00D7} Monster Pipeline Punch, 350 ml, ₹110\n1 \u{00D7} Toned Milk, 500 ml, ₹30\nTo Home: 1 Example Road, Sampletown\n₹174 with all fees") == true && one.zepto.cart == ["milk": 1, "can": 1])
+    let turn = await one.press(true)
+    #expect(turn?.answer == "Added Toned Milk, 500 ml, ₹30. Added Monster Pipeline Punch, 350 ml, ₹110. The order EX12345 is placed, ₹174 to pay. Here is Zepto's page for it. You pay there." && one.placed == ["1 can, 1 milk, 17400"] && one.hands.opened == ["https://pay.example.com/z/1"])
+    // Nothing went in, so there is nothing to pay.
+    one.ears.says = ["no", "no"]
+    #expect(await one.answer("add milk and Monster to my Zepto cart")?.answer == "I left out milk, so nothing was added. I left out Monster, so nothing was added." && one.placed.count == 1)
     // An AI plans it, and still you are asked.
     let brain = PlanBrain([#"{"do":[{"act":"cart","in":"Zepto","what":"Toned Milk","count":2}]}"#]), two = Stage(plans: brain)
     two.connectZepto()
@@ -1261,8 +1279,110 @@ extension Stage {
     await two.until { two.phone.agreeing != nil }
     #expect(two.zepto.cart.isEmpty && two.phone.agreeing?.message == "2 \u{00D7} Toned Milk, 500 ml, ₹30 each, ₹60 together")
     two.phone.agree(true)
-    await two.until { !two.phone.isBusy }
+    _ = await two.press(false)
     #expect(two.zepto.cart == ["milk": 2])
+    // An AI can bring up the question, and no more than that.
+    brain.plans = [#"{"do":[{"act":"pay","in":"Zepto"}]}"#]
+    two.phone.say("I'd say we are done there, let's finish this up")
+    await two.asksToPay()
+    #expect(two.phone.agreeing?.byHand == true && two.placed.isEmpty)
+    _ = await two.press(false)
+}
+
+/// The whole way: "add it and proceed to pay", your press, and Zepto's page.
+@Test @MainActor func fromTheWishToZeptosPageForPaying() async {
+    let one = Stage()
+    one.connectZepto()
+    one.ears.says = ["yes"]
+    one.phone.say("add a Monster Pipeline Punch can to my Zepto cart and proceed to pay", bySpeech: true)
+    #expect(await one.press(true)?.answer == "Added Monster Pipeline Punch, 350 ml, ₹110. The order EX12345 is placed, ₹144 to pay. Here is Zepto's page for it. You pay there.")
+    #expect(one.hands.opened == ["https://pay.example.com/z/1"] && one.placed == ["1 can, 14400"] && one.phone.turns.last?.ending == .done)
+    // You closed the page: it is the same order.
+    one.phone.say("go to pay")
+    await one.until { one.phone.choices.count == 2 }
+    one.phone.pick(0)
+    await one.until { !one.phone.isBusy }
+    #expect(one.hands.opened.count == 2 && one.placed.count == 1 && one.phone.turns.last?.answer == "That order EX12345 is waiting, ₹144 to pay. Here is Zepto's page for it. You pay there.")
+    // The link is a secret of yours, so it is in no file.
+    for file in (try? FileManager.default.contentsOfDirectory(at: one.folder, includingPropertiesForKeys: nil)) ?? [] { #expect((try? String(contentsOf: file, encoding: .utf8))?.contains("pay.example.com") == false, "\(file.lastPathComponent)") }
+    // Behind another app no page opens, so it waits for your tap.
+    one.zepto.set { $0.cart = ["milk": 1] }
+    one.phone.say("pay for my Zepto cart")
+    await one.until { one.phone.choices.count == 2 }
+    one.phone.pick(1)
+    await one.asksToPay()
+    one.hands.isInFront = false
+    #expect(await one.press(true)?.answer == "The order EX12345 is placed, ₹64 to pay. Open me, and I'll show you the page for it." && one.hands.opened.count == 2)
+    one.hands.isInFront = true
+    one.phone.cameBack()
+    await one.until { one.hands.opened.count == 3 }
+}
+
+/// While it asks whether to pay, you want more. That is a no to paying now, and then the next thing.
+@Test @MainActor func moreForTheCartBeforePaying() async {
+    let one = Stage()
+    one.connectZepto()
+    one.ears.says = ["yes", "yes"]
+    one.phone.say("add Monster to my Zepto cart", bySpeech: true)
+    await one.asksToPay()
+    one.phone.say("add milk too", bySpeech: true)
+    await one.until { one.zepto.cart == ["can": 1, "milk": 1] }
+    await one.asksToPay()
+    #expect(one.phone.turns.count == 2 && one.phone.turns[0].ending == .done && one.placed.isEmpty)
+    // Unclear words are no other wish.
+    one.phone.say("hmm maybe", bySpeech: true)
+    #expect(one.phone.agreeing != nil)
+    #expect(await one.press(true)?.ending == .done && one.placed == ["1 can, 1 milk, 17400"])
+}
+
+@Test @MainActor func whatCanGoWrongOnTheWayToPaying() async {
+    var one = Stage()
+    one.connectZepto()
+    // It is in the cart, but there is no way to pay.
+    one.zepto.set { $0.trouble["create_online_payment_order"] = (200, "Error: The store is closed now.") }
+    one.ears.says = ["yes"]
+    var turn = await one.answer("add Monster to my Zepto cart")
+    #expect(turn?.answer == "Added Monster Pipeline Punch, 350 ml, ₹110. But I can't take you to paying. Zepto says: The store is closed now." && turn?.ending == .failed && one.zepto.cart == ["can": 1])
+    // Zepto takes it, but gives no page.
+    one.zepto.set { $0.answers = ["text": "Order ID: EX777"] }
+    one.phone.say("pay for my Zepto cart")
+    turn = await one.press(true)
+    #expect(turn?.answer == "The order EX777 is placed, ₹144 to pay. But Zepto gave me no page for paying. Look in the Zepto app, under your orders." && turn?.ending == .failed && one.hands.opened.isEmpty)
+    // The answer got lost.
+    one.zepto.set { ($0.cart, $0.answers, $0.losesOrder) = (["milk": 1], nil, true) }
+    one.phone.say("pay for my Zepto cart")
+    turn = await one.press(true)
+    #expect(turn?.answer == "I lost Zepto while it took the order, so it may have gone through. Look in the Zepto app, under your orders, before you try again" && turn?.ending == .failed && one.placed.count == 2)
+    // Locked while it asks: a press doesn't count.
+    one = Stage()
+    one.connectZepto()
+    one.zepto.set { $0.cart = ["can": 1] }
+    one.phone.say("pay for my Zepto cart")
+    await one.asksToPay()
+    one.hands.isLocked = true
+    one.phone.agree(true)
+    #expect(one.phone.agreeing != nil && one.placed.isEmpty)
+    one.hands.isLocked = false
+    one.phone.stop()
+    #expect(!one.phone.isBusy && one.placed.isEmpty)
+    #expect(await one.phone.quietly("pay for my Zepto cart") == "Open me for that, because I have to ask you something first" && one.placed.isEmpty)
+}
+
+/// Stopped while Zepto takes the order: it can't be called back, so you must hear of it.
+@Test @MainActor func stoppedTooLate() async {
+    for isLost in [false, true] {
+        let one = Stage()
+        one.connectZepto()
+        one.zepto.set { ($0.cart, $0.waits, $0.losesOrder) = (["can": 1], 0.3, isLost) }
+        one.phone.say("pay for my Zepto cart")
+        await one.asksToPay()
+        one.phone.agree(true)
+        await one.until { if case .working(let words, _, _) = one.phone.star { words == "Placing the order" } else { false } }
+        one.phone.stop()
+        #expect(one.phone.turns.last?.answer == "Stopped")
+        await one.until { one.phone.turns.count == 2 }
+        #expect(one.phone.turns.last?.answer.hasPrefix(isLost ? "I lost Zepto while it took the order" : "The order EX12345 is placed, ₹144 to pay. You stopped me after that.") == true && one.hands.opened.isEmpty && one.placed.count == 1)
+    }
 }
 
 @Test @MainActor func whenZeptosShopFailsTheShortWayIsLeft() async {

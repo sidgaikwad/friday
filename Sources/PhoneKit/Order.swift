@@ -54,7 +54,7 @@ public enum Order: Equatable, Sendable {
     public enum Clock: Sendable { case full, day, none }
     public enum Day: String, Sendable { case today, tomorrow, week }
     /// The cart at Zepto that Friday fills.
-    public enum Basket: Equatable, Sendable { case show, empty, remove(String) }
+    public enum Basket: Equatable, Sendable { case show, empty, remove(String), pay }
     public enum Kind: String, Sendable, CaseIterable { case timer, alarm, reminder, event }
     public enum SettingsPage: String, Sendable, CaseIterable { case wifi = "Wi-Fi", bluetooth = "Bluetooth", mobile = "Mobile Data", focus = "Focus", display = "Display", battery = "Battery", sounds = "Sounds"
         /// The page itself where iOS takes the hint, and else the first page.
@@ -103,6 +103,7 @@ public enum Order: Equatable, Sendable {
     var leaves: Bool {
         switch self {
         case .message, .words, .chat, .call, .site, .map, .open, .shortcut, .find, .settings: true
+        case .basket(.pay): true
         case .instead(_, let order), .fill(_, let order, _): order.leaves
         default: false
         }
@@ -117,6 +118,18 @@ public enum Order: Equatable, Sendable {
         default: false
         }
     }
+
+    var isAtZepto: Bool {
+        switch self {
+        case .find(.zepto, _), .buy, .basket: true
+        case .open(let app): app.name == "Zepto"
+        case .fill(_, let order, _): order.isAtZepto
+        case .several(let all): all.contains(where: \.isAtZepto)
+        default: false
+        }
+    }
+    /// Clear enough to be no answer to a question.
+    var isAnotherWish: Bool { switch self { case .ask, .missing, .no: false; default: true } }
 
     /// `usual`: where a message goes if you name no app.
     public static func read(_ said: String, now: Date = .now, calendar: Calendar = .current, usual: Messenger = .messages) -> Order {
@@ -210,11 +223,37 @@ public enum Order: Equatable, Sendable {
     /// "Zepto cut" is what the ears make of it.
     private static let cart = "(?:cart|cut|card|kart|basket|bag)"
 
+    /// "Go to pay", with nothing else in it. Then only what was before says which shop.
+    private static func isPaying(_ text: String) -> Bool { text.first("^" + paying + #"[.!?]?$"#) != nil }
+
+    /// "Pay for my Zepto cart", "check out on Zepto", "place my Zepto order".
+    private static func readPay(_ text: String, _ it: String) -> Order? {
+        guard text.first(#"\bzepto\b"#) != nil else { return nil }
+        let order = #"(?:my |the )?(?:zepto order|order (?:on|at|in|from|with) \#(shop))"#, open = #"(?:(?:open|go to|launch|start) \#(shop)(?:,? and(?: then)?|,| to) )?"#
+        let all = ["^" + open + paying + "(?: (?:(?:on|in|at|for|with|from|of) (?:\(it)|\(order)|\(shop))|\(it)|\(order)))?$", "^(?:order|buy) (?:everything in |all in |what(?:'s| is) in )?\(it)$", "^(?:place|make|finish|pay|pay for|complete) \(order)$"]
+        return all.contains { text.first($0) != nil } ? .basket(.pay) : nil
+    }
+
+    /// With Zepto connected, or just spoken of, its name may be left out: "add milk to my cart", "go to pay".
+    /// `isJust`: you were there a moment ago, so "add milk" is enough.
+    static func atZepto(_ said: String, isJust: Bool) -> Order? {
+        let text = cleaned(opening(said.replacing("’", with: "'"))).trimmingCharacters(in: CharacterSet(charactersIn: " ?.!"))
+        guard text.first(#"\b(?:zepto|amazon|flipkart|blinkit|instamart|swiggy|bigbasket)\b"#) == nil else { return nil }
+        if isPaying(text) { return .basket(.pay) }
+        let named = text.replacingOccurrences(of: #"\b(?:my |the |this )?(?:cart|kart)\b"#, with: "my Zepto cart", options: [.regularExpression, .caseInsensitive])
+        if named != text { return readBasket(named) ?? readZepto(named) }
+        guard isJust, case .ask = read(said), text.first(#"\b(?:reminders?|alarms?|timers?|events?|meetings?|appointments?|notes?|contacts?|lists?|calendar)\b"#) == nil, let what = text.first(#"^(?:add|order|buy|get)(?: me)? (.+)$"#)?.parts[1] else { return nil }
+        // "Add 2 and 3" is a sum.
+        guard what.first(#"^(?:(?:\d[\d.,]*|one|two|three|four|five|six|seven|eight|nine|ten|and|plus|to|\+)(?: |$))+$"#) == nil else { return nil }
+        return readZepto("order \(what) from Zepto")
+    }
+
     /// "What's in my Zepto cart?", "take the milk out of my Zepto cart", "empty my Zepto cart".
     private static func readBasket(_ said: String) -> Order? {
         let text = cleaned(named(said)), it = #"(?:\#(shop) \#(cart)|(?:the |my )?\#(cart) (?:on|in|at|from) \#(shop))"#
         if text.first(#"^(?:what(?:'s| is| do i have| have i got|'s there)|what all is|show(?: me)?|check|read(?: me| out)?|open|see|tell me what(?:'s| is))(?: there)?(?: in| inside)? \#(it)(?: now| right now)?$"#) != nil { return .basket(.show) }
         if text.first(#"^(?:empty|clear)(?: out)? \#(it)$|^(?:remove|delete|take|clear) (?:everything|all(?: of it)?|it all)(?: out)? (?:from|of|out of|in) \#(it)$"#) != nil { return .basket(.empty) }
+        if let pay = readPay(text, it) { return pay }
         guard let what = text.first(#"^(?:remove|delete|take|drop) (.+?)(?: out| off)? (?:from|of|out of|off) \#(it)$"#)?.parts[1].map({ product($0).name }), !what.isEmpty, what.first(#"^(?:it|this|that|them|these|those)$"#) == nil else { return nil }
         return .basket(.remove(what))
     }
@@ -255,6 +294,7 @@ public enum Order: Equatable, Sendable {
             if amount.contains("couple") { count = 2 } else if let number = amount.lazy.compactMap({ Int($0) }).first { count = min(20, max(1, number)) }
             text.removeSubrange(found.range)
         }
+        if let more = text.first(#" (?:too|also|as well)$"#) { text.removeSubrange(more.range) }
         return (text.tidy, count)
     }
 

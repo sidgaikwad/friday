@@ -162,13 +162,18 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     for said in ["What's in my Zepto cart?", "show me my Zepto cart", "what do I have in my cart on Zepto", "hey Friday, what is in my zapto cut?"] { #expect(read(said) == .basket(.show), "\(said)") }
     for said in ["empty my Zepto cart", "clear the cart on Zepto", "remove everything from my Zepto cart", "take everything out of my Zepto cart"] { #expect(read(said) == .basket(.empty), "\(said)") }
     for said in ["remove milk from my Zepto cart", "take the milk out of my Zepto cart", "delete the milk from my cart on Zepto"] { #expect(read(said) == .basket(.remove("milk")), "\(said)") }
+    for said in ["pay for my Zepto cart", "check out on Zepto", "go to pay on Zepto", "proceed to pay for my Zepto cart", "place my Zepto order", "pay for my Zepto order", "take me to the payment screen in Zepto", "order everything in my Zepto cart", "open Zepto and go to the checkout", "checkout my Zepto cart"] { #expect(read(said) == .basket(.pay), "\(said)") }
     #expect(read("open Zepto") == .open(PhoneApp(name: "Zepto", link: "https://www.zepto.com/")))
     #expect(Order.Finder.zepto.link("Monster & co") == "https://www.zepto.com/search?query=Monster%20%26%20co")
     // Not an order, or not for Zepto.
-    for said in ["how do I add milk to my Zepto cart", "don't add milk to my Zepto cart", "don't empty my Zepto cart", "remove it from my Zepto cart", "is Zepto open now?", "add it to my Zepto cart", "add milk to my cart", "get my refund from Zepto", "I want a refund from Zepto", "I need help on Zepto", "open Zepto and order it"] { #expect(read(said) == .ask(said), "\(said)") }
+    for said in ["how do I add milk to my Zepto cart", "don't add milk to my Zepto cart", "don't empty my Zepto cart", "remove it from my Zepto cart", "is Zepto open now?", "add it to my Zepto cart", "add milk to my cart", "get my refund from Zepto", "I want a refund from Zepto", "I need help on Zepto", "pay my electricity bill", "how do I pay on Zepto"] { #expect(read(said) == .ask(said), "\(said)") }
     switch read("add milk to my list and eggs to my Zepto cart") {
     case .find, .buy: Issue.record("the list was meant too")
     default: break
     }
+    // With Zepto connected its name isn't needed for the cart. Right after it was there, not at all.
+    for (said, order) in [("add milk to my cart", Order.buy("milk", count: 1)), ("what's in the cart?", .basket(.show)), ("Go to pay", .basket(.pay)), ("proceed to checkout", .basket(.pay)), ("search for milk and add it to my cart", nil)] as [(String, Order?)] { #expect(Order.atZepto(said, isJust: false) == order, "\(said)") }
+    #expect(Order.atZepto("add two packets of milk too", isJust: true) == .buy("milk", count: 2) && Order.atZepto("add milk", isJust: false) == nil && Order.atZepto("order bread and eggs", isJust: true) == .several([.buy("bread", count: 1), .buy("eggs", count: 1)]))
+    for said in ["add milk to my Amazon cart", "get me a cab", "add milk to my shopping list", "add a reminder to call Mum", "add 2 and 3", "why is the sky blue", "pay my electricity bill", "buy it"] { #expect(Order.atZepto(said, isJust: true) == nil, "\(said)") }
     #expect(read("add milk to my shopping list") == .remind("Milk", nil) && read("remind me to order milk from Zepto") == .remind("Order milk from Zepto", nil))
 }

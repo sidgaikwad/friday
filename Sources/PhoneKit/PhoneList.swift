@@ -25,6 +25,11 @@ struct PhoneList {
     init(_ orders: [Order], numbers: [Int] = [], first: String? = nil, lost: Int = 0, said: String, turn: UUID) {
         (self.turn, self.said, self.lost) = (turn, said, lost)
         waiting = orders.enumerated().map { Step(number: numbers.isEmpty ? $0 + 1 : numbers[$0], order: $1) }
+        // Paying comes once, after everything is in the cart.
+        if orders.contains(where: { $0.fillsCart || $0 == .basket(.pay) }) {
+            waiting.removeAll { $0.order == .basket(.pay) }
+            waiting.append(Step(number: (waiting.map(\.number).max() ?? 0) + 1, order: .basket(.pay)))
+        }
         lines = waiting.map { let (place, words) = $0.order.line; return Errand.Line(id: $0.number, place: place, words: words, yours: $0.order.isYoursToSend ? "You press send" : nil) }
         isLong = orders.count > 3 || orders.contains { if case .choose = $0 { true } else { false } }
         if let first { came = [(first, .answered)]; (notes, answers) = ([first], [first]) }
@@ -112,6 +117,7 @@ extension Order {
             case .buy(let what, let count): ("Zepto", count > 1 ? "\(count) \u{00D7} \(what)" : what)
             case .basket(.show): ("Zepto", "What is in the cart")
             case .basket(.empty): ("Zepto", "Empty the cart")
+            case .basket(.pay): ("Zepto", "Go to pay")
             case .basket(.remove(let what)): ("Zepto", "Take \(what) out of the cart")
             case .map(let place): ("Maps", "The way to \(place)")
             case .open(let app): (app.name, "Open it")

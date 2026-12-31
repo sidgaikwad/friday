@@ -176,6 +176,10 @@ public final class Phone {
     private var options: (question: String, all: [String])?
     /// What you can pick from, each with its own button.
     public var choices: [String] { missing != nil && options?.question == missing ? options?.all ?? [] : [] }
+    /// When you were at Zepto last. Right after it, "add milk" means there.
+    @ObservationIgnored private var atZeptoSince = Date.distantPast
+    /// You said something else while it asked, so that comes next.
+    @ObservationIgnored private var next: String?
     /// Zepto's own page is needed now, and only a screen can show it. The app does that, and then says `zeptoCameBack`.
     public private(set) var connectsZepto = false
     @ObservationIgnored private var connecting: CheckedContinuation<Void, Never>?
@@ -640,6 +644,11 @@ public final class Phone {
             let clear = WakeWord.answer(in: said)
             // Not an answer to the Mac, so it is a wish of yours.
             if isFromMac, clear == nil { return start(said: said) }
+            // "Add bread too", while it asks whether to pay: no is the answer, and then the bread.
+            if clear == nil, deciding != nil, agreeing?.byHand == true, agreeing?.place == "Zepto", (atZepto(said) ?? Order.read(said, usual: usual)).isAnotherWish {
+                next = said
+                return agree(false)
+            }
             if bySpeech { return answered(said, isYours: true) }
             guard let clear else { return hears(.off) }
             return agree(clear)
@@ -684,11 +693,12 @@ public final class Phone {
         show(.thinking(said))
         work = Task {
             do {
-                if let picture { try await look(said, picture.png, words: picture.words, id) } else { try await perform(order ?? elsewhere(said) ?? Order.read(said, usual: usual), said, id) }
+                if let picture { try await look(said, picture.png, words: picture.words, id) } else { try await perform(order ?? elsewhere(said) ?? atZepto(said) ?? Order.read(said, usual: usual), said, id) }
             } catch is CancellationError {} catch { end(id, Self.plain(error), .failed) }
             // Stopped: what is here now may belong to what you said next.
             guard !Task.isCancelled else { return }
             (gathered, line, work) = (nil, nil, nil)
+            if let said = next { next = nil; say(said, bySpeech: bySpeech) }
         }
     }
 
@@ -711,9 +721,9 @@ public final class Phone {
     /// For Siri: the answer in words, without a sound or a window. What needs another app waits for you to open Friday.
     public func quietly(_ said: String) async -> String {
         guard work == nil else { return "I'm still busy with something else" }
-        let order = Order.read(said, usual: usual)
+        let order = atZepto(said) ?? Order.read(said, usual: usual)
         // It asks before it changes your cart, and Siri doesn't wait for an answer.
-        let asks: (Order) -> Bool = { switch $0 { case .buy, .basket(.empty), .basket(.remove): true; default: false } }
+        let asks: (Order) -> Bool = { switch $0 { case .buy, .basket(.empty), .basket(.remove), .basket(.pay): true; default: false } }
         if case .several(let all) = order, all.contains(where: asks) { return "Open me for that, because I have to ask you something first" }
         if asks(order) { return "Open me for that, because I have to ask you something first" }
         switch order {
@@ -740,6 +750,40 @@ public final class Phone {
     }
 
     // MARK: Zepto
+
+    private func atZepto(_ said: String) -> Order? {
+        let isJust = atZeptoSince.timeIntervalSinceNow > -300
+        return isJust || zepto.isConnected ? Order.atZepto(said, isJust: isJust) : nil
+    }
+
+    /// From the cart to Zepto's page for paying. `added`: what just went in. The order needs your press, and on that page everything is yours to do.
+    private func pay(_ id: UUID, after added: String? = nil) async throws {
+        let first = added.map { $0 + " " } ?? ""
+        do {
+            guard case .due(let due, let isNew) = try await errand.pay(isFresh: added != nil) else {
+                return end(id, "\(first)Nothing is ordered, and it stays in the cart. Say \u{201C}pay for my Zepto cart\u{201D} when you want it.", added == nil ? .answered : .done)
+            }
+            let number = due.number.flatMap { $0.count <= 16 ? " \($0)" : nil } ?? "", what = "\(first)\(isNew ? "The order\(number) is placed" : "That order\(number) is waiting"), \(ZeptoThing.rupees(due.total)) to pay."
+            if Task.isCancelled {
+                // You stopped it too late for that.
+                if isNew { tell("\(what) You stopped me after that. Say \u{201C}pay for my Zepto order\u{201D}, or cancel it in the Zepto app") }
+                throw CancellationError()
+            }
+            guard let link = due.link.flatMap(URL.init(string:)) else { return end(id, "\(what) But Zepto gave me no page for paying. Look in the Zepto app, under your orders.", .failed) }
+            guard hands.isInFront else {
+                later = (link.absoluteString, "Zepto's page", .now, line?.id)
+                return end(id, "\(what) " + (await offer("Tap to pay at Zepto", note: "Tap to pay at Zepto", "open the page for it", or: "Open me, and I'll show you the page for it.")), .answered)
+            }
+            if await hands.open(link) { end(id, "\(what) Here is Zepto's page for it. You pay there.", .done) } else { end(id, "\(what) But I couldn't open the page for it.", .failed) }
+        } catch let trouble as PhoneTrouble {
+            if Task.isCancelled {
+                if let doubt = zepto.doubt, doubt.timeIntervalSinceNow > -90 { tell("\(trouble)") }
+                throw CancellationError()
+            }
+            guard added != nil else { throw trouble }
+            end(id, "\(first)But I can't take you to paying. \("\(trouble)".tidy.sentence).", .failed)
+        }
+    }
 
     /// A cart there needs a connected Zepto. Without one it says so and asks what you want, before anything begins.
     /// `nil`: nothing is left to do now.
@@ -816,6 +860,7 @@ public final class Phone {
             guard let all = try await ready(all, said, id) else { return }
             order = all.count == 1 ? all[0] : .several(all)
         }
+        if order.isAtZepto { atZeptoSince = .now }
         func did(_ did: Did) {
             if let undo = did.undo {
                 // Several steps are taken back together, the last one first.
@@ -913,11 +958,14 @@ public final class Phone {
         case .find(let finder, let what): await open(finder.link(what), finder.shown(what), or: "I couldn't open that", in: finder == .web ? "your browser" : finder.rawValue)
         case .buy(let what, let count):
             guard zepto.isConnected || gathered == nil else { throw PhoneTrouble("\(zepto.why), so nothing was added") }
-            if let done = try await fill(what, count, said, id) { came(done) }
+            guard let done = try await fill(what, count, said, id) else { return }
+            // In a list, paying is a step of its own.
+            guard gathered == nil, done.isDone else { return came(done) }
+            try await pay(id, after: done.words)
         case .basket(let wish):
             zepto.look()
             guard zepto.isConnected else { throw PhoneTrouble("\(zepto.why), and I can only see a cart there that I fill myself. Connect it in Settings, under Zepto") }
-            came(try await errand.look(wish))
+            if wish == .pay { try await pay(id) } else { came(try await errand.look(wish)) }
         case .missing(let question, let whole):
             if gathered != nil { throw PhoneTrouble("\(question) Please say that part again") }
             self.whole = whole
@@ -939,9 +987,15 @@ public final class Phone {
         func update() { if list.isLong { change(id) { $0.list = list.lines } } }
         gathered = (id, [])
         update()
+        var isFilled = !list.waiting.contains { $0.order.fillsCart }
         while let step = list.next(hasLeft: hasLeft) {
             if let gone = step.order.needs.first(where: { list.known[$0] == nil }) {
                 list.mark(step.number, .left, "It needs step \((list.lines.firstIndex { $0.id == gone } ?? 0) + 1)")
+                update()
+                continue
+            }
+            if step.order == .basket(.pay), !isFilled {
+                list.mark(step.number, .left, "Nothing new is in the cart")
                 update()
                 continue
             }
@@ -966,6 +1020,7 @@ public final class Phone {
             try Task.checkCancellation()
             let came = gathered?.all ?? [], isWrong = came.contains { $0.ending == .failed }, words = came.map(\.words).joined(separator: " ")
             list.came += came
+            if step.order.fillsCart, came.contains(where: { $0.ending == .done }) { isFilled = true }
             // Behind another app nothing opens, so it waits for your tap.
             let isWaiting = !isWrong && later?.line == step.number
             list.mark(step.number, isWrong ? .failed : isWaiting ? .waiting : .done, words)
@@ -1525,6 +1580,7 @@ public final class Phone {
         chose(nil)
         decided(false)
         zeptoCameBack()
+        next = nil
         leaveRest()
         (laterSaid, gathered, line) = (nil, nil, nil)
         if let last = turns.last, last.ending == .going {
