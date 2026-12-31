@@ -59,6 +59,7 @@ h1 { font-size: clamp(2.8rem, 5.4vw, 6.2rem); line-height: .95; letter-spacing: 
 @media (max-aspect-ratio: 21/20) {
   .words { top: clamp(74px, 10vh, 130px); width: auto; right: var(--side); transform: translateY(calc((1 - var(--words)) * -40px)); } h1 { font-size: clamp(2.5rem, min(11.5vw, 6.6vh), 5.4rem); } h1 br:first-of-type { display: none; }
   .lead { margin-top: .7rem; font-size: 1rem; line-height: 1.4; max-width: 34rem; } .opening .go { margin-top: .9rem; grid-auto-flow: column; justify-content: start; align-items: center; gap: .9rem; } .button { padding: .74rem 1.25rem; font-size: .98rem; }
+  .place { top: calc(var(--edge) - 48px); bottom: auto; width: auto; }
   .split .seam { left: 0; right: 0; bottom: auto; width: auto; top: calc(var(--edge) - 13px); height: 13px; background: linear-gradient(#0a0c11, #2f343f 14%, #20242d 50%, #12151b 88%, #07090d); box-shadow: 0 -20px 38px rgb(20 9 0 / .4), 0 22px 44px rgb(0 0 0 / .55); }
 }
 @media (prefers-reduced-motion: reduce) { .fresh, .comes { animation: none; } .button, .halt, .asks2 { transition: none !important; } }

@@ -44,7 +44,7 @@ function frame(time) {
   const step = Math.min(.05, (time - before) / 1000); before = time; const gone = page.cover >= 1; if (gone !== page.gone) { page.gone = gone; box.style.visibility = gone ? "hidden" : ""; } if (gone) return; clock.tick(step); share.step(step); show.split.step(); show.carry.step(); const soft = 1 - Math.exp(-step * 4);
   for (const i of [0, 1]) { const to = calm ? 0 : page.aim[i]; page.lean[i] += (to - page.lean[i]) * soft; if (Math.abs(to - page.lean[i]) < .002) page.lean[i] = to; }
   const { phase } = show.state; tone.setRGB(...(phase === "asks" ? tones.asks : phase === "done" ? tones.done : phase === "stopped" ? tones.stopped : themes.midnight.light)); light.lerp(tone, 1 - Math.exp(-step * 4)); if (Math.abs(light.r - tone.r) + Math.abs(light.b - tone.b) < .004) light.copy(tone);
-  const x = show.split.at, split = x * x * x * (x * (x * 6 - 15) + 10), carry = show.carry.at, place = star.draw(time, step), moves = deck.step(step, calm); put(box, "--words", (1 - smooth(clamp(split * 2.2))).toFixed(3));
+  const x = show.split.at, split = x * x * x * (x * (x * 6 - 15) + 10), carry = show.carry.at, place = star.draw(time, step), shape = `${split} ${share.at}`; if (shape !== page.shape) { page.shape = shape; deck.aim({ split, share: share.at, free, lean: [0, 0] }); } const moves = deck.step(step, calm); put(box, "--words", (1 - smooth(clamp(split * 2.2))).toFixed(3));
   const now = [split, carry, share.at, page.lean.map(v => v.toFixed(3)), light.getHexString(), stage.w, stage.h, stage.shade.desk > 0 || split && stage.shade.table > 0 || moves || place ? time : 0].join(); if (now !== key) {
     key = now; still = 0; const there = place && split > 0 && (stage.tall ? place.y : place.x) < stage.edge, room = there ? "table" : "desk", camera = place && stage.cameraOf(room);
     const points = stage.look({ split, carry, share: share.at, free, lean: page.lean, night: 1, light, star: place && { room, at: stage.under(place.x, place.y, camera.position.length() * (there ? .92 : .80), camera), much: place.much, light } }); stage.draw();
@@ -54,14 +54,14 @@ function frame(time) {
   const moving = still < .14; if (moving !== page.moving) { page.moving = moving; box.classList.toggle("moving", moving); } screen.draw(step); phone.draw(step); pill.draw(step);
 }
 let deck = null;
-function resize() { star.resize(); free[0] = slim() ? 64 : 76; free[1] = Math.round(box.clientHeight - $(".below").offsetTop) + 6; pill.fit(innerWidth); stage.resize(); share.want = shared(); deck.aim(want()); mark(); key = ""; }
+function resize() { star.resize(); free[0] = slim() ? 64 : 76; free[1] = Math.round(box.clientHeight - $(".below").offsetTop) + 6; pill.fit(innerWidth); stage.resize(); share.want = shared(); page.shape = ""; mark(); key = ""; }
 /// How much of the page the kitchen takes: more when the iPhone is busy, less when the Mac is.
-const shared = () => { const busy = (show.shared ?? .42) > .43; return stage.tall ? busy ? .60 : .40 : busy ? .45 : .385; }, want = () => ({ split: show.away ? 1 : 0, share: shared(), free, lean: [0, 0] });
+const shared = () => { const busy = (show.shared ?? .42) > .43; return stage.tall ? busy ? .60 : .40 : busy ? .45 : .385; };
 
 const load = src => new Promise((ok, no) => new THREE.TextureLoader().load(src, ok, undefined, no));
 async function start() {
   try { if (ask.has("flat")) throw 0; stage = new Stage($("#room"), box, { plaster: await load("assets/plaster.webp") }); } catch (error) { if (error) console.info("No 3D here:", error.message); stage = new Stage(null, box); document.documentElement.classList.add("flat"); }
-  deck = new Deck(stage, windows); const over = (l, x, y) => () => l.map ? l.map.to(x, y) : [innerWidth / 2, innerHeight / 2]; show = new Show({ clock, star, phone, screen, pill, deck, spots: { pill: pill.canvas, phone: over(lays.phone, P.W / 2, 40) } }); show.calm = calm; show.ears.push(watch); show.aims = () => { share.want = shared(); deck.aim(want()); };
+  deck = new Deck(stage, windows); const over = (l, x, y) => () => l.map ? l.map.to(x, y) : [innerWidth / 2, innerHeight / 2]; show = new Show({ clock, star, phone, screen, pill, deck, spots: { pill: pill.canvas, phone: over(lays.phone, P.W / 2, 40) } }); show.calm = calm; show.ears.push(watch); show.aims = () => { share.want = shared(); }; deck.aim({ split: 0, share: .42, free, lean: [0, 0] });
   stage.look({ split: 0, carry: 0, share: .42, free, lean: [0, 0], night: 1, light }); show.tell({}); pill.paused(false); addEventListener("resize", resize); resize(); new ResizeObserver(resize).observe($(".below")); document.documentElement.classList.add("lit"); window.friday = { page, clock, show, star, stage, deck, phone, screen, pill, acts };
   // The kitchen is made ready while you read, so that the first step into it does not stop.
   setTimeout(() => stage.ready(), 500); const first = +(ask.get("task") ?? 1) - 1; if (calm) { show.start(first, 7).then(() => {}); show.pause(true); } else setTimeout(() => show.start(first), 900);

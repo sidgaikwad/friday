@@ -26,8 +26,11 @@ export class Deck {
   ask(el) { if (!el) { this.asks?.float.to({ ...this.asks.float.want, a: 0, s: this.asks.float.want.s * .94 }, { soft: .24 }); if (this.asks) this.asks.off = true; return; } if (!this.asks) { this.asks = { slot: "M", card: { w: 400, h: 0 }, float: new Float(el, 400, 0) }; this.layer.append(el); } this.asks.float.size(400, 0); this.asks.card.h = this.asks.float.h; this.asks.off = false; const p = this.pose(this.asks, 1); this.asks.float.set({ ...p, s: p.s * .94, a: 0 }).to(p, { soft: .34 }); }
   /// Makes room for the iPhone on its way. 2: for the whole left side.
   clear(on) { this.cleared = on; this.go(.34); }
-  aim(target) { this.target = target; this.plan = this.stage.aim(target, false); this.go(1.0); }
-  go(soft) { if (!this.plan) return; for (const one of this.all.values()) one.float.to(this.pose(one, one.key === this.now ? 1 : this.stage.tall && one.key === this.before ? .5 : 0), { soft }); if (this.asks && !this.asks.off) this.asks.float.to(this.pose(this.asks, 1), { soft }); }
+  state(one) { return one === this.asks || one.key === this.now ? 1 : this.stage.tall && one.key === this.before ? .5 : 0; }
+  /// The camera moves: every window keeps its place on the page, and whatever it was doing goes on.
+  aim(target) { this.target = target; this.plan = this.stage.aim(target, false); for (const one of this.all.values()) this.carry(one); if (this.asks) this.carry(this.asks); }
+  carry(one) { const { float } = one, p = this.pose(one, this.state(one)); for (const k of ["x", "y", "z", "s"]) { float.now[k] += p[k] - float.want[k]; float.want[k] = p[k]; if (float.next) float.next[k] = p[k]; } float.moves = true; }
+  go(soft) { if (!this.plan) return; for (const one of this.all.values()) one.float.to(this.pose(one, this.state(one)), { soft }); if (this.asks && !this.asks.off) this.asks.float.to(this.pose(this.asks, 1), { soft }); }
   step(dt, calm) { let moves = false; for (const one of this.each()) moves = one.float.step(dt, calm) || moves; if (this.old) this.old = this.old.filter(o => !o.gone); return moves; }
   lay() { for (const one of this.each()) one.float.lay(this.stage); }
   *each() { yield* this.all.values(); if (this.asks) yield this.asks; if (this.old) yield* this.old; }
