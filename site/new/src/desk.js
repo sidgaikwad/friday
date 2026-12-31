@@ -37,7 +37,7 @@ export async function open(page) {
   // MARK: Every frame
   let key = "", still = 0, needs = 360; const now = { split: 0, share: share.at }, light = [...themes.midnight.light], state = {}; let tint = 0;
   function frame(time, step) {
-    clock.tick(step); share.step(step); near.want = stage.low && show.away && show.state.phase === "asks" ? 1 : 0; if (near.want && near.at < .02) needs = Math.max(300, (show.state.sheet ? 440 : phone.card.offsetHeight + 24) + 22); near.step(step); show.split.step(); show.carry.step(); const { free } = page;
+    clock.tick(step); share.step(step); near.want = (stage.low || stage.tall) && show.away && show.state.phase === "asks" ? 1 : 0; if (near.want && near.at < .02) needs = Math.max(300, (show.state.sheet ? 440 : phone.card.offsetHeight + 24) + 22); near.step(step); show.split.step(); show.carry.step(); const { free } = page;
     // What Friday says, the light of its screens says too: amber for a question, green for done.
     const { phase } = show.state, tone = phase === "asks" ? tones.asks : phase === "done" ? tones.done : phase === "stopped" ? tones.stopped : null, soft = 1 - Math.exp(-step * 4); if (tone) for (const i of [0, 1, 2]) light[i] += (tone[i] - light[i]) * (tint < .02 ? 1 : soft); tint += ((tone ? 1 : 0) - tint) * soft; if (!tone && tint < .004) tint = 0;
     const x = show.split.at, split = x * x * x * (x * (x * 6 - 15) + 10), carry = show.carry.at, solo = stage.solo, shape = `${split} ${share.at} ${free} ${solo} ${near.at}`; star.draw(time, step); if (shape !== state.shape) { state.shape = shape; deck.aim({ split, share: share.at, free, near: near.at, needs, lean: [0, 0] }); } const moves = deck.step(step, calm); put(box, "--words", (1 - smooth(clamp(split * 2.2))).toFixed(3));
