@@ -16,7 +16,7 @@ places = {}
 full = lens(src + "/desk-full.png", 2); D = full.shape[1] / (desk["box"][0] + desk["box"][1]); left, right, up, down = desk["box"]
 ex, ey = round((1.25 + left) * D), round((-2.6 + up) * D); p, s = without(src + "/desk-full.png", src + "/desk-empty.png", ex, ey); empty = lens(p, 2)[s]; os.remove(p); (y0, y1, x0, x1), m = patch(full[s], empty, int(D)); save(np.concatenate([empty[y0:y1, x0:x1], m], 2), "stand", 76, round((x1 - x0) * .8), 70); stand = [(ex + x0) / D - left, (ey + y0) / D - up, (x1 - x0) / D, (y1 - y0) / D]
 screen(full, P(desk["mac"], desk["box"], D), "screen-mac.png", *MAC, .35); screen(full, P(desk["phone"], desk["box"], D), "screen-phone.png", *PHONE, .3)
-crops = {"desk": (8.6, 4.7, 7.7, 3.6), "desk-tall": (6.3, 7.4, 7.5, 6.3)}
+crops = {"desk": (8.6, 6.0, 7.7, 3.6), "desk-tall": (6.3, 7.4, 7.5, 6.3)}
 for name, (l, r, u, d) in crops.items():
     a = full[round((up - u) * D):round((up + d) * D), round((left - l) * D):round((left + r) * D)]
     for suffix, dots, q in (("-2", D if name == "desk" else 230, 78), ("-1", 160, 80), ("-0", 24, 50)): save(a, name + suffix, q, round((l + r) * dots))
