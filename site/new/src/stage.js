@@ -48,8 +48,8 @@ export class Stage {
   }
   /// Where the things on the desk stand: closer together on a tall page.
   settle() {
-    const t = this.tall, p = t ? [-2.16, .70, .28] : [-2.28, .62, .30], lean = .235; this.stand.position.set(p[0], 0, p[1]); this.stand.rotation.y = p[2]; this.home.rotation.set(-lean, p[2], 0); this.home.position.set(p[0], .985, p[1]);
-    if (this.papers) { this.papers.position.set(t ? 1.55 : 2.62, 0, t ? 1.95 : 1.02); this.papers.rotation.y = t ? -.36 : -.40; } this.home.updateMatrixWorld(); this.lies.updateMatrixWorld();
+    const t = this.tall, p = t ? [2.16, .70, -.28] : [2.28, .62, -.30], lean = .235; this.stand.position.set(p[0], 0, p[1]); this.stand.rotation.y = p[2]; this.home.rotation.set(-lean, p[2], 0); this.home.position.set(p[0], .985, p[1]);
+    if (this.papers) { this.papers.position.set(t ? -1.55 : -2.62, 0, t ? 1.95 : 1.02); this.papers.rotation.y = t ? .30 : .34; } this.home.updateMatrixWorld(); this.lies.updateMatrixWorld();
   }
   /// Makes the other room ready to be drawn, without showing it.
   async ready() { const { renderer, table } = this; if (!renderer) return; this.aim({ split: 1, share: .42, lean: [0, 0], free: [76, 150] }); table.scene.updateMatrixWorld(); await renderer.compileAsync(table.scene, table.camera); const small = new THREE.WebGLRenderTarget(16, 16); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(small); renderer.render(table.scene, table.camera); renderer.setRenderTarget(null); small.dispose(); this.shade = { desk: 2, table: 2 }; this.box.dispatchEvent(new Event("again")); }
@@ -58,7 +58,7 @@ export class Stage {
   /// Points the two cameras. `u`: how many points of the page one unit takes.
   aim(s, now = true) {
     const p = plan(this.w, this.h, s), { w, h } = this, lean = now ? s.lean : [0, 0], set = (c, to, { x, y, u }, swing, rise) => { const long = h / (2 * u * tan); c.position.set(to.x + long * Math.sin(swing) * Math.cos(rise), to.y + long * Math.sin(rise), to.z + long * Math.cos(swing) * Math.cos(rise)); c.lookAt(to); c.aspect = w / h; c.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h); c.updateProjectionMatrix(); c.updateMatrixWorld(); };
-    set(now ? this.camera : this.still.desk, screen, p.desk, lean[0] * .062 - .035 * s.split, .185 + lean[1] * .018);
+    set(now ? this.camera : this.still.desk, screen, p.desk, lean[0] * .062 + .035 * s.split, .185 + lean[1] * .018);
     if (s.split > 0 || !now) set(now ? this.table.camera : this.still.table, plate, { ...p.table, u: p.table.u * lerp(.80, 1, smooth(s.split)) }, lean[0] * .05 - .05, (this.tall ? 1.28 : 1.17) + lean[1] * .03);
     return p;
   }
@@ -78,13 +78,13 @@ export class Stage {
     const g = this.phone.group; if (t <= 0 || t >= 1) { const o = t <= 0 ? this.home : this.lies; g.position.copy(o.position); g.quaternion.copy(o.quaternion); return; }
     const seen = (o, c) => { const v = o.position.clone().applyMatrix4(c.matrixWorldInverse), q = c.quaternion.clone().invert().multiply(o.quaternion), at = o.position.clone().project(c); return { x: (at.x + 1) / 2 * this.w, y: (1 - at.y) / 2 * this.h, k: 1 / -v.z, q }; };
     const a = seen(this.home, this.camera), b = seen(this.lies, this.table.camera), up = smooth(part(t, 0, .22)) * (1 - slow(part(t, .55, 1))), go = slow(part(t, .06, .97)), arc = Math.sin(Math.PI * go), near = lerp(a.k, b.k, go) * (1 + .10 * up + .20 * arc), c = room === "desk" ? this.camera : this.table.camera;
-    const x = lerp(a.x, b.x, go), y = lerp(a.y, b.y, go) - this.h * (.035 * up + .055 * arc), q = a.q.clone().slerp(b.q, go), more = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.20 * up - .12 * arc, .42 * arc, -.10 * up + .16 * arc)); g.position.copy(this.under(x, y, 1 / near, c)); g.quaternion.copy(c.quaternion).multiply(more).multiply(q);
+    const x = lerp(a.x, b.x, go), y = lerp(a.y, b.y, go) - this.h * (.035 * up + .055 * arc), q = a.q.clone().slerp(b.q, go), more = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.20 * up - .12 * arc, -.42 * arc, .10 * up - .16 * arc)); g.position.copy(this.under(x, y, 1 / near, c)); g.quaternion.copy(c.quaternion).multiply(more).multiply(q);
   }
   draw() {
-    const { renderer, split, w, h, tall } = this; if (!renderer) return; const edge = Math.round(this.edge), both = split > 0 && edge > 0;
+    const { renderer, split, w, h, tall } = this; if (!renderer) return; const edge = Math.round(this.edge), both = split > 0 && (tall ? edge > 0 : edge < w);
     const show = (scene, camera, room, x, y, wide, high) => { if (this.shade[room] > 0) { renderer.shadowMap.needsUpdate = true; this.shade[room]--; } if (both) { renderer.setScissorTest(true); renderer.setScissor(x, h - y - high, wide, high); } renderer.clear(); renderer.render(scene, camera); if (both) renderer.setScissorTest(false); };
-    this.veil.colorWrite = true; this.desk.reflect(renderer, this.scene, this.camera, [this.desk.mesh]); this.veil.colorWrite = false; tall ? show(this.scene, this.camera, "desk", 0, edge, w, h - edge) : show(this.scene, this.camera, "desk", edge, 0, w - edge, h);
-    if (both) tall ? show(this.table.scene, this.table.camera, "table", 0, 0, w, edge) : show(this.table.scene, this.table.camera, "table", 0, 0, edge, h);
+    this.veil.colorWrite = true; this.desk.reflect(renderer, this.scene, this.camera, [this.desk.mesh]); this.veil.colorWrite = false; tall ? show(this.scene, this.camera, "desk", 0, edge, w, h - edge) : show(this.scene, this.camera, "desk", 0, 0, both ? edge : w, h);
+    if (both) tall ? show(this.table.scene, this.table.camera, "table", 0, 0, w, edge) : show(this.table.scene, this.table.camera, "table", edge, 0, w - edge, h);
     if (this.carry > 0 && this.carry < 1) { const table = this.room === "table", scene = table ? this.table.scene : this.scene, camera = table ? this.table.camera : this.camera; scene.background = null; camera.layers.set(1); renderer.clearDepth(); renderer.render(scene, camera); camera.layers.set(0); scene.background = table ? this.dusk : this.dark; }
   }
 

@@ -25,7 +25,7 @@ function resize(now) {
   if (now) page.free = [...page.need]; if (!page.desk) lay(); mark(); page.desk?.resize(); page.steps?.resize(calm);
 }
 /// The first picture was taken on a page of this size. It is laid so that its Mac stands where the real one will be.
-const stills = { wide: [1600, 1000, [76, 104, 0]], tall: [652, 1000, [64, 262, 400]] };
+const stills = { wide: [1700, 1100, [126, 154, 0]], tall: [652, 1000, [64, 262, 400]] };
 function lay() { const [w, h, free] = stills[page.tall ? "tall" : "wide"], a = plan(w, h, { split: 0, share: .4, free }).desk, b = plan(page.w, page.h, { split: 0, share: .4, free: page.need }).desk, k = Math.max(b.u / a.u, page.w / w, page.h / h), at = (from, to, size, room) => clamp(to - from * k, room - size * k, 0).toFixed(1) + "px"; box.style.setProperty("--still", `${at(a.x, b.x, w, page.w)} ${at(a.y, b.y, h, page.h)} / ${(w * k).toFixed(1)}px auto`); }
 let before = performance.now();
 function frame(time) {
