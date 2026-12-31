@@ -1147,3 +1147,43 @@ private let trip = """
     one.phone.letGoOfStar(after: 0.05)
     await one.until { one.phone.glance == nil }
 }
+
+@Test @MainActor func itRemembersTheAppYouWereIn() async {
+    let one = Stage()
+    _ = await one.say("search for lassi")
+    #expect(one.hands.opened.last?.contains("zepto") == false)
+    _ = await one.say("open Zepto")
+    _ = await one.say("search for lassi")
+    #expect(one.hands.opened.last == "https://www.zepto.com/search?query=lassi")
+    // Friday was closed in between.
+    let new = Phone(hands: one.hands, ears: one.ears, mouth: one.mouth, store: PhoneStore(one.folder), vault: .empty)
+    new.say("now search for oat milk")
+    await one.until { !new.isBusy }
+    #expect(one.hands.opened.last == "https://www.zepto.com/search?query=oat%20milk")
+    // What is clear by itself stays what it is, and another app takes over.
+    _ = await one.say("search for cats on YouTube")
+    #expect(one.hands.opened.last?.contains("youtube") == true)
+    _ = await one.say("search for dogs")
+    #expect(one.hands.opened.last?.contains("youtube") == true)
+    _ = await one.say("open WhatsApp")
+    _ = await one.say("search for dogs")
+    #expect(one.hands.opened.last?.contains("youtube") == false)
+    _ = await one.say("open Zepto")
+    one.phone.clear()
+    _ = await one.say("search for dogs")
+    #expect(one.hands.opened.last?.contains("zepto") == false)
+}
+
+@Test @MainActor func itRemembersTheTalkAfterItWasClosed() async {
+    let brain = PlanBrain([#"{"do":[],"say":"Lassi is a drink of yoghurt."}"#, #"{"do":[],"say":"From Punjab."}"#, #"{"do":[],"say":"Hm?"}"#])
+    let one = Stage(plans: brain)
+    _ = await one.say("what is lassi")
+    let new = Phone(hands: one.hands, ears: one.ears, mouth: one.mouth, store: PhoneStore(one.folder), vault: .empty) { @Sendable _ in brain }
+    new.say("where does it come from")
+    await one.until { !new.isBusy }
+    #expect(brain.asked[1].contains("what is lassi") && brain.asked[1].contains("a drink of yoghurt"))
+    new.clear()
+    new.say("and who drinks it")
+    await one.until { !new.isBusy }
+    #expect(!brain.asked[2].contains("lassi"), "a new talk begins from nothing")
+}

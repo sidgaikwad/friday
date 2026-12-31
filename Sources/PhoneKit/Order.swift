@@ -189,6 +189,18 @@ public enum Order: Equatable, Sendable {
         return nil
     }
 
+    /// "Search for lassi", a moment after "open Zepto": the same with the place in it, so that it isn't looked for on the web. `nil`: it means something else.
+    static func said(_ said: String, in place: Finder) -> String? {
+        let text = cleaned(opening(said.replacing("’", with: "'"))), start = #"^(?:(?:and|now|then|so|also|okay|ok|please|i want to|i want you to|let's|can you|could you),? )*"#, end = #"(?: (?:there|in it|in there|on it|in the app|in that app))?[.!?]*$"#
+        guard place != .web, text.first(#"\b(?:youtube|spotify|google|amazon|zepto|app store|maps|web|internet|online|safari|chrome|whatsapp|mac|near me|nearby)\b"#) == nil else { return nil }
+        let isNothing = #"^(?:it|this|that|them|these|those|one|something|anything|out|my|me|a way|the way)\b"#
+        func what(_ pattern: String) -> String? { text.first(start + pattern + end)?.parts[1]?.tidy }
+        if let what = what(#"(?:search(?: for| up)?|look(?: up| for)|find(?: me)?|show me) (.+?)"#), what.first(isNothing) == nil { return "search \(place.rawValue) for \(what)" }
+        if place == .spotify, let what = what(#"(?:play|put on)(?: me)? (.+?)"#), what.first(isNothing) == nil { return "search Spotify for \(what)" }
+        guard [.zepto, .amazon].contains(place), let what = what(#"(?:add|order|buy|get(?: me)?|put) (.+?)(?: (?:to|in|into) (?:my |the )?(?:cart|cut|card|kart|basket|bag))?"#), what.first(isNothing) == nil, what.first(#"\b(?:reminder|calendar|alarm|timer|list|note|event|appointment|contact)s?\b| to (?:my|the) "#) == nil else { return nil }
+        return place == .zepto ? "add \(what) to my Zepto cart" : "search Amazon for \(what)"
+    }
+
     /// "Add a can of Monster to my Zepto cart". No app can fill that cart, so it is a search there, one for each thing.
     private static func readZepto(_ said: String) -> Order? {
         let text = cleaned(said), shop = #"(?:the |my )?zepto(?: app)?"#

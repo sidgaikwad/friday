@@ -157,3 +157,12 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     if case .find = read("add milk to my list and eggs to my Zepto cart") { Issue.record("the list was meant too") }
     #expect(read("add milk to my shopping list") == .remind("Milk", nil) && read("remind me to order milk from Zepto") == .remind("Order milk from Zepto", nil))
 }
+
+@Test func afterAnAppItMeansThatApp() {
+    let zepto = [("search for lassi", "search Zepto for lassi"), ("Now search for Amul lassi there.", "search Zepto for Amul lassi"), ("find me oat milk", "search Zepto for oat milk"), ("add lassi", "add lassi to my Zepto cart"), ("add two packets of milk to my cart", "add two packets of milk to my Zepto cart"), ("order a Monster Pipeline Punch", "add a Monster Pipeline Punch to my Zepto cart"), ("get me bread", "add bread to my Zepto cart")]
+    for (said, whole) in zepto { #expect(Order.said(said, in: .zepto) == whole, "\(said)") }
+    #expect(Order.said("play Arijit Singh", in: .spotify) == "search Spotify for Arijit Singh" && Order.said("search for biryani recipe", in: .youTube) == "search YouTube for biryani recipe")
+    // Clear by themselves, or about nothing it could look for.
+    for said in ["search the web for lassi", "search for lassi on Amazon", "search for cafes near me", "find my phone", "find out why the sky is blue", "add it", "what is lassi", "open WhatsApp", "add milk to my shopping list", "add a reminder for tomorrow", "show me my reminders"] { #expect(Order.said(said, in: .zepto) == nil, "\(said)") }
+    #expect(Order.said("add lassi", in: .youTube) == nil && Order.said("search for lassi", in: .web) == nil)
+}

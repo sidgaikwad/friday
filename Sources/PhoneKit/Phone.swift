@@ -159,6 +159,9 @@ public final class Phone {
     /// Another app to open, once you are back.
     @ObservationIgnored private var later: (link: String, app: String, date: Date, line: Int?)?
     @ObservationIgnored private var lastMessage: (who: String?, what: String, date: Date)?
+    /// Where you were last, so that "search for lassi" after "open Zepto" is looked for there. It is kept, because iOS ends Friday soon after you leave it.
+    struct Lately: Codable { var place: String?, date = Date.distantPast, fresh = Date.distantPast }
+    @ObservationIgnored private var lately = Lately()
     /// Whom "him" and "her" mean.
     @ObservationIgnored private var lastPerson: (name: String, number: String)?
     /// What one tap on the star does now, such as "Tap to open WhatsApp". No names and none of your words: it may stand on the Lock Screen.
@@ -228,6 +231,7 @@ public final class Phone {
         store.openEarly()
         history = store.read([Turn].self, "history.json") ?? []
         spending = store.read([PhoneSpent].self, "spending.json") ?? []
+        lately = store.read(Lately.self, "lately.json") ?? Lately()
         plan = store.read(PlanUse.self, "plan.json")
         keys = Set(Self.companies.map(\.0).filter { vault.read($0) != nil })
         pairing = vault.read("mac-pairing").flatMap(Pairing.init(code:))
@@ -238,7 +242,7 @@ public final class Phone {
         startedLocked = hands.isLocked
     }
 
-    private static let files = [PhoneStore.choices, "history.json", "spending.json", "plan.json", PhoneStore.voice]
+    private static let files = [PhoneStore.choices, "history.json", "spending.json", "plan.json", "lately.json", PhoneStore.voice]
     /// What couldn't be read, because Friday was started while the iPhone was locked. Until it is read, nothing may be written over it.
     @ObservationIgnored private var shut: Set<String> = []
     /// The Keychain was locked then too.
@@ -255,6 +259,7 @@ public final class Phone {
         if now(PhoneStore.choices), let kept = store.read(PhoneSettings.self, PhoneStore.choices) { settings = kept; store.openEarly() }
         if now(PhoneStore.voice) { mine = store.read([Float].self, PhoneStore.voice); knowsMyVoice = mine != nil }
         if now("plan.json"), plan == nil { plan = store.read(PlanUse.self, "plan.json") }
+        if now("lately.json"), lately.place == nil, let kept = store.read(Lately.self, "lately.json") { lately = kept }
         // What came while it was locked goes after what was there.
         if now("history.json"), let kept = store.read([Turn].self, "history.json") { history = Array((kept + history).suffix(200)); keep(history, "history.json") }
         if now("spending.json"), let kept = store.read([PhoneSpent].self, "spending.json") {
@@ -734,7 +739,7 @@ public final class Phone {
         show(.thinking(said))
         work = Task {
             do {
-                if let picture { try await look(said, picture.png, words: picture.words, id) } else { try await perform(order ?? elsewhere(said) ?? Order.read(said, usual: usual), said, id) }
+                if let picture { try await look(said, picture.png, words: picture.words, id) } else { try await perform(order ?? elsewhere(said) ?? there(said) ?? Order.read(said, usual: usual), said, id) }
             } catch is CancellationError {} catch { end(id, Self.plain(error), .failed) }
             // Stopped: what is here now may belong to what you said next.
             guard !Task.isCancelled else { return }
@@ -751,6 +756,32 @@ public final class Phone {
         // You said it once, so the next one goes there too.
         if app != .mail { settings.messenger = app.rawValue }
         return .message(app, to: last.who, last.what)
+    }
+
+    /// What you want in the app you were in a moment ago.
+    private func there(_ said: String) -> Order? {
+        guard lately.date.timeIntervalSinceNow > -600, let place = Order.Finder.named(lately.place), let whole = Order.said(said, in: place) else { return nil }
+        // Only what would go to the web, to an AI or to another player. "Find my reminders" is clear by itself.
+        switch Order.read(said, usual: usual) {
+        case .site, .ask, .find(.web, _), .find(.youTube, _): break
+        default: return nil
+        }
+        let order = Order.read(whole, usual: usual)
+        if case .ask = order { return nil }
+        return order
+    }
+
+    /// The app that comes up now, if it can be searched.
+    private func isIn(_ place: String?) {
+        (lately.place, lately.date) = (Order.Finder.named(place).flatMap { $0 == .web ? nil : $0.rawValue }, .now)
+        if settings.keepsHistory { keep(lately, "lately.json") }
+    }
+
+    /// What was said before, also before Friday was closed. "New talk" begins from nothing.
+    private var earlier: [Turn] {
+        let here = Set(turns.map(\.id)), since = max(lately.fresh, .now.addingTimeInterval(-1800))
+        // Whoever holds your locked iPhone gets no answers about it.
+        return (hands.isLocked ? [] : history.filter { !here.contains($0.id) && $0.date > since }) + turns.dropLast()
     }
 
     /// Our own troubles are written for you. The system's are not.
@@ -803,6 +834,7 @@ public final class Phone {
             return found
         }
         func open(_ link: String, _ words: String, or trouble: String, in app: String) async {
+            isIn(app)
             guard hands.isInFront else {
                 later = (link, app, .now, line?.id)
                 return end(id, await offer("Tap to open \(app)", note: "Tap to go on in \(app)", "go on in \(app)", or: "\(app) only opens from the front. Open me, and I'll go on."), .answered)
@@ -1047,7 +1079,7 @@ public final class Phone {
             if question.first(#"\b(weather|forecast|temperature|rain)"#) != nil, let weather = PhoneApp.named("weather") { return try await perform(.open(weather), question, id) }
             return try await perform(.find(.web, question.tidy), question, id)
         }
-        let before = Array(turns.dropLast().suffix(6).filter { [.answered, .done].contains($0.ending) && !$0.said.isEmpty || $0.id == left?.turn }.map { Planner.Exchange(question: $0.said, answer: $0.id == left?.turn ? left?.question ?? "" : $0.answer) })
+        let before = Array(earlier.suffix(6).filter { [.answered, .done].contains($0.ending) && !$0.said.isEmpty || $0.id == left?.turn }.map { Planner.Exchange(question: $0.said, answer: $0.id == left?.turn ? left?.question ?? "" : $0.answer) })
         // A locked iPhone gets answers, but nothing is started.
         var isPlan = !hands.isLocked
         let sent = hands.isLocked ? PhoneTalk.prompt(question, before: before, isSmall: false) : PhonePlan.prompt(question, before: before, hasMac: pairing != nil, usual: usual)
@@ -1457,7 +1489,14 @@ public final class Phone {
     }
 
     /// A clean screen. What you did stays in History.
-    public func clear() { guard work == nil else { return }; if !isFromMac { stop() }; turns = []; (undoing, canUndo) = (nil, nil) }
+    public func clear() {
+        guard work == nil else { return }
+        if !isFromMac { stop() }
+        turns = []
+        (undoing, canUndo) = (nil, nil)
+        lately = Lately(fresh: .now)
+        if settings.keepsHistory { keep(lately, "lately.json") }
+    }
     public func openLink(_ url: URL) { Task { _ = await hands.open(url) } }
     public func forgetHistory() { history = []; keep(history, "history.json") }
     public func forget(_ id: UUID) { history.removeAll { $0.id == id }; keep(history, "history.json") }
