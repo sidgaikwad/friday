@@ -1054,6 +1054,7 @@ private let trip = """
 @Test(.timeLimit(.minutes(1))) @MainActor func anIPhoneThatComesLateIsStillAsked() async throws {
     let one = Stage(), desk = Desk()
     one.phone.macPort = try await desk.open()
+    one.phone.again = 0.1
     defer { desk.close() }
     // Nobody is there: the Mac asks as it always did.
     let send = desk.send()
@@ -1063,7 +1064,7 @@ private let trip = """
     desk.hangUp()
     await one.until { one.phone.agreeing == nil }
     #expect(one.phone.star == .hidden && desk.questions.waitsForYes)
-    one.phone.callMac()
+    // It calls again by itself.
     await one.until { one.phone.agreeing != nil }
     one.phone.agree(true)
     #expect(await send.value)

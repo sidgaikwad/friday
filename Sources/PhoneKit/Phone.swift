@@ -1119,8 +1119,24 @@ public final class Phone {
         if settings.brain == "mac" { settings.brain = "apple" }
     }
 
-    /// When the app comes to the front, so that the first request doesn't wait.
-    public func callMac() { if pairing != nil, call == nil, mac != .calling { Task { _ = try? await macLine() } } }
+    /// The line is open whenever it can be: then the first request doesn't wait, and a question from the Mac gets here. Away from home it tries less and less often.
+    public func callMac() {
+        guard pairing != nil, call == nil else { return }
+        calling?.cancel()
+        calling = Task {
+            var pause = again
+            while !Task.isCancelled, call == nil, pairing != nil, hands.isInFront || awake != nil {
+                // A try that has begun ends by itself, also when a new round of them starts.
+                if mac != .calling { _ = await Task { try? await macLine() }.value }
+                guard !Task.isCancelled, call == nil else { return }
+                try? await Task.sleep(for: .seconds(pause))
+                pause = min(300, pause * 2)
+            }
+        }
+    }
+    @ObservationIgnored private var calling: Task<Void, Never>?
+    /// How long until it tries again, the first time.
+    @ObservationIgnored var again = 5.0
     /// The iPhone stops the app soon after you leave it. A task on the Mac then goes on there.
     public func hangUp() { if onMac == nil { macIsGone(); call?.close(); call = nil; if pairing != nil { mac = .away } } }
 
@@ -1146,6 +1162,7 @@ public final class Phone {
                 call = nil
                 mac = self.pairing == nil ? .none : .away
                 macIsGone()
+                callMac()
                 if let onMac { end(onMac.turn, "I lost your Mac on the way. Please look there how far it got", .failed); letGo() }
             }
             return line
