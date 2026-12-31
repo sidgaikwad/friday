@@ -116,6 +116,7 @@ public struct AppTile: View {
         case "Spotify": tile("music.note", 0x2A2A2C, 0x0E0E0F, 0x35E06B)
         case "Music": tile("music.note", 0xFF6378, 0xF32B48)
         case "App Store": tile("bag.fill", 0x3FB4FF, 0x1070EE)
+        case "Zepto": tile("cart.fill", 0x9B5CFF, 0x5A1FC4)
         case "Amazon": tile("cart.fill", 0xFFC46B, 0xF09A1F, 0x3A2400)
         case "Shortcuts": tile("square.stack.3d.up.fill", 0xF25BA8, 0x5B5BF0)
         case "Settings", "System Settings": tile("gearshape.fill", 0xA5ABB8, 0x666D7B)
