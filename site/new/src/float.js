@@ -6,7 +6,7 @@ const all = ["x", "y", "z", "rx", "ry", "rz", "s", "t", "a", "d"], still = { x: 
 const turn = new THREE.Euler(0, 0, 0, "YXZ"), whole = new THREE.Quaternion();
 
 export class Float {
-  constructor(el, w, h, { room = "mac", mesh = null } = {}) { this.el = el; this.w = w; this.h = h; this.room = room; this.mesh = mesh; this.now = { ...still }; this.want = { ...still }; this.speed = Object.fromEntries(all.map(k => [k, 0])); this.soft = .5; this.wait = 0; this.moves = true; el.classList.add("float"); this.size(w, h); }
+  constructor(el, w, h, { room = "desk", mesh = null } = {}) { this.el = el; this.w = w; this.h = h; this.room = room; this.mesh = mesh; this.now = { ...still }; this.want = { ...still }; this.speed = Object.fromEntries(all.map(k => [k, 0])); this.soft = .5; this.wait = 0; this.moves = true; el.classList.add("float"); this.size(w, h); }
   size(w, h) { this.w = w; this.h = h; this.el.style.width = w + "px"; this.el.style.height = h ? h + "px" : "auto"; if (!h) this.h = this.el.offsetHeight; this.moves = true; }
   set(pose) { Object.assign(this.now, still, pose); Object.assign(this.want, this.now); for (const k of all) this.speed[k] = 0; this.moves = true; return this; }
   /// `soft`: about how many seconds it takes. `wait`: when it starts. `then` is called when it is there.
