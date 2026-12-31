@@ -38,6 +38,7 @@ struct Home: View {
         .onTapGesture { typing = false }
         .onChange(of: phone.turns.last?.id) { isPutAway = false }
         .onChange(of: phone.isListening) { if phone.isListening { isPutAway = false } }
+        .modifier(ConnectsZepto(phone: phone))
         .onChange(of: macWaits) { if macWaits { (kept, draft) = (draft, "") } else { if draft.isEmpty { draft = kept }; kept = "" } }
         .animation(calm ? nil : .spring(duration: 0.45, bounce: 0), value: phone.turns.isEmpty)
         .animation(calm ? nil : .spring(duration: 0.35, bounce: 0), value: phone.agreeing)
@@ -166,6 +167,7 @@ struct Home: View {
                             ForEach(one.choices, id: \.self) { words in Button { phone.say(words) } label: { Text(words).font(.body.weight(.medium)).lineLimit(1).padding(.horizontal, 16).frame(minHeight: 44).contentShape(.capsule) }.buttonStyle(Pressed()).glassy(.capsule) }
                         }
                     }
+                    if !phone.choices.isEmpty { Picks(all: phone.choices) { phone.pick($0) }.transition(.move(edge: .bottom).combined(with: .opacity)) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 22)
             }
@@ -295,7 +297,7 @@ struct Agree: View {
                 Spacer(minLength: 0)
                 if ask.ears == .open || ask.ears == .notYou { VoiceBars(voice: voice, tone: theme.warn, calm: calm) }
             }
-            if !ask.message.isEmpty { ScrollView { Text(ask.message).font(.body).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 150).fixedSize(horizontal: false, vertical: true) }
+            if !ask.message.isEmpty { ScrollView { Text(ask.message).font(.body).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 210).fixedSize(horizontal: false, vertical: true) }
             if let hint = ask.hint { Text(hint).font(.footnote.weight(.medium)).foregroundStyle(theme.warn).contentTransition(.opacity) }
             HStack(spacing: 10) {
                 Button { answer(false) } label: {
@@ -318,6 +320,34 @@ struct Agree: View {
         .padding(.horizontal, 14)
         .animation(calm ? nil : .spring(duration: 0.35, bounce: 0), value: ask)
         .onChange(of: isSoon) { left = 1; if isSoon { withAnimation(.linear(duration: Ask.moment)) { left = 0 } } }
+    }
+}
+
+/// Too long for small buttons, such as what a shop has. The numbers are for saying them.
+struct Picks: View {
+    @Environment(\.theme) private var theme
+    let all: [String]
+    /// `nil`: none of them.
+    let pick: (Int?) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                ForEach(Array(all.enumerated()), id: \.offset) { place, words in
+                    Button { pick(place) } label: {
+                        HStack(spacing: 12) {
+                            Text("\(place + 1)").font(.footnote.weight(.bold).monospacedDigit()).foregroundStyle(theme.onGlow).frame(width: 26, height: 26).background(theme.warn, in: .circle)
+                            Text(words).font(.body.weight(.medium)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 52).contentShape(.rect(cornerRadius: 20))
+                    }
+                    .buttonStyle(Pressed()).glassy(.rect(cornerRadius: 20, style: .continuous))
+                    .accessibilityLabel("\(place + 1): \(words)")
+                }
+                Button { pick(nil) } label: { Text("None of these").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }.buttonStyle(Pressed()).foregroundStyle(theme.quiet)
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize).frame(maxHeight: 330).fixedSize(horizontal: false, vertical: true)
     }
 }
 

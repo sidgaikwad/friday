@@ -100,8 +100,17 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
   - Simulator (iPhone 13, iOS 26.5), once each, with a stand-in for the Mac that uses the same line and the same questions: "Send" pressed on the iPhone counted. Answered on the Mac, the iPhone said so and closed the question. With no answer, both left it. Friday left and opened again in time: the question was back. Over another app the pill came up, and **Send** there counted. For that one, silence was played in place of the microphone
   - The Mac app itself, without an iPhone: 10 of 10 ways to answer went as they should
   - Not tried: a real iPhone, the real Mac app together with an iPhone, a whole task, the Dynamic Island, and the note. That a locked iPhone hides the words is only proven by a test, because the simulator has no passcode
-- Zepto: only in tests, with made-up hands, that 16 ways to say it become the right search link. On a real iPhone, such a link, tapped once in WhatsApp on 31 December 2026, opened the Zepto app on the search, with the right can in it. Not tried: saying it to Friday on that iPhone
-- Connecting Zepto: only with a made-up Zepto, in tests and in the iPhone simulator. The login page came back to Friday by itself, also after 40 seconds on the Home Screen. Checking, disconnecting and closing the page halfway worked too. **Not tried: the real Zepto's login, and any of this on a real iPhone.** The real one may refuse Friday, or its page may not find the way back
+- Zepto: only in tests, with made-up hands, that 16 ways to say it become the right search link. On a real iPhone, such a link, tapped once in WhatsApp on 31 December 2026, opened the Zepto app on the search, with the right can in it. Later that day, saying it to Friday on that iPhone opened the Zepto app on the search too, once. That is the way without a connection, and it adds nothing to the cart
+- Connecting Zepto: on a real iPhone, with the real Zepto, once, on 31 December 2026. After the login, Friday said "Connected", which it only says when Zepto has accepted the key. The rest only with a made-up Zepto, in tests and in the iPhone simulator. The login page came back to Friday by itself, also after 40 seconds on the Home Screen. Checking, disconnecting and closing the page halfway worked too. **Not tried with the real Zepto:** a key that got old, and disconnecting
+- Finding something at Zepto, its price and the cart, on 31 December 2026. **Only with a made-up Zepto, in tests and in the iPhone simulator. The real Zepto was never asked for a product or a cart:**
+  - In tests: one that fits and several that do, sold out, fewer left than you want, nothing found, another price in the cart than before, a cart that doesn't take it, a lost answer, a login that ended, a talk that Zepto forgot, too many questions, no network, several addresses, a spoken yes and no, an unclear answer, a locked iPhone, and Siri
+  - In the simulator: the login, picking an address and one of two sizes, a yes with a tap, sold out, emptying the cart, and starting the app again
+  - When it can't add, on 1 January 2027: not connected, a login that ended, and a key that isn't good for the cart. It says which one it is and offers to connect. In the simulator, "add a Monster Pipeline Punch can to my Zepto cart and proceed to pay" went from "Zepto isn't connected" over the login and the address to the cart by itself
+- Ordering at Zepto and its page for paying, on 1 January 2027. **Only with a made-up Zepto, in tests and in the iPhone simulator. No real order was ever placed, and nothing was paid:**
+  - In tests: one order for one press and never a second one, a no, a spoken yes that doesn't count, a price and a cart that change while you look, an order that Zepto turns away, a lost answer in four ways, Stop while it orders, no page for paying, a page that isn't safe, a locked iPhone, Siri, and only one place in the code that can order
+  - In the simulator: the total and the address, one press, the made-up page for paying in Safari, "go to pay" again, and a list with one thing sold out
+  - Not known: how a real order's answer looks, whether its page opens a payment app, and what happens to an order nobody pays
+  - How the real one answers is taken from Zepto's own list of what it can do and from what others wrote about it, so it may differ. A key from before may be refused for the cart. Then Friday says to connect again
 - **What went wrong on a real iPhone 13, and what was done,** on 31 December 2026 and 1 January 2027. The repairs are only tried in tests and in the simulator so far:
   - "Hey Friday" with Friday closed ended the app after some 14 seconds, three times in one day. iOS does that when sound is still open and the star has just gone. In the simulator the old way ended it after 11 seconds with the very same message; with the repair it was still there after 18, when we stopped looking
   - It woke up although nobody called. Its ears were told to expect "Friday", and then they find it in a noise; the iPhone's own Vocal Shortcuts do the same and nobody checked them. Now both are checked, in tests with made-up sentences. How often it still happens in a real room isn't measured
@@ -123,7 +132,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 ## Running it yourself
 
 ```bash
-./test                 # 472 tests: no network, no key, nothing is pressed
+./test                 # 503 tests: no network, no key, nothing is pressed
 ./practice             # the pretend chat app, in the Terminal
 ./friday sums          # 10 sums with Calculator's real buttons
 ./friday notes-ten     # 10 test notes; you delete them after

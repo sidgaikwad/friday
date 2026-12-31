@@ -30,7 +30,9 @@ public struct PhonePlan: Equatable, Sendable {
             {"act":"message","app":"WhatsApp|Messages|Telegram|Mail","to":"Mum","text":"I'm late"}   it is only written: the user presses send
             {"act":"chat","app":"WhatsApp","to":"Mum"}   {"act":"call","to":"Mum"}
             {"act":"open","app":"Spotify"}
-            {"act":"find","in":"Web|YouTube|Spotify|Maps|App Store|Amazon|Zepto","what":"lo-fi"}   also to play something. Zepto only if they name it, one step for each product: they tap Add and pay there themselves
+            {"act":"find","in":"Web|YouTube|Spotify|Maps|App Store|Amazon|Zepto","what":"lo-fi"}   also to play something. Zepto only to look for something there
+            {"act":"cart","in":"Zepto","what":"milk","count":1}   for adding, ordering or buying at Zepto, only if they name it, one step for each product. The phone asks them first, and brings them to paying after the last one
+            {"act":"pay","in":"Zepto"}   only for what is in that cart already. The phone shows the total, and they press and pay themselves
             {"act":"map","to":"Pune airport"}   the way there
             {"act":"light","on":true}   {"act":"battery"}
             {"act":"settings","page":"\(Order.SettingsPage.allCases.map(\.rawValue).joined(separator: "|"))"}   no app may switch these, so this only shows the page
@@ -160,6 +162,9 @@ public struct PhonePlan: Equatable, Sendable {
         case "call": return text("to").map { .call($0) }
         case "open": return text("app").flatMap(PhoneApp.named).map { .open($0) }
         case "find": guard let finder = Order.Finder.named(text("in")), let what = text("what") else { return nil }; return .find(finder, what)
+        case "cart": return text("in").map { $0.lowercased() == "zepto" } ?? true ? text("what").map { .buy($0, count: min(20, max(1, number("count") ?? 1))) } : nil
+        // It only brings up the question. The order needs your finger.
+        case "pay": return text("in")?.lowercased() == "zepto" ? .basket(.pay) : nil
         case "map": return text("to").map { .map($0) }
         case "light": return (one["on"] as? Bool).map { .light($0) }
         case "battery": return .battery

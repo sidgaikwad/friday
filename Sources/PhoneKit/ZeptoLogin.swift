@@ -12,16 +12,24 @@ struct ZeptoKey: Codable, Equatable, Sendable {
     let server: String
 }
 
-/// Zepto doesn't take the key any more, and gives no new one.
-struct ZeptoEnded: Error {}
+/// Zepto doesn't take the key any more, and gives no new one. `word`: its own short word for why, if it said one.
+struct ZeptoEnded: Error { var word: String? }
+/// Zepto takes the key, but not for this. A new login may give a better one.
+struct ZeptoMayNot: Error, CustomStringConvertible { let description = "Zepto says my key isn't good for that" }
 
 /// The steps of logging in to Zepto's own service for AI apps. You type your number and the code on Zepto's page, so neither comes past here.
 public struct ZeptoLogin: Sendable {
+    struct Reply: Sendable {
+        let data: Data, status: Int
+        /// The shop's number for this talk.
+        let session: String?
+        init(_ data: Data, _ status: Int, session: String? = nil) { (self.data, self.status, self.session) = (data, status, session) }
+    }
     /// One request and its answer. Tests put a made-up Zepto here.
-    typealias Send = @Sendable (URLRequest) async throws -> (data: Data, status: Int)
+    typealias Send = @Sendable (URLRequest) async throws -> Reply
 
-    /// Only reading. Whatever changes the cart needs another key, and another yes from you.
-    static let may = "tools:read"
+    /// Reading, and writing for the cart. Such a key may be good for more, so what Friday does with it is up to `ZeptoShop`: nothing there orders or pays.
+    static let may = "tools:read tools:write"
 
     let server: URL, service: URL, send: Send
     init(server: URL, service: URL, send: @escaping Send = Self.web) { (self.server, self.service, self.send) = (server, service, send) }
@@ -58,7 +66,7 @@ public struct ZeptoLogin: Sendable {
         guard answer["state"] == going.state, let code = answer["code"], !code.isEmpty, answer["iss"].map({ $0 == server.absoluteString }) ?? true else { throw PhoneTrouble("That answer didn't belong to this login") }
         let got = try await post(try await places().token, form: ["grant_type": "authorization_code", "code": code, "redirect_uri": going.back, "client_id": going.client, "code_verifier": going.secret, "resource": resource])
         guard got.status < 300, let key = key(got.fields, going.client, before: nil, now) else { throw PhoneTrouble("Zepto didn't give me a key (\(got.status))") }
-        // A key for ordering is nothing Friday should hold.
+        // More than it asked for is nothing Friday should hold.
         if let scope = got.fields["scope"] as? String, !Set(scope.split(separator: " ").map(String.init)).isSubset(of: Set(Self.may.split(separator: " ").map(String.init))) {
             _ = await giveBack(key)
             throw PhoneTrouble("Zepto gave me a key that can do more than I asked for, so I gave it back")
@@ -71,23 +79,35 @@ public struct ZeptoLogin: Sendable {
         guard let refresh = old.refresh else { throw ZeptoEnded() }
         let got = try await post(try await places().token, form: ["grant_type": "refresh_token", "refresh_token": refresh, "client_id": old.client, "resource": resource])
         // Only a clear no ends it. Zepto may also just be out of order.
-        if got.status == 400 || got.status == 401 { throw ZeptoEnded() }
+        if got.status == 400 || got.status == 401 { throw ZeptoEnded(word: (got.fields["error"] as? String).map { String($0.filter { $0.isLetter || $0 == "_" }.prefix(40)) }) }
         guard got.status < 300, let key = key(got.fields, old.client, before: refresh, now) else { throw PhoneTrouble("Zepto doesn't answer right now (\(got.status))") }
         return key
     }
 
     /// Whether Zepto's service takes the key. It only says hello, and asks for nothing.
     func works(_ key: ZeptoKey) async throws -> Bool {
-        var request = URLRequest(url: service, timeoutInterval: 20)
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(key.access)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": 1, "method": "initialize", "params": ["protocolVersion": "2025-06-18", "capabilities": [String: String](), "clientInfo": ["name": "Friday", "version": "1"]]])
-        let status = try await send(request).status
+        let status = try await send(call("initialize", Self.hello, id: 1, access: key.access)).status
         if status == 401 { return false }
         guard status < 300 else { throw PhoneTrouble("Zepto doesn't answer right now (\(status))") }
         return true
+    }
+
+    static let version = "2025-06-18"
+    static var hello: [String: Any] { ["protocolVersion": version, "capabilities": [String: String](), "clientInfo": ["name": "Friday", "version": "1"]] }
+
+    /// One request to the shop. Without an `id` it is only a note, and gets no answer.
+    func call(_ method: String, _ what: [String: Any], id: Int?, access: String, session: String? = nil, version: String? = nil) throws -> URLRequest {
+        var request = URLRequest(url: service, timeoutInterval: 20)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(access)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+        if let session { request.setValue(session, forHTTPHeaderField: "Mcp-Session-Id") }
+        if let version { request.setValue(version, forHTTPHeaderField: "MCP-Protocol-Version") }
+        var all: [String: Any] = ["jsonrpc": "2.0", "method": method, "params": what]
+        if let id { all["id"] = id }
+        request.httpBody = try JSONSerialization.data(withJSONObject: all, options: .sortedKeys)
+        return request
     }
 
     /// Tells Zepto that the key isn't needed any more. `false`: it couldn't be told.
@@ -145,18 +165,35 @@ public struct ZeptoLogin: Sendable {
     // MARK: The real way out
 
     static let web: Send = { request in
-        let session = URLSession(configuration: .ephemeral, delegate: Stay(), delegateQueue: nil)
+        let how = URLSessionConfiguration.ephemeral
+        how.timeoutIntervalForResource = 45
+        let session = URLSession(configuration: how, delegate: Stay(), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         let (bytes, answer) = try await session.bytes(for: request)
-        let status = (answer as? HTTPURLResponse)?.statusCode ?? 0
-        // Such an answer may never end, and here only its beginning counts.
-        if answer.mimeType == "text/event-stream" { bytes.task.cancel(); return (Data(), status) }
+        let head = answer as? HTTPURLResponse, status = head?.statusCode ?? 0, talk = head?.value(forHTTPHeaderField: "Mcp-Session-Id")
+        let isStream = answer.mimeType == "text/event-stream"
         var data = Data()
         for try await byte in bytes {
             data.append(byte)
-            if data.count > 500_000 { bytes.task.cancel(); throw PhoneTrouble("Zepto's answer was far too long") }
+            if data.count > 2_000_000 { bytes.task.cancel(); throw PhoneTrouble("Zepto's answer was far too long") }
+            // A stream may stay open for ever. The first whole answer in it is all that counts.
+            if isStream, byte == 10, data.suffix(2) == Data("\n\n".utf8) || data.suffix(3) == Data("\n\r\n".utf8), let one = event(data) { bytes.task.cancel(); return Reply(one, status, session: talk) }
         }
-        return (data, status)
+        return Reply(isStream ? event(data) ?? Data() : data, status, session: talk)
+    }
+
+    /// The first answer in a stream of events. News on the way isn't one.
+    static func event(_ data: Data) -> Data? {
+        var words: [Substring] = []
+        let text = String(decoding: data, as: UTF8.self).replacing("\r\n", with: "\n")
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) + [Substring()] {
+            if line.hasPrefix("data:") { words.append(line.dropFirst(5)) }
+            guard line.isEmpty else { continue }
+            let one = Data(words.joined(separator: "\n").utf8)
+            words = []
+            if let fields = (try? JSONSerialization.jsonObject(with: one)) as? [String: Any], fields["result"] != nil || fields["error"] != nil { return one }
+        }
+        return nil
     }
 
     /// A key is never sent on to another address.
