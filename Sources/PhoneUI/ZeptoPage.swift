@@ -34,9 +34,9 @@ struct ZeptoPage: View {
                 Text("I never order and never pay. This app has no step for it.")
             }
             Section("What the key could do") {
-                Text("Zepto has no key for the cart alone. This one may be good for more, even for ordering. I use it only for your saved addresses, the search and the cart.")
+                Text("It may be good for more than the cart, even for ordering. I use it only for your saved addresses, the search and the cart.")
             }
-            Section {} footer: { Foot { Text("This is Zepto's own service for AI apps, and it has a cart of its own: the Zepto app doesn't show it. Ask me what's in it. Friday isn't made by Zepto.") } }
+            Section {} footer: { Foot { Text("This is Zepto's own service for AI apps, and it has a cart of its own: the Zepto app doesn't show it, and Zepto may forget it when I start again. Ask me what's in it. Friday isn't made by Zepto.") } }
         }
         .onChange(of: phase) { if phase == .active { Task { await zepto.cameBack() } } }
     }

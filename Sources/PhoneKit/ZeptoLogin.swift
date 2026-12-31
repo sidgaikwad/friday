@@ -26,7 +26,7 @@ public struct ZeptoLogin: Sendable {
     /// One request and its answer. Tests put a made-up Zepto here.
     typealias Send = @Sendable (URLRequest) async throws -> Reply
 
-    /// Reading, and writing for the cart. Zepto has no smaller key for a cart, so what Friday does with it is up to `ZeptoShop`: nothing there orders or pays.
+    /// Reading, and writing for the cart. Such a key may be good for more, so what Friday does with it is up to `ZeptoShop`: nothing there orders or pays.
     static let may = "tools:read tools:write"
 
     let server: URL, service: URL, send: Send
