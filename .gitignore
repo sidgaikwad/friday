@@ -19,6 +19,9 @@ xcuserdata/
 # Node
 node_modules/
 
+# What the website's hosting makes
+site/new/out/
+
 # Releases
 dist/
 
