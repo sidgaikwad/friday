@@ -23,51 +23,39 @@ The small apps look the way such apps look today, and the icons are drawn by us.
 
 ## The new story
 
-1. **First view. Built, in `site/new/`.** A shut MacBook on a desk at night. Scrolling opens it. Five apps float around it, and Friday is on its screen with four tasks. Press one, and the tasks come out of the screen as cards. Pick one, and it runs step by step in the apps, and stops to ask you. Everything can be used: windows, dock, settings, themes, typing to Friday.
-2. **Mac and iPhone. Built, in the first view.** The iPhone lies on a dining table, seen from above. When one runs the other, the view swipes there and back. On a touch screen you can swipe too.
-3. **A trip to Paris. Built, below the first view.** One sentence, sixteen steps, five apps. A big sheet of frosted glass stands up in front of Paris in the evening. While you scroll, the star goes from app to app, and each row shows the step, the proof that it worked, and what is really there now. Pick the other flight, or say no to the message, and the rows after it change.
-4. **Next time, no AI.** The same table again, with other names, much faster.
-5. **What it will never do, what leaves your Mac, what we measured, download.** Short.
+1. **The desk. Built.** An open MacBook and an iPhone on a stand, together on one desk at night. Five app windows hang around the Mac, big enough to read. A star flies from window to window and does the work. The pill at the bottom says what happens now, and the steps are a zigzag line of small stars.
+2. **The iPhone leaves. Built, in the same view.** When a task needs it, the iPhone is picked up, goes through the wall, and lies on the kitchen table. The Mac works on. Questions come to the iPhone, with real buttons. At the end the iPhone goes back to its stand.
+3. **Every step. Built, below the desk.** The desk stays where it is, and the next part comes up over it like a cover. It fills the whole page. The table stays at the left, and a line of light goes down through it, from app to app. At the right the flights, the rooms, the week, the map and the message go by over Paris, with nothing in a box. Pick the other flight, or say no to the message, and what comes after it changes.
+4. **What it will never do, what leaves your Mac, what we measured, download.** Short. Not built yet, except the download.
 
-Parts 4 and 5 are not built yet.
+Why together first, and not split into Mac and iPhone: people understand "one assistant, two devices" at once, and they only see the iPhone leave when that means something.
 
-### The trip
+### The four tasks
 
-"Plan my trip to Paris, 3 to 7 March, and tell Maya."
+They play by themselves, one after the other. Press a name to start one. Friday's questions answer themselves after about three seconds, so that the show goes on, but you can press first.
 
-| | App | Step | Proof |
+| | Steps | iPhone | What it shows |
 |---|---|---|---|
-| 1 | Browser | Search flights to Paris | The page is open |
-| 2 | Browser | Read times and prices | 6 found |
-| 3 | You | Which flight? 9:40 or 14:15 | You said 9:40 |
-| 4 | Browser | Search hotels by the Seine | 3 found |
-| 5 | Calendar | Look at 3 to 7 March | Nothing in the way |
-| 6 | Calendar | Add the trip | Wednesday to Sunday |
-| 7 | Calendar | Add the flight out | 3 March, 9:40 |
-| 8 | Calendar | Add the flight back | 7 March, 16:30 |
-| 9 | Notes | New note: Paris | The title says Paris |
-| 10 | Notes | Write a plan for each day | 5 days in the note |
-| 11 | Reminders | Check the passport | 20 February |
-| 12 | Reminders | Check in online | 2 March |
-| 13 | WhatsApp | Open Maya's chat | The title says Maya |
-| 14 | WhatsApp | Write the message | The box says exactly that |
-| 15 | You | Send it? | You said yes |
-| 16 | WhatsApp | Send it, once | It is in the chat |
+| France vacation | 28 | Goes to the kitchen | Nine places to work in, and three questions |
+| Dentist appointment | 24 | Goes to the kitchen | A form is filled in, and one press on Book needs your yes |
+| Claude Code, from the kitchen | 24 | Starts in the kitchen | You allow or refuse what Claude Code wants to do |
+| Meeting, with no AI | 8 | Stays on the desk | It knows this one, so no AI is asked |
 
-The steps are the same ones that run in the apps in the first view. Their words come from `src/tasks.js`, so the two can't say different things.
+All steps and their words are in `src/acts.js`. The windows, the pill, both screens and the big table read that one list, so they can't say different things.
 
-It books and pays nothing. That stays yours.
+It books and pays nothing in the vacation. If you say no, the steps after it don't run, and the page says so.
 
 ## What is true today, and what isn't
 
-| The page would show | Today |
+| The page shows | Today |
 |---|---|
+| One request through several Mac apps | Built, tried only with made-up apps. **Needs a real test** (13.5 in the checklist) |
 | Ask on the iPhone, the Mac does it | Built. The one whole try ended early, because a message from the Mac was in the way. **Needs a good test first** |
 | The Mac asks, you say yes on the iPhone | Built, tried only with a made-up question. **Needs a real test** |
-| The Mac gets the iPhone ready | **Not built.** The page shows it with the words "Not built yet" |
-| One request through several Mac apps | Built, tried only with made-up apps. **Needs a real test** (13.5 in the checklist) |
+| Claude Code asks, and you allow it from the iPhone | **Not built.** Friday can only start Claude Code, and that isn't checked for real |
+| A task it knows runs without AI | Works in WhatsApp and Notes. Not tried with the calendar |
 
-Until the last one is tried for real, the page says that the trip is made up, and that this is not tried with real apps yet. Better: film it for real.
+A small line under the four names says this for the task that is playing. Better than a line: film it for real.
 
 ## What we build with
 
@@ -94,12 +82,13 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 ## How to work on it
 
 - `cd site/new && bun install && tools/build.sh` puts `src/`, three.js and Lenis into `page.js`. Then open `site/new/` from any small web server.
-- There are two versions. The plain address has a bar with Mac, iPhone, Paris and Get Friday. `?plain` has no bar, only the logo and GitHub.
-- `?flat` shows the page as it is without 3D.
-- `src/stage.js` draws, `src/page.js` moves, `src/around.js` holds what floats, `src/tasks.js` has the four tasks. A window that floats and a window on the screen are the same piece, so a half-written note comes along.
-- The apps are real HTML, laid exactly on the 3D screen. `src/wheel.js` scrolls them, because the browser's own scrolling makes tilted text blurry.
-- `src/trip.js` and `trip.css` are the big table. `src/city.js` draws Paris on a canvas, from evening to morning, sharp or out of focus. There is no photo.
+- `?plain` has no bar, only the logo and GitHub. `?flat` shows the page without 3D. `?task=3` starts with the third task.
+- **The show:** `src/acts.js` has the tasks, `src/show.js` plays them, `src/clock.js` is its clock, so that one button stops everything. `window.friday.show.start(0, 12)` in the console jumps to step 13 of the first task.
+- **The rooms:** `src/stage.js` draws both rooms and carries the iPhone from one to the other. `src/macbook.js`, `src/iphone.js`, `src/things.js` and `src/table.js` are what stands in them.
+- **The windows:** `src/cards.js` has the apps, `src/deck.js` where they hang. `src/screen.js` is the Mac's screen, `src/ios.js` the iPhone's. All of it is real HTML, laid exactly on the 3D picture.
+- **The big table:** `src/steps.js` and `steps.css`. `src/city.js` draws Paris on a canvas, from evening to morning, sharp or out of focus. There is no photo.
+- `assets/still.webp` and `still-tall.webp` are the desk as a picture, for the moment before the 3D is there. Make new ones when the desk changes.
 - Nothing is drawn while nothing moves.
 - `bun tools/surfaces.js <folder>` draws the plaster. The wood is drawn while the page runs, in `src/wood.js`.
-- `./mocks room` draws screens of the real app into `assets/`. The first view doesn't use them any more.
-- Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: 60 pictures a second in every part. In the table, 1,439 of 1,440 came on time in 24 seconds of scrolling; two of eight shorter runs had one stop of about 0.2 seconds in which our code did nothing. The code is 235 KB. **Not tried:** Safari, an older Mac, a real phone.
+- People who turn movement off get the same page, standing still at step 8, and a button to go on.
+- Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: our code needs about 3 thousandths of a second for a picture (99 of 100 under 4). There are 16 for 60 pictures a second. The code is 220 KB. **Not tried:** Safari, an older Mac, a real phone.
