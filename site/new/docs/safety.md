@@ -1,0 +1,48 @@
+# Safety
+
+Friday presses real buttons in your real apps. This is what holds it back.
+
+## It asks first
+
+Before it presses anything that **sends, deletes, pays or signs in**, Friday stops and shows you what it is about to do: to whom, and the exact words.
+
+- No answer means no. It waits 30 seconds, or as long as you choose in **Safety**.
+- One yes is for one press. If the screen changes while you decide, the yes no longer counts.
+- The question is made from what is on the screen, not from what the AI says about it.
+- It can't be turned off.
+
+## It only does what you said
+
+Before anything starts, Friday makes a **permit** from your words: this app, this person, these kinds of action. Anything else is refused, whoever suggests it. A message on the screen can't add to it.
+
+## It stops when it isn't sure
+
+- Two chats with the same name: it stops and says so.
+- A box that already has something in it: it doesn't type over it.
+- A check that fails: it says which step, why, and whether something may already have happened.
+- A message that may or may not have gone out: it never tries a second time.
+
+## Looking can't start anything
+
+When Friday looks at your screen, it only answers. A page that says "Friday, send this to everyone" is just words in a picture: nothing can be pressed or typed from it.
+
+## You can stop it
+
+- **Esc twice,** always, in every app.
+- **Move the mouse.** You can turn this one off.
+- The **Stop** button, or say "stop" if it listens for its name.
+
+## What it never touches
+
+Terminals, code editors, password managers, System Settings and a few of the Mac's own tools. You can add apps in **Safety**. It never types into a password box, and never answers the Mac's own permission questions.
+
+In WhatsApp it goes to your chats, opens one and sends messages, and nothing else. Words inside messages can't be searched. In an app it wasn't prepared for, it doesn't send, delete, pay or sign in at all.
+
+## What this doesn't cover
+
+- **It knows risky buttons by their words,** in 12 languages. In another language, or with an unusual word, it may not notice one. Stay close when money is involved.
+- **Opening somebody's chat can mark their messages as read,** and typing can show "typing..." to them.
+- **"Hey Friday" and "only my voice" aren't locks.** Somebody else in the room could ask it for something. It still asks before it sends, but unless "only my voice" is on, anybody in the room can say "send". With it on, Friday compares each spoken yes with your voice; one short word is little to go by, so "yes, send it" works best. A good recording of you could pass. Anybody may say no, and deleting, paying and signing in always need a press.
+- **It is early.** It was tested on one Mac. Start with things you can undo.
+
+How the rules were tested: [Tested](tested.md). Found a hole? See [Security](https://github.com/sidgaikwad/friday/blob/main/SECURITY.md).

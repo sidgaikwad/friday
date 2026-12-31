@@ -1,0 +1,69 @@
+# What leaves your Mac
+
+Friday has no server and no account, and it reports nothing to us. Things go out only to the services you choose, with your own key or plan.
+
+## What goes where
+
+| When | Who gets it | What |
+|---|---|---|
+| A new task or a question | your brain (Anthropic, OpenAI, Google or OpenRouter) | Your words, the date, names of the app's own buttons and boxes, and what you two said in the last 10 minutes |
+| A repeat of a saved task | nobody | |
+| It is stuck on a button with no name, and Screen Recording is on | your brain | One picture of that window, with private things covered |
+| **You ask about your screen:** "what should I fill here?" | your brain | One picture of the window in front, **with everything you can see in it,** and the name of the app. Only password boxes and card numbers are covered |
+| Live line on, in an unknown app | OpenAI or Google | The same words and names as above. No picture |
+| **Live talk** on | OpenAI or Google | **Your voice,** what was said in the last 10 minutes, and how each task ended, with the names in it |
+| A voice from ElevenLabs or Hugging Face | ElevenLabs, or Hugging Face and fal.ai | What Friday says. Not your voice |
+| "Open YouTube", "search for..." | that website, in your browser | As if you had typed it |
+| Downloading a voice model | Hugging Face | A normal download |
+
+What each company keeps, and for how long, is in its own terms.
+
+## On your iPhone
+
+| When | Who gets it | What |
+|---|---|---|
+| Reminders, events, timers, alarms | nobody else; Apple's own apps keep them | |
+| A question, with Apple's AI | nobody. It runs on the iPhone | |
+| A question or photo, with your own key | that company | Your words, the date, what you two said just before, and the photo |
+| A question, when the Claude app answers | Apple's Shortcuts on the iPhone, then that app, so Anthropic | Your words, the date and what you two said just before. Of a photo, only its words. That app may keep it as a chat |
+| "On my Mac..." or "Your Mac" answers | your Mac, over an encrypted line with no server in between | Your words, or the photo. From there, the first table counts |
+
+Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stays open there too: what isn't meant for Friday is turned into words on the iPhone and forgotten at once. **Settings > Privacy** shows exactly what was sent last. Contacts are only read to find the person you name.
+
+**The star over other apps** shows what Friday heard and answered, so somebody next to you can read it. On the Lock Screen it shows no words, but an answer from just before you locked the iPhone may stay for some seconds. You can turn it off in **Settings > Voice**.
+
+**Vocal Shortcuts** belong to iOS, not to Friday. If you set one up, Apple's software listens for the phrase, [on the iPhone](https://support.apple.com/guide/iphone/use-vocal-shortcuts-iph7f242ea2c/ios). Friday's microphone only starts after it.
+
+## What stays
+
+- **Your voice,** unless live talk is on. It becomes text on your Mac.
+- **Names of people, notes and lists that you didn't say,** unless you ask about your screen. In an unknown app, a name Friday isn't sure about is hidden, and only counted.
+- **What is typed in a box,** unless you ask about your screen. Passwords always.
+- **Your keys.** They are in the Mac's Keychain, never in a file or a log.
+
+## When it looks at your screen
+
+- **Only when you ask.** "Look at this page", "what does this error mean?" and the like. If you didn't plainly ask but it needs to see something, it asks first and says which app.
+- **One window, one picture, one answer.** Not the whole screen, and not again by herself. The picture is never saved on your Mac.
+- **Never** a password manager, or an app you told it to leave alone in **Safety**.
+- **What is covered:** password boxes it can find, and numbers that look like a bank card. A password you made visible, a code or a private message is not covered. Close it first, or don't ask.
+
+## See it for yourself
+
+**Privacy > See exactly what was sent** shows the last request, word for word. Of a picture it says which window it was, and how big.
+
+## What Friday keeps on your Mac
+
+In `~/Library/Application Support/Friday`:
+
+| | What is in it | Turn it off or delete it |
+|---|---|---|
+| Saved tasks | The steps, with blanks. No names and no messages | **Learned** to delete, **Privacy** to turn off |
+| History | What you asked and how it went, **with the names in it** | **Privacy** |
+| Voice models | What hears and speaks | **Voice** |
+
+If you turn on "only my voice", a print of your voice is kept on the Mac too.
+
+## What hiding names can't do
+
+It works with rules, not by understanding. A private name that looks like an ordinary button can get through, and a harmless one is sometimes hidden. The covered picture has the same limit. If an app must never be read, add it in **Safety**.

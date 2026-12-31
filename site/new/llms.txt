@@ -1,0 +1,28 @@
+# Friday
+
+> A personal AI agent for the Mac, and an early one for the iPhone. An AI writes the plan once, plain code carries it out and proves every step, and what worked is repeated with no AI. Version 0.2.0, early: "What was tested" says what was really tried. Free, MIT licence.
+
+Every page below is plain Markdown. All of them in one file: [llms-full.txt](llms-full.txt). The code: https://github.com/sidgaikwad/friday
+
+## First
+
+- [Short answers](docs/answers.md): What people ask first: safety, cost, privacy, iPhone, what works today.
+
+## Get going
+
+- [Start](docs/start.md): Install it, set it up, and say your first sentence.
+- [What you can say](docs/say.md): Sentences to try on the Mac and the iPhone, and how sure each one is.
+- [On your iPhone](docs/iphone.md): What it does there, how to put it on, and how to connect your Mac.
+- [Brain and keys](docs/keys.md): The Claude or ChatGPT plan you have, or your own key.
+- [When it doesn't work](docs/help.md): What you see, and what to do about it.
+
+## Trust
+
+- [Safety](docs/safety.md): What it asks, what it refuses, and how you stop it.
+- [What leaves your Mac](docs/privacy.md): What goes to which company, and what never does.
+- [What was tested](docs/tested.md): Every number we have, and what it doesn't prove.
+
+## How it is built
+
+- [How it works](docs/how-it-works.md): From your sentence to the finished task, step by step.
+- [Compared](docs/compared.md): How Skydive, Freefall and Friday are built, and where the others are ahead.
