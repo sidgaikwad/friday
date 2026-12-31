@@ -1,4 +1,4 @@
-room.js is made of our own code (MIT, see LICENSE at the top of the repository) and two libraries.
+page.js is made of our own code (MIT, see LICENSE at the top of the repository) and two libraries.
 
 three.js 0.188.0, https://threejs.org
 
