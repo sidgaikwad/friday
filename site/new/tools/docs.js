@@ -21,7 +21,7 @@ const links = base => link => {
 /// The same page as plain Markdown. What isn't on the site leads to the code.
 const copied = source => source.replace(/\]\((?!https?:|#)([^)\s]+)\)/g, (all, link) => { const [file, spot] = link.split("#"); return known.has(file.replace(/\.md$/, "")) || file === "answers.md" ? all : `](${links("")(link)[0]})`; });
 const files = new Map(), found = [];
-const head = ({ title, about, root, more = "" }) => `<!doctype html>
+const head = ({ title, about, root, at, more = "" }) => `<!doctype html>
 <html lang="en" class="docs">
 <head>
 <meta charset="utf-8">
@@ -29,7 +29,15 @@ const head = ({ title, about, root, more = "" }) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="${safe(about)}">
 <meta name="theme-color" content="#0a0e15">
+<link rel="canonical" href="%HOME%/${at}">
+<meta property="og:type" content="article">
+<meta property="og:title" content="${safe(title)}">
+<meta property="og:description" content="${safe(about)}">
+<meta property="og:url" content="%HOME%/${at}">
+<meta property="og:image" content="%HOME%/assets/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${root}assets/star.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="${root}assets/icon.png">
 <link rel="stylesheet" href="${root}style.css">
 <link rel="stylesheet" href="${root}docs.css">
 <link rel="modulepreload" href="${root}js/docs.js">${more}
@@ -53,7 +61,7 @@ const minutes = text => Math.max(1, Math.round(text.split(/\s+/).length / 220));
 for (const [n, page] of pages.entries()) {
   const source = await Bun.file(books + page.id + ".md").text(), { title, html, heads, parts } = read(source, links("../"), page.id), root = "../../", tops = heads.filter(h => h.n === 2), lead = html[0]?.startsWith("<p>") ? html.shift().replace("<p>", `<p class="lead12">`) : "", before = pages[n - 1], after = pages[n + 1];
   for (const part of parts) if (part.text || part.id) found.push({ p: page.short, u: page.id + "/" + (part.id ? "#" + part.id : ""), h: part.id ? part.name : "", t: part.text.slice(0, 900) });
-  files.set(`docs/${page.id}/index.html`, `${head({ title: `${title} · Friday`, about: page.about, root, more: `\n<link rel="alternate" type="text/markdown" href="../${page.id}.md">` })}
+  files.set(`docs/${page.id}/index.html`, `${head({ title: `${title} · Friday`, about: page.about, root, at: `docs/${page.id}/`, more: `\n<link rel="alternate" type="text/markdown" href="../${page.id}.md">` })}
 <body data-root="${root}" data-docs="../">
 ${crown(root, "../")}
 <div class="page12">
@@ -81,7 +89,7 @@ ${end(root)}`);
   for (const a of asked) found.push({ q: a.q, u: "#" + a.id, t: a.a.replace(/<[^>]+>/g, ""), go: a.go });
   const tile = name => `<svg viewBox="0 0 64 64" font-family="-apple-system, Inter, sans-serif" aria-hidden="true">${art[name].replace(/id="(\w+)"/g, `id="$1-${name}"`).replace(/url\(#(\w+)\)/g, `url(#$1-${name})`)}</svg>`;
   const folder = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="fold" x2="0" y2="1"><stop stop-color="#7fd0ff"/><stop offset="1" stop-color="#3a94ee"/></linearGradient></defs><path d="M6 16a5 5 0 0 1 5-5h13l6 6h23a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5Z" fill="#2f7fd4"/><path d="M6 24h52v24a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5Z" fill="url(#fold)"/><path d="m32 30 8 16m-8-16-8 16m-3-5h22" stroke="#1b5ea8" stroke-width="2.600" stroke-linecap="round" fill="none"/></svg>`;
-  files.set("docs/index.html", `${head({ title: "Friday's docs: ask or search", about: "How to install Friday, what you can say, what it may do, what leaves your Mac, and what was really tested.", root, more: `\n<link rel="alternate" type="text/markdown" href="answers.md">` })}
+  files.set("docs/index.html", `${head({ title: "Friday's docs: ask or search", about: "How to install Friday, what you can say, what it may do, what leaves your Mac, and what was really tested.", root, at: "docs/", more: `\n<link rel="alternate" type="text/markdown" href="answers.md">` })}
 <body data-root="${root}" data-docs="" class="first12">
 ${crown(root, "")}
 <main id="top">
