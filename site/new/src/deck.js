@@ -5,7 +5,8 @@ export class Deck {
   constructor(stage, layer) { this.stage = stage; this.layer = layer; this.all = new Map(); this.now = null; }
   /// Where a window belongs, in points of the page: its middle and how big. In front of the Mac's screen while it is needed, in the screen before and after.
   spot(card, near) {
-    const { w, tall } = this.stage, p = this.plan.desk; let k, y;
+    const { w, tall, low } = this.stage, p = this.plan.desk; let k, y;
+    if (low) { k = Math.min((p.wide - 8) / card.w, (p.room - 4) / card.h, card.most ?? 1.5); return near ? { x: p.left + p.wide / 2, y: p.top + 2 + card.h * k / 2, s: k, rx: 0, a: 1 } : { x: p.x, y: p.y, s: Math.min(p.u * 2.5 / card.w, k * .8), rx: -.22, a: 0 }; }
     if (tall) { const { split, free } = this.target, top = p.top + (split ? 8 : 0) + Math.max(0, (free[2] ?? 0) + 14 - p.top) * (1 - split); k = Math.min((w - 24) / card.w, p.room * (split ? .66 : .60) / card.h, (p.top + p.room - top) * .94 / card.h, 1.2); y = top + card.h * k / 2; }
     else { k = Math.min(p.u * 3.5 / card.w, p.u * 2.36 / card.h, card.most ?? 1.5); y = p.y - 1.10 * p.u + card.h * k / 2; }
     return near ? { x: tall ? w * .5 : p.x, y, s: k, rx: 0, a: 1 } : { x: p.x, y: p.y, s: Math.min(p.u * 2.5 / card.w, k * .8), rx: -.22, a: 0 };

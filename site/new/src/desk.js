@@ -17,7 +17,7 @@ export async function open(page) {
   const $ = s => document.querySelector(s), { calm, tasks, room: desk } = page, box = $(".stage"), put = (el, name, value) => { if (el[name] !== value) { el[name] = value; el.style.setProperty(name, value); } };
   /// A number that goes softly to where it should be.
   class Soft { constructor(at, long) { this.at = this.want = at; this.long = long; } step(dt) { if (this.at === this.want) return; this.at += (this.want - this.at) * (calm ? 1 : 1 - Math.exp(-dt * 4.6 / this.long)); if (Math.abs(this.at - this.want) < .0008) this.at = this.want; } }
-  const clock = new Clock(), star = new Star($("#star"), box, clock), screen = new M.Screen(), phone = new P.Phone(), share = new Soft(.42, .75); star.calm = phone.calm = calm;
+  const clock = new Clock(), star = new Star($("#star"), box, clock), screen = new M.Screen(), phone = new P.Phone(), share = new Soft(.42, .75), near = new Soft(0, .6); star.calm = phone.calm = calm;
   const lays = { mac: { el: h("div.lay.on-mac", { "aria-hidden": "true" }, screen.el), w: M.W, h: M.H }, phone: { el: h("div.lay.on-phone", {}, phone.el), w: P.W, h: P.H } }, hand = h("div.room.hand"), windows = h("div.around"); for (const l of Object.values(lays)) { l.el.style.width = l.w + "px"; l.el.style.height = l.h + "px"; } desk.prepend(lays.mac.el); desk.append(windows); hand.append(lays.phone.el);
   const pill = new Pill({ stop: () => show.rest() }); $(".bar").append(pill.el);
   const stage = new Stage(box, $(".desk"), hand); $(".screens").append(stage.kitchen, hand);
@@ -33,22 +33,22 @@ export async function open(page) {
   const shared = () => { const busy = (show.shared ?? .42) > .43; return stage.tall ? busy ? .60 : .40 : busy ? .45 : .385; }; show.aims = () => { share.want = shared(); };
 
   // MARK: Every frame
-  let key = "", still = 0; const now = { split: 0, share: share.at }, light = [...themes.midnight.light], state = {}; let tint = 0;
+  let key = "", still = 0, needs = 360; const now = { split: 0, share: share.at }, light = [...themes.midnight.light], state = {}; let tint = 0;
   function frame(time, step) {
-    clock.tick(step); share.step(step); show.split.step(); show.carry.step(); const { free } = page;
+    clock.tick(step); share.step(step); near.want = stage.low && show.away && show.state.phase === "asks" ? 1 : 0; if (near.want && near.at < .02) needs = Math.max(300, (show.state.sheet ? 440 : phone.card.offsetHeight + 24) + 22); near.step(step); show.split.step(); show.carry.step(); const { free } = page;
     // What Friday says, the light of its screens says too: amber for a question, green for done.
     const { phase } = show.state, tone = phase === "asks" ? tones.asks : phase === "done" ? tones.done : phase === "stopped" ? tones.stopped : null, soft = 1 - Math.exp(-step * 4); if (tone) for (const i of [0, 1, 2]) light[i] += (tone[i] - light[i]) * (tint < .02 ? 1 : soft); tint += ((tone ? 1 : 0) - tint) * soft; if (!tone && tint < .004) tint = 0;
-    const x = show.split.at, split = x * x * x * (x * (x * 6 - 15) + 10), carry = show.carry.at, solo = stage.solo, shape = `${split} ${share.at} ${free} ${solo}`; star.draw(time, step); if (shape !== state.shape) { state.shape = shape; deck.aim({ split, share: share.at, free, lean: [0, 0] }); } const moves = deck.step(step, calm); put(box, "--words", (1 - smooth(clamp(split * 2.2))).toFixed(3));
+    const x = show.split.at, split = x * x * x * (x * (x * 6 - 15) + 10), carry = show.carry.at, solo = stage.solo, shape = `${split} ${share.at} ${free} ${solo} ${near.at}`; star.draw(time, step); if (shape !== state.shape) { state.shape = shape; deck.aim({ split, share: share.at, free, near: near.at, needs, lean: [0, 0] }); } const moves = deck.step(step, calm); put(box, "--words", (1 - smooth(clamp(split * 2.2))).toFixed(3));
     /// The cards make room while the iPhone is away on its own, and come back while it is on its way home.
-    const alone = solo && (show.away || split > .3), mark = [split, solo, alone, free, carry, share.at, page.lean.map(v => v.toFixed(3)), tint.toFixed(3), stage.w, stage.h, stage.has, moves ? time : 0].join(); if (mark !== key) {
-      key = mark; still = 0; const points = stage.look({ split, carry, share: share.at, free, lean: page.lean, tint }), glow = tint ? light.map(v => Math.round(v * 255)).join(" ") : "140 204 255"; put(box, "--glow", glow);
+    const alone = solo && (show.away || split > .3), mark = [split, solo, alone, free, carry, share.at, near.at, page.lean.map(v => v.toFixed(3)), tint.toFixed(3), stage.w, stage.h, stage.has, moves ? time : 0].join(); if (mark !== key) {
+      key = mark; still = 0; const points = stage.look({ split, carry, share: share.at, near: near.at, needs, free, lean: page.lean, tint }), glow = tint ? light.map(v => Math.round(v * 255)).join(" ") : "140 204 255"; put(box, "--glow", glow);
       for (const [name, l] of Object.entries(lays)) { const p = points[name], front = facing(p); if (front !== l.seen) { l.seen = front; l.el.classList.toggle("there", front); } if (front) { l.map = mapping(l.w, l.h, p); l.el.style.transform = fit(l.w, l.h, p); } }
       deck.lay(page.lean); const edge = Math.round(stage.edge); if (edge !== state.edge || stage.tall !== state.tall) { state.edge = edge; state.tall = stage.tall; put(box, "--edge", edge + "px"); } const apart = split > 0, full = split >= 1; if (apart !== state.apart) { state.apart = apart; box.classList.toggle("split", apart); } if (alone !== state.solo || full !== state.full) { state.solo = alone; state.full = full; box.classList.toggle("solo", alone); box.classList.toggle("full", alone && full); } const up = carry > 0; if (up !== state.up) { state.up = up; hand.classList.toggle("up", up); }
     } else still += step;
     const moving = still < .14; if (moving !== state.moving) { state.moving = moving; box.classList.toggle("moving", moving); } screen.draw(step); phone.draw(step); pill.draw(step);
     now.split = split; now.share = share.at; now.solo = solo; return now;
   }
-  const resize = () => { star.resize(); pill.fit(page.w); stage.resize(); share.want = shared(); state.shape = ""; key = ""; };
+  const resize = () => { star.resize(); pill.fit(page.w, page.low); stage.resize(); share.want = shared(); state.shape = ""; key = ""; };
   deck.aim({ split: 0, share: share.at, free: page.free, lean: [0, 0] }); show.tell({}); resize(); Object.assign(page, { clock, show, star, stage, deck, phone, screen, pill }); show.before = solo => stage.ready(solo); show.goes = solo => { stage.solo = !!solo; };
   // The kitchen is fetched while you read, so that the first step into it does not wait.
   setTimeout(() => stage.ready(), 700); addEventListener("keydown", e => { if (e.key === "Escape") show.rest(); });

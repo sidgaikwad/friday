@@ -1,13 +1,13 @@
 // The page starts here, and this part is small: the headline, the four tasks and the scrolling. The desk that answers and the trip under it come later, when the page is already there to read and to press.
 import Lenis from "lenis";
 import { Tasks } from "./tasks.js";
-import { clamp, isTall, plan } from "./plan.js";
+import { clamp, isLow, isTall, plan } from "./plan.js";
 import { size, lay, boxOf } from "./plate.js";
 
 const $ = s => document.querySelector(s), ask = new URLSearchParams(location.search), box = $(".stage"), below = $(".below"), root = document.documentElement, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 root.classList.toggle("plain", ask.has("plain")); root.classList.toggle("calm", calm);
 /// What the parts share: where the mouse is, how far the table has come up, and what of the page is taken.
-const page = window.friday = { calm, ask, lean: [0, 0], aim: [0, 0], cover: 0, free: [76, 110, 0], need: [76, 110, 0], desk: null, steps: null };
+const page = window.friday = { calm, ask, lean: [0, 0], aim: [0, 0], cover: 0, free: [76, 110, 0, 20], need: [76, 110, 0, 20], desk: null, steps: null };
 
 // MARK: The four tasks. Press one, and the desk starts it. Press it again, and it stops.
 let waits = -1; const room = document.createElement("div"); room.className = "room"; $(".screens").append(room);
@@ -21,8 +21,8 @@ addEventListener("pointermove", e => { if (e.pointerType !== "touch") page.aim =
 
 // MARK: Sizes and frames
 function resize(now) {
-  page.w = box.clientWidth; page.h = box.clientHeight; const tall = page.tall = isTall(page.w, page.h), sizes = tasks.size(page.w); root.classList.toggle("tall", tall); root.classList.toggle("slim", tall && sizes.slim);
-  const said = $(".words"), foot = page.foot = below.offsetTop + $(".truth").offsetTop, row = tall && !tasks.small(true) ? foot - 14 - sizes.h - 10 : below.offsetTop - 6; page.need = [innerWidth <= 700 ? 64 : 76, Math.round(page.h - row), tall ? said.offsetTop + said.offsetHeight + 12 : 0];
+  page.w = box.clientWidth; page.h = box.clientHeight; const tall = page.tall = isTall(page.w, page.h), low = page.low = isLow(page.w, page.h), sizes = tasks.size(page.w); root.classList.toggle("tall", tall); root.classList.toggle("slim", tall && sizes.slim);
+  const said = $(".words"), foot = page.foot = below.offsetTop + $(".truth").offsetTop, row = low ? foot - 58 : tall && !tasks.small(true) ? foot - 14 - sizes.h - 10 : below.offsetTop - 6; page.need = [low ? 50 : innerWidth <= 700 ? 64 : 76, Math.round(page.h - row), tall ? said.offsetTop + said.offsetHeight + 12 : 0, parseFloat(getComputedStyle($(".crown")).paddingLeft)];
   if (now) page.free = [...page.need]; if (!page.desk) first(); mark(); page.desk?.resize(); page.steps?.resize(calm); page.asks?.resize(); page.safe?.resize(); page.sees?.resize(calm);
 }
 /// Until the desk is there, only its picture is: laid so that the Mac stands where it will stand.
@@ -35,7 +35,7 @@ function frame(time) {
   for (const i of [0, 1]) { const to = calm ? 0 : page.aim[i]; page.lean[i] += (to - page.lean[i]) * (1 - Math.exp(-step * 4)); if (Math.abs(to - page.lean[i]) < .002) page.lean[i] = to; }
   page.free = page.free.map((v, i) => Math.abs(page.need[i] - v) < .5 || calm ? page.need[i] : v + (page.need[i] - v) * (1 - Math.exp(-step * 8)));
   page.steps?.frame(step, page.lean); page.asks?.frame(step, page.lean); page.sees?.frame(step, page.lean); const gone = page.cover >= 1; if (gone !== page.gone) { page.gone = gone; box.style.visibility = gone ? "hidden" : ""; } if (gone) return;
-  const split = page.desk?.frame(time, step) ?? { split: 0, share: .4 }; tasks.lay(plan(page.w, page.h, { ...split, free: page.free }).desk, { lean: page.lean, tall: page.tall, w: page.w, said: page.need[2], foot: page.foot, step, calm });
+  const split = page.desk?.frame(time, step) ?? { split: 0, share: .4 }; tasks.lay(plan(page.w, page.h, { ...split, free: page.free }).desk, { lean: page.lean, tall: page.tall, low: page.low, w: page.w, said: page.need[2], foot: page.foot, step, calm });
 }
 resize(true); addEventListener("resize", () => resize(true)); new ResizeObserver(() => resize()).observe(below); root.classList.add("here"); requestAnimationFrame(frame);
 

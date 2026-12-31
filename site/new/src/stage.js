@@ -1,5 +1,5 @@
 // One evening: the desk with the open MacBook, and on the other side of the wall the kitchen, with its table and its counter. Both are pictures, made with tools/render. Here they are only laid, moved and mixed: what is on the screens, and the windows around them, are real pages on top.
-import { clamp, smooth, lerp, plan, isTall } from "./plan.js";
+import { clamp, smooth, lerp, plan, isLow, isTall } from "./plan.js";
 import { proj, after } from "./fit.js";
 import { h } from "./dom.js";
 import { size, lay, boxOf } from "./plate.js";
@@ -18,7 +18,7 @@ export class Stage {
     this.box = box; this.desk = desk; this.hand = hand; const piece = (kind, where) => { const e = h("i." + kind); e.at = where; return e; }; this.glow = piece("glow", at.desk.glow); this.bare = piece("bare", at.desk.stand); desk.append(this.bare, this.glow);
     this.halo = piece("halo", [-1.7, -1.7, 3.4, 3.4]); this.falls = piece("falls", [-.62, -1.0, 1.3, 2.1]); this.lies = piece("lies", at.kitchen.lies); this.plate = h("div.plate", {}, this.halo, this.falls, this.lies); this.leans = piece("lies", counter.wide.leans); this.counter = h("div.plate", {}, this.leans); this.kitchen = h("div.kitchen", { "aria-hidden": "true" }, this.plate, this.counter); this.frames = []; this.solo = false; this.resize();
   }
-  resize() { this.w = this.box.clientWidth; this.h = this.box.clientHeight; this.tall = isTall(this.w, this.h); this.sized = ""; }
+  resize() { this.w = this.box.clientWidth; this.h = this.box.clientHeight; this.tall = isTall(this.w, this.h); this.low = isLow(this.w, this.h); this.sized = ""; }
   /// Gets everything that is needed away from the desk. The page does not wait for it; the way to the kitchen does.
   ready(solo) { return Promise.all([this.moves(), solo ? this.bar() : this.table()]); }
   get sharp() { return this.w > 700 && this.w * (devicePixelRatio || 1) > 1700; }
@@ -40,7 +40,7 @@ export class Stage {
   look(s) {
     const { desk, kitchen, tall, w, h: high, solo } = this, plate = solo ? this.counter : this.plate, place = solo ? counter[tall ? "tall" : "wide"] : at.kitchen, { split, carry, lean, tint } = s, p = this.aim(s), sway = (q, k) => ({ x: q.x - lean[0] * q.u * k, y: q.y - lean[1] * q.u * k * .5, u: q.u }), edge = this.edge = p.edge, a = this.at = sway(p.desk, .045), b = sway({ ...p.table, u: p.table.u * lerp(.92, 1, smooth(split)) }, .02);
     // Each picture is given its size for the quiet page. When the page is shared, it only gets smaller.
-    if (solo !== this.shows) { this.shows = solo; this.plate.style.display = solo ? "none" : ""; this.counter.style.display = solo ? "" : "none"; } if (solo && this.kind !== (tall ? "tall" : "wide")) this.bar(); const mark = `${w} ${high} ${solo}`; if (mark !== this.sized) { this.sized = mark; const q = this.aim({ ...s, split: 0 }), r = this.aim({ ...s, split: 1, share: tall ? .60 : .45 }); size(desk, boxOf(tall), q.desk.u); size(plate, place.box, r.table.u); }
+    if (solo !== this.shows) { this.shows = solo; this.plate.style.display = solo ? "none" : ""; this.counter.style.display = solo ? "" : "none"; } if (solo && this.kind !== (tall ? "tall" : "wide")) this.bar(); const mark = `${w} ${high} ${solo}`; if (mark !== this.sized) { this.sized = mark; const q = this.aim({ ...s, split: 0 }), r = this.aim({ ...s, split: 1, share: tall ? .60 : .45, near: 1 }); size(desk, boxOf(tall), q.desk.u); size(plate, place.box, r.table.u); }
     lay(desk, a); const seen = split > 0; if (seen !== this.seen) { this.seen = seen; kitchen.style.visibility = seen ? "visible" : ""; } if (seen) { const e = Math.round(edge); put(kitchen, "transform", tall ? `translate3d(0, ${e - high}px, 0)` : `translate3d(${e}px, 0, 0)`); lay(plate, tall ? { ...b, y: b.y + high - e } : { ...b, x: b.x - e }); }
     const flies = carry > 0 && carry < 1, home = on(at.desk.phone, a), table = on(place.phone, b), phone = carry <= 0 ? home : carry >= 1 ? table : this.fly(carry, home, table);
     put(this.bare, "opacity", part(carry, 0, .035).toFixed(3)); put(solo ? this.leans : this.lies, "opacity", part(carry, .95, 1).toFixed(3)); const near = part(carry, .62, .97); put(this.falls, "opacity", (near * (1 - part(carry, .97, 1)) * .8).toFixed(3)); put(this.falls, "transform", `translate(${((1 - near) * 26).toFixed(1)}%, ${((1 - near) * 18).toFixed(1)}%) scale(${(1.3 - .3 * near).toFixed(3)})`);
