@@ -11,7 +11,7 @@ a { color: inherit; } [hidden] { display: none !important; }
 
 /* The top: the star at the left, the code at the right, and between them the bar with the sections. `?plain` has no bar. */
 .crown { position: fixed; z-index: 20; inset: 0 0 auto; height: 76px; padding: 0 var(--side); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; pointer-events: none; } .crown > * { pointer-events: auto; } .crown::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -34px; background: linear-gradient(rgb(6 8 13 / .94) 30%, rgb(6 8 13 / .6) 66%, transparent); opacity: var(--cover, 0); pointer-events: none; transition: opacity .3s ease; } :is(.shown, .near2) .crown::before { opacity: 0; } .crown a { text-decoration: none; }
-.logo { justify-self: start; display: inline-flex; align-items: center; gap: .55rem; font-weight: 640; font-size: 1.16rem; letter-spacing: -.02em; } .logo svg { flex: none; width: 1.5rem; height: 1.5rem; fill: #fff; filter: drop-shadow(0 0 7px rgb(var(--light) / .95)); }
+.logo { justify-self: start; display: inline-flex; align-items: center; } .logo svg { flex: none; overflow: visible; fill: #fff; } .logo .name { height: 2.05rem; margin-top: -.18rem; } .logo .one { display: none; width: 1.6rem; height: 1.6rem; } .logo :is(.one, .dot) { filter: drop-shadow(0 0 7px rgb(var(--light) / .95)); }
 .github { grid-column: 3; justify-self: end; display: inline-flex; align-items: center; gap: .5rem; font-size: .95rem; font-weight: 550; } .github svg { width: 1.15rem; }
 .sections { grid-column: 2; display: flex; padding: 4px; border-radius: 22px; background: rgb(22 27 38 / .60); backdrop-filter: blur(22px) saturate(1.7); -webkit-backdrop-filter: blur(22px) saturate(1.7); box-shadow: 0 8px 30px rgb(0 0 0 / .28), inset 0 0 0 1px rgb(255 255 255 / .11), inset 0 1px 0 rgb(255 255 255 / .12); }
 .crown .sections a { white-space: nowrap; padding: .42rem 1.05rem; border-radius: 18px; font-size: .93rem; font-weight: 550; color: var(--quiet); transition: color .16s ease, background .16s ease; } .crown .sections a[aria-current] { color: var(--ink); background: rgb(255 255 255 / .13); }
@@ -67,7 +67,7 @@ h1 { font-size: clamp(2.6rem, min(5.4vw, 10.4vh), 6.2rem); line-height: .95; let
 .get, .steps, .people, .safe { position: relative; z-index: 2; } .people, .safe { background: #06080d; } .steps { min-height: 100vh; } .get { background: #06080d; }
 @media (hover: hover) and (pointer: fine) { .button:hover { background: #fff; } .crown .sections a:hover, .more:hover { color: var(--ink); } .task:hover { scale: 1.045; background-color: rgb(255 255 255 / .10); opacity: 1 !important; } .halt:hover { background: rgb(255 255 255 / .2); } .see10:not([aria-pressed="true"]):hover { background-color: rgb(150 205 255 / .20); } .asks2 button:hover { filter: brightness(1.12); } }
 @media (max-width: 700px) {
-  .crown { height: 64px; } .github { font-size: 0; gap: 0; } .github svg { width: 1.45rem; } .crown .sections a { padding: .38rem .72rem; font-size: .86rem; } .logo { font-size: 0; gap: 0; } .plain .logo { font-size: 1.1rem; gap: .5rem; } .get .go { grid-auto-flow: row; justify-items: center; }
+  .crown { height: 64px; } .github { font-size: 0; gap: 0; } .github svg { width: 1.45rem; } .crown .sections a { padding: .38rem .72rem; font-size: .86rem; } :root:not(.plain) .logo .name { display: none; } :root:not(.plain) .logo .one { display: block; } .get .go { grid-auto-flow: row; justify-items: center; }
   .place { display: none; }
 }
 @media (max-width: 700px) and (min-height: 521px), (max-width: 700px) and (max-aspect-ratio: 1049/1000) {
@@ -75,7 +75,7 @@ h1 { font-size: clamp(2.6rem, min(5.4vw, 10.4vh), 6.2rem); line-height: .95; let
 }
 /* The star goes to the top too, so a slim phone needs no word for it. */
 @media (max-width: 480px) { .crown .sections a:first-child { display: none; } }
-@media (max-width: 380px) { .crown { padding: 0 12px; } .crown .sections a { padding: .36rem .5rem; font-size: .8rem; } .logo svg { width: 1.3rem; } .github svg { width: 1.3rem; } }
+@media (max-width: 380px) { .crown { padding: 0 12px; } .crown .sections a { padding: .36rem .5rem; font-size: .8rem; } .logo .one { width: 1.4rem; } .github svg { width: 1.3rem; } }
 .tall .pill[data-state="rest"] { display: none; } .tall .pill { margin-bottom: 53px; } .tall .tasks[data-small] .task { font-size: 14px; height: 44px; }
 .slim .task { font-size: 14.5px; padding: 0 12px 0 15px; grid-template: 1fr / minmax(0, 1fr) auto; align-items: center; align-content: center; gap: 0 10px; border-radius: 22px; } .slim .task { grid-template: auto auto / minmax(0, 1fr) auto; gap: 2px 8px; } .slim .task b { grid-area: 1 / 1; font-size: 1em; } .slim .task .with { display: none; } .slim .task .way4 { grid-area: 2 / 1; margin: 0; font-size: .86em; letter-spacing: -.01em; } .slim .task .way4 .sign { display: none; } .slim .task .way4 span { margin: 0; } .slim .play { grid-area: 1 / 2 / 3 / 3; align-self: center; width: 34px; height: 34px; }
 .slim .tasks[data-small] .task { padding: 0 6px; font-size: 13px; grid-template: 1fr / 1fr; justify-items: center; } .slim .tasks[data-small] .task b { padding: 0; font-size: 1em; } .slim .tasks[data-small] .play { display: none; } .tall .tasks[data-small] .task:is([data-s="on"], [data-s="done"]) { background-color: rgb(255 255 255 / .24); }
@@ -92,7 +92,7 @@ h1 { font-size: clamp(2.6rem, min(5.4vw, 10.4vh), 6.2rem); line-height: .95; let
 @media (max-width: 350px) { .see10 { width: 44px; padding: 0; } .see10 span { display: none; } .pill .icon { display: none; } .tells { max-width: calc(100% - 46px); } .tells b { font-size: .94rem; } .slim .tasks[data-small] .task { font-size: 11.5px; padding: 0; } .slim .tasks .long { display: none; } .slim .tasks .short { display: inline; } }
 /* A phone on its side. The words keep the left, the tasks are one row under the Mac, and the pill takes their place while Friday works. */
 @media (max-height: 520px) and (min-aspect-ratio: 105/100) {
-  .crown { height: 50px; } .crown::before { inset: 0 0 -18px; } .crown .sections a { padding: .3rem .8rem; font-size: .86rem; } .logo { font-size: 1.05rem; gap: .5rem; } .logo svg { width: 1.3rem; height: 1.3rem; }
+  .crown { height: 50px; } .crown::before { inset: 0 0 -18px; } .crown .sections a { padding: .3rem .8rem; font-size: .86rem; } .logo .name { height: 1.8rem; } .logo .one { width: 1.4rem; height: 1.4rem; }
   .words { top: calc(50% + 21px); width: min(24rem, 29vw); } h1 { font-size: clamp(1.6rem, min(4.9vw, 11.4vh), 3.4rem); } .lead { margin-top: .6rem; font-size: clamp(.8rem, min(1.75vw, 4.4vh), 1.05rem); line-height: 1.4; } .opening .go { margin-top: .8rem; gap: .5rem; font-size: .84rem; } .button { padding: .62rem 1.1rem; font-size: .94rem; white-space: nowrap; }
   .place { display: none; } .stage::after, .stage.full::after { height: 96px; } .below { bottom: max(5px, env(safe-area-inset-bottom) - 10px); } .truth { margin-top: 0; font-size: .68rem; line-height: 14px; white-space: nowrap; }
   .bar { width: 100%; display: grid; justify-items: center; container: bar / inline-size; } .below { left: 0; right: auto; width: 100%; grid-template-columns: minmax(0, 1fr); } .split .below { width: var(--edge); } .split.solo .below { width: 46%; margin-left: calc(var(--side) - 20px); } .split.solo .truth { white-space: normal; line-height: 12px; }
@@ -102,4 +102,4 @@ h1 { font-size: clamp(2.6rem, min(5.4vw, 10.4vh), 6.2rem); line-height: .95; let
 @media (max-height: 520px) and (min-aspect-ratio: 105/100) { .get { min-height: 100svh; padding: 60px var(--side) 40px; } .get h2 { font-size: 2.4rem; } .get .lead { font-size: 1rem; } .get .go { grid-auto-flow: column; } }
 @media (max-height: 380px) and (min-aspect-ratio: 105/100) { .opening .go span { display: none; } }
 @container bar (max-width: 540px) { .pill .zigzag { display: none; } }
-@media (max-width: 700px) and (max-height: 520px) and (min-aspect-ratio: 105/100) { :root:not(.plain) .logo { font-size: 0; } }
+@media (max-width: 700px) and (max-height: 520px) and (min-aspect-ratio: 105/100) { :root:not(.plain) .logo .name { display: none; } :root:not(.plain) .logo .one { display: block; } }

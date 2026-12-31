@@ -16,7 +16,7 @@ const tasks = page.tasks = new Tasks(i => { if (page.desk) return page.desk.pick
 // MARK: Scrolling. The table comes up over the desk like a cover.
 const lenis = calm ? null : new Lenis({ lerp: .1 }), next = $("#steps"), goes = page.goes = (to, long = 1.5, then) => { if (lenis) return lenis.scrollTo(to, { duration: long, onComplete: then }); scrollTo({ top: typeof to === "number" ? to : $(to).offsetTop }); then?.(); };
 const links = [...document.querySelectorAll(".sections a")]; function mark() { page.cover = clamp(1 - next.getBoundingClientRect().top / innerHeight); for (const e of [box, next, $(".crown")]) e.style.setProperty("--cover", page.cover.toFixed(4)); const above = id => $(id).getBoundingClientRect().top < innerHeight * .5, at = ["get", "safe", "steps"].find(id => above("#" + id)) ?? "top"; for (const a of links) if (a.dataset.to === at) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }
-addEventListener("scroll", mark, { passive: true }); for (const a of [...links, $(".logo")]) a.onclick = e => { e.preventDefault(); const to = a.dataset.to ?? "top"; goes(to === "top" ? 0 : "#" + to); };
+addEventListener("scroll", mark, { passive: true }); for (const a of [...links, $(".logo"), ...document.querySelectorAll(".ways11 a[href^='#']")]) a.onclick = e => { e.preventDefault(); const to = a.dataset.to ?? a.hash.slice(1); goes(to === "top" ? 0 : "#" + to); };
 addEventListener("pointermove", e => { if (e.pointerType !== "touch") page.aim = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
 
 // MARK: Sizes and frames
@@ -46,4 +46,5 @@ const steps = once(async () => { const [{ Steps }, { People }, { Inside }, { Ask
 const desk = once(async () => { const [{ open }] = await Promise.all([import("./desk.js"), looks()]); page.desk = await open(page); resize(true); root.classList.add("lit"); const first = waits >= 0 ? waits : +(ask.get("task") ?? 0) - 1; if (first >= 0) page.desk.pick(first); });
 /// On a very slow or counted connection the rest of the desk waits until somebody picks a task.
 const line = navigator.connection, thrifty = line?.saveData || /2g/.test(line?.effectiveType ?? "");
-const later = async () => { await steps(); if (!thrifty || ask.has("task")) await desk(); }; if (document.readyState === "complete") later(); else addEventListener("load", () => setTimeout(later, 60), { once: true });
+const end = once(async () => { const { Foot } = await import("./foot.js"); page.foot11 = new Foot($(".foot11"), { calm, top: () => goes(0, 1.8) }); });
+const later = async () => { await steps(); end(); if (!thrifty || ask.has("task")) await desk(); }; if (document.readyState === "complete") later(); else addEventListener("load", () => setTimeout(later, 60), { once: true });
