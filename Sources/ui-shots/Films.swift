@@ -47,7 +47,7 @@ import SwiftUI
         one.add(.working("Opening Maya's chat", proven: 0, of: 4), 0.8)
         one.add(.working("Opening Maya's chat", proven: 1, of: 4), 0.5)
         one.add(.working("Typing the message", proven: 2, of: 4), 1.1)
-        let ask = BarState.asking("Send this to Maya?", message: "I'll be late", yes: "Send")
+        let ask = BarState.asking(Ask("Send to Maya?", message: "I'll be late", yes: "Send", sends: true, place: "WhatsApp", ears: .open))
         one.add(ask, 2.6)
         one.add(ask, 0.16, held: true)
         one.add(.working("Sending", proven: 3, of: 4), 0.9)

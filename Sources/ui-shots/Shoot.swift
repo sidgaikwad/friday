@@ -94,7 +94,7 @@ import SwiftUI
 
         if wants("mac") || wants("both") || wants("side") {
             let (window, _) = desk(bar: bar([.listening(""), .listening("plan a trip to France")], voice: 0.7))
-            let (asking, _) = desk(bar: bar([.thinking("tell Maya I'll be late"), .asking("Send this to Maya?", message: "I'll be late", yes: "Send")], seconds: 2))
+            let (asking, _) = desk(bar: bar([.thinking("tell Maya I'll be late"), .asking(Ask("Send to Maya?", message: "I'll be late", yes: "Send", sends: true, place: "WhatsApp", ears: .open))], seconds: 2))
             wait(3)
             if wants("mac") {
                 let set = PhotoSet(), book = BookModel(Studio.picture(window), keys: keys, open: 104)
@@ -179,7 +179,7 @@ import SwiftUI
             let set = PhotoSet()
             let faces: [(String, [BarState])] = [
                 ("listening", [.listening(""), .listening("plan a trip to France")]), ("thinking", [.thinking("plan a trip to France in January")]), ("question", [.needing("Where are you flying from?", isListening: true)]),
-                ("working", [.working("Typing the message", proven: 2, of: 4)]), ("asking", [.asking("Send this to Maya?", message: "I'll be late", yes: "Send")]), ("done", [.done("Sent to Maya")]),
+                ("working", [.working("Typing the message", proven: 2, of: 4)]), ("asking", [.asking(Ask("Send to Maya?", message: "I'll be late", yes: "Send", sends: true, place: "WhatsApp", ears: .open))]), ("done", [.done("Sent to Maya")]),
             ]
             for (name, states) in faces {
                 let renderer = ImageRenderer(content: BarView<EmptyView>(bar(states, voice: 0.6, seconds: 1.4), glass: .drawn))
