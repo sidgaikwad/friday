@@ -104,7 +104,7 @@ private var cola: [String: Any] { MadeUpZepto.thing("cola", "Cola Zero", "300 ml
     #expect(try await one.errand.add("Pipeline Punch", 1).isDone && one.safe.key?.access != "access-0" && one.account.isConnected)
     // There is no new one.
     one.zepto.set { ($0.good, $0.refresh) = ([], []) }
-    #expect(await one.trouble { try await one.errand.add("Pipeline Punch", 1) } == "Zepto ended the login. Connect it again in Settings, under Zepto")
+    #expect(await one.trouble { try await one.errand.add("Pipeline Punch", 1) } == "Zepto ended the login")
     #expect(!one.account.isConnected && one.safe.key == nil && one.zepto.cart == ["can": 1])
     // A locked iPhone gives no key, and that ends nothing.
     let two = Shopper(), key = two.safe.all.withLock { $0.removeValue(forKey: "zepto") }
@@ -125,7 +125,9 @@ private var cola: [String: Any] { MadeUpZepto.thing("cola", "Cola Zero", "300 ml
         #expect(await one.trouble { try await one.errand.add("Pipeline Punch", 1) } == "Zepto lets me ask only so often. Try again in some minutes" && one.zepto.tools == ["search_products"])
     }
     one.zepto.set { $0.trouble["update_cart"] = (403, nil) }
-    #expect(await one.trouble { try await one.errand.add("Pipeline Punch", 1) }.contains("isn't good for that") && one.account.isConnected)
+    #expect(await one.trouble { try await one.errand.add("Pipeline Punch", 1) } == "Zepto says my key isn't good for a cart" && one.account.isConnected)
+    one.zepto.set { $0.trouble["view_cart"] = (403, nil) }
+    #expect(await one.trouble { try await one.errand.show() } == "Zepto says my key isn't good for a cart. Disconnect Zepto in Settings, and connect it again")
     one.zepto.set { $0.trouble["update_cart"] = (200, "Error: The store is closed now.\nstack trace") }
     #expect(await one.trouble { try await one.errand.add("Pipeline Punch", 1) } == "Zepto says: The store is closed now.")
     one.zepto.set { $0.isGone = true }

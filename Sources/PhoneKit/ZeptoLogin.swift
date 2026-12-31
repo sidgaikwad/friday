@@ -12,8 +12,10 @@ struct ZeptoKey: Codable, Equatable, Sendable {
     let server: String
 }
 
-/// Zepto doesn't take the key any more, and gives no new one.
-struct ZeptoEnded: Error {}
+/// Zepto doesn't take the key any more, and gives no new one. `word`: its own short word for why, if it said one.
+struct ZeptoEnded: Error { var word: String? }
+/// Zepto takes the key, but not for this. A new login may give a better one.
+struct ZeptoMayNot: Error {}
 
 /// The steps of logging in to Zepto's own service for AI apps. You type your number and the code on Zepto's page, so neither comes past here.
 public struct ZeptoLogin: Sendable {
@@ -77,7 +79,7 @@ public struct ZeptoLogin: Sendable {
         guard let refresh = old.refresh else { throw ZeptoEnded() }
         let got = try await post(try await places().token, form: ["grant_type": "refresh_token", "refresh_token": refresh, "client_id": old.client, "resource": resource])
         // Only a clear no ends it. Zepto may also just be out of order.
-        if got.status == 400 || got.status == 401 { throw ZeptoEnded() }
+        if got.status == 400 || got.status == 401 { throw ZeptoEnded(word: (got.fields["error"] as? String).map { String($0.filter { $0.isLetter || $0 == "_" }.prefix(40)) }) }
         guard got.status < 300, let key = key(got.fields, old.client, before: refresh, now) else { throw PhoneTrouble("Zepto doesn't answer right now (\(got.status))") }
         return key
     }

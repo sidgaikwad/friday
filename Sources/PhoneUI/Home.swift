@@ -34,6 +34,7 @@ struct Home: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { below }
         .contentShape(.rect)
         .onTapGesture { typing = false }
+        .modifier(ConnectsZepto(phone: phone))
         .onChange(of: macWaits) { if macWaits { (kept, draft) = (draft, "") } else { if draft.isEmpty { draft = kept }; kept = "" } }
         .animation(calm ? nil : .spring(duration: 0.45, bounce: 0), value: phone.turns.isEmpty)
         .animation(calm ? nil : .spring(duration: 0.35, bounce: 0), value: phone.agreeing)

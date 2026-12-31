@@ -14,9 +14,11 @@ import Foundation
     /// `isDone`: something changed.
     struct Came: Equatable { let words: String, isDone: Bool }
     private struct Left: Error {}
-    /// It went wrong before anything was sent to the cart. So you can still do it yourself in the Zepto app.
-    struct Stuck: Error, CustomStringConvertible { let description: String, isOffline: Bool }
+    /// It went wrong before anything was in the cart. So you can still do it yourself in the Zepto app.
+    /// `needsLogin`: connecting Zepto again would help.
+    struct Stuck: Error, CustomStringConvertible { let description: String; var isOffline = false, needsLogin = false }
     private static let offline = PhoneTrouble("I can't reach Zepto, because the iPhone is offline")
+    private static let mayNot = "Zepto says my key isn't good for a cart"
 
     func add(_ wish: String, _ count: Int) async throws -> Came {
         var isSent = false
@@ -27,7 +29,7 @@ import Foundation
                 let (all, times) = Self.best(found, for: wish)
                 return try await put(all, count == 1 ? times ?? 1 : count, wish, shop, place) { isSent = true }
             }
-        } catch let trouble as PhoneTrouble where !isSent { throw Stuck(description: "\(trouble)", isOffline: trouble == Self.offline) }
+        } catch is ZeptoEnded { throw Stuck(description: account.why, needsLogin: true) } catch is ZeptoMayNot { throw Stuck(description: Self.mayNot, needsLogin: true) } catch let trouble as PhoneTrouble where !isSent { throw Stuck(description: "\(trouble)", isOffline: trouble == Self.offline) }
     }
 
     private func put(_ all: [ZeptoThing], _ count: Int, _ wish: String, _ shop: ZeptoShop, _ place: ZeptoPlace, sends: () -> Void) async throws -> Came {
@@ -76,7 +78,7 @@ import Foundation
     }
 
     func show() async throws -> Came {
-        try await go(leaving: "I didn't look") { shop, place in
+        try await asking(leaving: "I didn't look") { shop, place in
             doing("Looking in your cart")
             let all = try await shop.cart(at: place)
             guard !all.isEmpty else { return Came(words: "The Zepto cart I fill is empty. The one in the Zepto app is another one, and I can't see it.", isDone: false) }
@@ -87,7 +89,7 @@ import Foundation
 
     /// `nil`: everything.
     func remove(_ what: String?) async throws -> Came {
-        try await go(leaving: "I left your Zepto cart as it was") { shop, place in
+        try await asking(leaving: "I left your Zepto cart as it was") { shop, place in
             doing("Looking in your cart")
             let all = try await shop.cart(at: place)
             guard !all.isEmpty else { return Came(words: "The Zepto cart I fill is empty already. The one in the Zepto app is another one, and I can't see it.", isDone: false) }
@@ -113,6 +115,11 @@ import Foundation
 
     // MARK: Parts
 
+    /// When the login is the trouble, it says where to mend that.
+    private func asking(leaving: String, _ work: (ZeptoShop, ZeptoPlace) async throws -> Came) async throws -> Came {
+        do { return try await go(leaving: leaving, work) } catch is ZeptoEnded { throw PhoneTrouble("\(account.why). Connect it again in Settings, under Zepto") } catch is ZeptoMayNot { throw PhoneTrouble("\(Self.mayNot). Disconnect Zepto in Settings, and connect it again") }
+    }
+
     private func go(leaving: String, _ work: (ZeptoShop, ZeptoPlace) async throws -> Came) async throws -> Came {
         do {
             let shop = account.shop
@@ -120,9 +127,9 @@ import Foundation
         } catch is Left {
             try Task.checkCancellation()
             return Came(words: leaving, isDone: false)
-        } catch is ZeptoEnded {
-            account.hasEnded()
-            throw PhoneTrouble("Zepto ended the login. Connect it again in Settings, under Zepto")
+        } catch let ended as ZeptoEnded {
+            account.hasEnded(ended.word)
+            throw ended
         } catch let error as URLError {
             try Task.checkCancellation()
             throw error.code == .notConnectedToInternet ? Self.offline : PhoneTrouble("I can't reach Zepto right now")
@@ -221,7 +228,7 @@ enum Pick: Equatable {
         if words.contains(where: no.contains), words.allSatisfy({ no.contains($0) || ["thanks", "thank", "you", "of", "them", "these", "please", "it"].contains($0) }) { return .none }
         let order = ["first": 0, "second": 1, "third": 2, "fourth": 3, "fifth": 4, "sixth": 5, "last": all.count - 1]
         if let place = words.lazy.compactMap({ order[$0] }).first { return all.indices.contains(place) ? .one(place) : .unclear }
-        var rest = words.filter { !["the", "number", "option", "a", "of", "take", "add", "please", "yes", "for", "it", "i", "want", "is", "rupees"].contains($0) }
+        var rest = words.filter { !["the", "number", "option", "a", "of", "take", "add", "please", "yes", "for", "it", "i", "want", "is", "just", "rupees"].contains($0) }
         if rest.count == 1, let number = Int(rest[0]), all.indices.contains(number - 1) { return .one(number - 1) }
         // "The 350 ml one".
         if rest.count > 1, rest.last == "1" { rest.removeLast() }

@@ -4,17 +4,6 @@ import Network
 import Testing
 @testable import PhoneKit
 
-/// What the browser does with the address: it asks, and doesn't follow a `friday-login://`.
-private final class Browser: NSObject, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? { nil }
-    static func open(_ url: URL) async throws -> (status: Int, next: String?) {
-        let session = URLSession(configuration: .ephemeral, delegate: Browser(), delegateQueue: nil)
-        defer { session.invalidateAndCancel() }
-        let answer = try await session.data(from: url).1 as! HTTPURLResponse
-        return (answer.statusCode, answer.value(forHTTPHeaderField: "Location"))
-    }
-}
-
 @MainActor private struct Stage {
     let zepto = MadeUpZepto(), safe = ZeptoSafe(), account: ZeptoAccount
     init() { account = ZeptoAccount(safe.vault, zepto.login) }
@@ -112,6 +101,23 @@ private final class Browser: NSObject, URLSessionTaskDelegate {
     one.zepto.set { ($0.isGone, $0.good, $0.refresh) = (false, [], []) }
     await one.account.check()
     #expect(!one.account.isConnected && one.safe.key == nil && one.account.news?.words == "Zepto ended the login. Connect it again.")
+    // The next start of the app still knows why.
+    #expect(ZeptoAccount(one.safe.vault, one.zepto.login).hasEndedWhy == "Zepto ended the login. Its word for why: invalid_grant")
+    await one.connect()
+    #expect(one.account.isConnected && one.account.hasEndedWhy == nil && one.account.why == "Zepto isn't connected on this iPhone")
+}
+
+/// The key it has isn't good enough, so you log in once more.
+@Test @MainActor func aSecondZeptoLoginTakesThePlaceOfTheFirst() async {
+    let one = Stage()
+    await one.connect()
+    await one.connect()
+    #expect(one.safe.key?.access == "access-1")
+    await one.account.connect(again: true) { [zepto = one.zepto] page in _ = try await Browser.open(zepto.loggedIn(on: page)) }
+    #expect(one.safe.key?.access == "access-2" && one.account.isConnected && one.zepto.now.withLock { $0.good } == ["access-2"])
+    // You close the page: the first one stays.
+    await one.account.connect(again: true) { _ in throw CancellationError() }
+    #expect(one.safe.key?.access == "access-2" && one.account.isConnected && one.account.news?.isGood == false)
 }
 
 @Test @MainActor func zeptoIsForgottenEvenWithoutANetwork() async {

@@ -64,7 +64,9 @@ final class MadeUpZepto: Sendable {
                 guard let code = now.codes.removeValue(forKey: form["code"] ?? ""), code.client == client, code.back == form["redirect_uri"], code.challenge == secret else { return reply(["error": "invalid_grant"], 400) }
                 return keys()
             case "/revoke":
-                (now.good, now.refresh) = ([], [])
+                // Only this login, not another one.
+                let number = Self.form(body)["token"]?.split(separator: "-").last ?? ""
+                now.good.remove("access-\(number)"); now.refresh.remove("refresh-\(number)")
                 return .init(Data(), 200)
             case "/mcp":
                 let access = request.value(forHTTPHeaderField: "Authorization")?.replacing("Bearer ", with: "") ?? ""
@@ -133,6 +135,17 @@ final class MadeUpZepto: Sendable {
             $0.codes["code-1"] = (client, back, challenge)
             return URL(string: "\(back)?code=code-1&state=\(state)&iss=https%3A%2F%2Fauth.example.com")!
         }
+    }
+}
+
+/// What the browser does with the address: it asks, and doesn't follow a `friday-login://`.
+final class Browser: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? { nil }
+    static func open(_ url: URL) async throws -> (status: Int, next: String?) {
+        let session = URLSession(configuration: .ephemeral, delegate: Browser(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let answer = try await session.data(from: url).1 as! HTTPURLResponse
+        return (answer.statusCode, answer.value(forHTTPHeaderField: "Location"))
     }
 }
 

@@ -19,7 +19,9 @@ import Observation
     @ObservationIgnored private var device = UUID().uuidString.lowercased()
     @ObservationIgnored private var talk: ZeptoShop?
     @ObservationIgnored private var renewing: Task<ZeptoKey, any Error>?
-    private struct Kept: Codable { let device: String, place: ZeptoPlace? }
+    /// Zepto ended the login by itself, and this is its word for why.
+    private var ended: String?
+    private struct Kept: Codable { let device: String, place: ZeptoPlace?; var ended: String? }
 
     init(_ vault: Phone.Vault, _ login: ZeptoLogin = .real) { (self.vault, self.login) = (vault, login); look() }
 
@@ -28,9 +30,14 @@ import Observation
         guard !isBusy else { return }
         isConnected = key != nil
         // The Keychain takes no spaces, and an address has some.
-        guard isConnected, place == nil, let kept = vault.read("zepto-place").flatMap({ Data(base64Encoded: $0) }).flatMap({ try? JSONDecoder().decode(Kept.self, from: $0) }) else { return }
-        (device, place) = (kept.device, kept.place)
+        guard place == nil, let kept = vault.read("zepto-place").flatMap({ Data(base64Encoded: $0) }).flatMap({ try? JSONDecoder().decode(Kept.self, from: $0) }) else { return }
+        (device, place, ended) = (kept.device, kept.place, kept.ended)
     }
+
+    /// Why Friday can't get at a cart there.
+    public var why: String { ended == nil ? "Zepto isn't connected on this iPhone" : "Zepto ended the login" }
+    /// The same for Settings, with Zepto's own word for it.
+    public var hasEndedWhy: String? { isConnected ? nil : ended.map { "Zepto ended the login\($0.isEmpty ? "" : ". Its word for why: \($0)")" } }
 
     // MARK: Shopping
 
@@ -46,17 +53,16 @@ import Observation
         return new
     }
 
-    func keep(_ place: ZeptoPlace?) {
-        self.place = place
-        if let all = try? JSONEncoder().encode(Kept(device: device, place: place)) { try? vault.save(all.base64EncodedString(), "zepto-place") }
-    }
+    func keep(_ place: ZeptoPlace?) { self.place = place; keep() }
+    private func keep() { if let all = try? JSONEncoder().encode(Kept(device: device, place: place, ended: ended)) { try? vault.save(all.base64EncodedString(), "zepto-place") } }
     /// Next time it asks you which address you mean.
     public func forgetAddress() { keep(nil) }
 
     /// Zepto doesn't take the key any more.
-    func hasEnded() {
+    func hasEnded(_ word: String? = nil) {
         vault.forget("zepto")
-        (isConnected, talk) = (false, nil)
+        (isConnected, talk, ended) = (false, nil, word ?? "")
+        keep()
     }
 
     /// Each old key gets only one new one, so nobody may ask for it twice.
@@ -73,9 +79,9 @@ import Observation
         return new
     }
 
-    /// `show` brings up Zepto's page, and comes back when that is done or you closed it.
-    public func connect(_ show: @MainActor (URL) async throws -> Void) async {
-        guard !isConnected else { return }
+    /// `show` brings up Zepto's page, and comes back when that is done or you closed it. `again`: the key it has isn't good enough.
+    public func connect(again: Bool = false, _ show: @MainActor (URL) async throws -> Void) async {
+        guard !isConnected || again else { return }
         await work {
             let door = try await ComeBack()
             self.door = door
@@ -85,6 +91,7 @@ import Observation
             do { try await show(going.page) } catch { guard door.answer != nil else { throw PhoneTrouble("Zepto's page was closed, so nothing is connected") } }
             guard let answer = door.answer else { throw PhoneTrouble("Zepto's page didn't come back with an answer") }
             let key = try await login.finish(answer, going)
+            if let old = self.key { _ = await login.giveBack(old) }
             do {
                 guard try await login.works(key) else { throw PhoneTrouble("Zepto gave me a key, but its shop doesn't take it") }
                 try keep(key)
@@ -92,6 +99,9 @@ import Observation
                 _ = await login.giveBack(key)
                 throw error
             }
+            // What it knew of the talk before belongs to the old key.
+            (talk, ended) = (nil, nil)
+            keep()
             return "Connected. Zepto takes the key."
         }
     }
@@ -113,7 +123,7 @@ import Observation
             hasEnded()
             // Your address goes too.
             vault.forget("zepto-place")
-            (place, device) = (nil, UUID().uuidString.lowercased())
+            (place, device, ended) = (nil, UUID().uuidString.lowercased(), nil)
             if let key, await !login.giveBack(key) { return "I deleted the key here. I couldn't tell Zepto, so there it may stay good for a while" }
             return "Disconnected. The key is deleted."
         }
@@ -136,9 +146,9 @@ import Observation
         guard !isBusy else { return }
         (isBusy, news) = (true, nil)
         defer { isBusy = false }
-        do { news = (try await what(), true) } catch is ZeptoEnded {
-            hasEnded()
-            news = ("Zepto ended the login. Connect it again.", false)
+        do { news = (try await what(), true) } catch let end as ZeptoEnded {
+            hasEnded(end.word)
+            news = ("\(why). Connect it again.", false)
         } catch let error as PhoneTrouble { news = ("\(error)", false) } catch { news = ("That didn't work. The iPhone says: \(error.localizedDescription)", false) }
     }
 }

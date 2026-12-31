@@ -135,7 +135,7 @@ struct ZeptoPlace: Codable, Equatable, Sendable {
         switch reply.status {
         case 200..<300: break
         case 401: throw Lost.key
-        case 403: throw Self.mayNot
+        case 403: throw ZeptoMayNot()
         case 400, 404: throw Lost.talk
         case 429: throw Self.tooOften
         default: throw PhoneTrouble("Zepto doesn't answer right now (\(reply.status))")
@@ -146,13 +146,12 @@ struct ZeptoPlace: Codable, Equatable, Sendable {
         return result
     }
 
-    private static let mayNot = PhoneTrouble("My key from Zepto isn't good for that. Disconnect Zepto in Settings, and connect it again")
     private static let tooOften = PhoneTrouble("Zepto lets me ask only so often. Try again in some minutes")
 
     /// What Zepto says went wrong. Its own words are only shown, never followed.
-    private static func trouble(_ said: String) -> PhoneTrouble {
+    private static func trouble(_ said: String) -> any Error {
         if said.first(#"\b(429|too many requests|rate.?limit)"#) != nil { return tooOften }
-        if said.first(#"\b(insufficient.?scope|not permitted|permission|forbidden|403)\b"#) != nil { return mayNot }
+        if said.first(#"\b(insufficient.?scope|not permitted|permission|forbidden|403)\b"#) != nil { return ZeptoMayNot() }
         let line = said.split(whereSeparator: \.isNewline).first.map { String($0).replacingOccurrences(of: #"^\W*(?:error:? *)*"#, with: "", options: [.regularExpression, .caseInsensitive]) } ?? ""
         return PhoneTrouble(line.isEmpty ? "Zepto couldn't do that" : "Zepto says: \(line.prefix(140))")
     }

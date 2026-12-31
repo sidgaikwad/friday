@@ -20,6 +20,7 @@ struct ZeptoPage: View {
                     Button("Connect Zepto", systemImage: "cart") { Task { await zepto.connect(show) } }
                 }
                 if zepto.isBusy { HStack(spacing: 10) { ProgressView(); Text("One moment").foregroundStyle(theme.quiet) } }
+                if zepto.news == nil, let why = zepto.hasEndedWhy { Label(why, systemImage: "exclamationmark.circle.fill").foregroundStyle(theme.bad) }
                 if let news = zepto.news { Label(news.words, systemImage: news.isGood ? "checkmark.circle.fill" : "exclamationmark.circle.fill").foregroundStyle(news.isGood ? theme.good : theme.bad) }
             } footer: { Foot { Text("You type your number and the code on Zepto's own page. I don't see them. Zepto gives me a key, and I keep it in this iPhone's Keychain.") } }
             .disabled(zepto.isBusy)
@@ -41,6 +42,29 @@ struct ZeptoPage: View {
         .onChange(of: phase) { if phase == .active { Task { await zepto.cameBack() } } }
     }
 
+    private func show(_ page: URL) async throws { try await web.showZepto(page) }
+}
+
+/// Brings up Zepto's page when Friday needs it in the middle of something, and lets it go on after that.
+struct ConnectsZepto: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.webAuthenticationSession) private var web
+    let phone: Phone
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: phone.connectsZepto) {
+                guard phone.connectsZepto else { return }
+                Task {
+                    await phone.zepto.connect(again: true) { try await web.showZepto($0) }
+                    phone.zeptoCameBack()
+                }
+            }
+            .onChange(of: phase) { if phase == .active, phone.connectsZepto { Task { await phone.zepto.cameBack() } } }
+    }
+}
+
+extension WebAuthenticationSession {
     /// Nothing of it stays in Safari.
-    private func show(_ page: URL) async throws { _ = try await web.authenticate(using: page, callbackURLScheme: ZeptoAccount.scheme, preferredBrowserSession: .ephemeral) }
+    @MainActor fileprivate func showZepto(_ page: URL) async throws { _ = try await authenticate(using: page, callbackURLScheme: ZeptoAccount.scheme, preferredBrowserSession: .ephemeral) }
 }

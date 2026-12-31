@@ -178,6 +178,9 @@ public final class Phone {
     public var choices: [String] { missing != nil && options?.question == missing ? options?.all ?? [] : [] }
     /// More for the Zepto cart comes after this in the list.
     @ObservationIgnored private var hasMoreForZepto = false
+    /// Zepto's own page is needed now, and only a screen can show it. The app does that, and then says `zeptoCameBack`.
+    public private(set) var connectsZepto = false
+    @ObservationIgnored private var connecting: CheckedContinuation<Void, Never>?
     /// Siri asked for it, and nobody can answer a question.
     @ObservationIgnored private var isQuiet = false
     /// The Mac's words, when they are a plan for the iPhone and not yet an answer.
@@ -710,7 +713,7 @@ public final class Phone {
     /// For Siri: the answer in words, without a sound or a window. What needs another app waits for you to open Friday.
     public func quietly(_ said: String) async -> String {
         guard work == nil else { return "I'm still busy with something else" }
-        let order = settled(Order.read(said, usual: usual))
+        let order = Order.read(said, usual: usual)
         // It asks before it changes your cart, and Siri doesn't wait for an answer.
         let asks: (Order) -> Bool = { switch $0 { case .buy, .basket(.empty), .basket(.remove): true; default: false } }
         if case .several(let all) = order, all.contains(where: asks) { return "Open me for that, because I have to ask you something first" }
@@ -738,21 +741,83 @@ public final class Phone {
         start(said: question.isEmpty ? "What is this?" : question, picture: (png, words))
     }
 
-    /// Without a connected Zepto, all that is left is the search in its app.
-    private func settled(_ order: Order) -> Order {
-        switch order {
-        case .buy(let what, _):
-            zepto.look()
-            return zepto.isConnected ? order : .find(.zepto, what)
-        case .several(let all): return .several(all.map(settled))
-        case .fill(let text, let like, let clock): return .fill(text, like: settled(like), clock)
-        default: return order
+    // MARK: Zepto
+
+    /// A cart there needs a connected Zepto. Without one it says so and asks what you want, before anything begins.
+    /// `nil`: nothing is left to do now.
+    private func ready(_ all: [Order], _ said: String, _ id: UUID) async throws -> [Order]? {
+        guard !hands.isLocked, all.contains(where: \.fillsCart) else { return all }
+        zepto.look()
+        guard !zepto.isConnected else { return all }
+        guard !isQuiet else { throw PhoneTrouble("\(zepto.why). Open me for that") }
+        switch try await connect("\(zepto.why), so I can't put anything in a cart there", said, id) {
+        case .connected: return all
+        case .search: return all.map { if case .buy(let what, _) = $0 { .find(.zepto, what) } else { $0 } }
+        case .later: return nil
+        case .left:
+            guard all.contains(where: { !$0.fillsCart }) else { end(id, "I left it, so nothing is in a cart", .answered); return nil }
+            return all
+        }
+    }
+
+    private enum Door { case connected, search, left, later }
+
+    /// Says why it can't go on, and what you can do about it.
+    private func connect(_ why: String, _ said: String, _ id: UUID) async throws -> Door {
+        guard hands.isInFront else {
+            // Zepto's page only comes up in front. Then it asks.
+            laterSaid = (said, .now)
+            end(id, "\(why). " + (await offer("Tap to connect Zepto", note: "Tap to connect Zepto", "help you with that", or: "Open me, and I'll help you with that.")), .answered)
+            return .later
+        }
+        switch await pick("\(why). What shall I do?", ["Connect Zepto", "Only open the search in the Zepto app"], "\(why). Shall I connect it, or only open the search in the Zepto app?", yes: 0) {
+        case 0: break
+        case 1: return .search
+        default: try Task.checkCancellation(); return .left
+        }
+        try Task.checkCancellation()
+        show(busy("Connecting Zepto"))
+        await withCheckedContinuation { (connecting, connectsZepto) = ($0, true) }
+        try Task.checkCancellation()
+        guard zepto.news?.isGood == true, zepto.isConnected else { throw PhoneTrouble(zepto.news?.words ?? "Zepto isn't connected") }
+        return .connected
+    }
+
+    /// Zepto's page is done, or you closed it.
+    public func zeptoCameBack() {
+        let go = connecting
+        (connecting, connectsZepto) = (nil, false)
+        go?.resume()
+    }
+
+    /// `isAgain`: with a new login it still wasn't possible, so it doesn't ask for one once more.
+    private func fill(_ what: String, _ count: Int, _ said: String, _ id: UUID, isAgain: Bool = false) async throws -> ZeptoErrand.Came? {
+        do { return try await errand(isPart: gathered != nil && hasMoreForZepto).add(what, count) } catch let stuck as ZeptoErrand.Stuck {
+            guard gathered == nil else { throw PhoneTrouble("\(stuck)" + (stuck.needsLogin ? ". Connect it again in Settings, under Zepto" : "")) }
+            if stuck.needsLogin, !isAgain {
+                switch try await connect("\(stuck)", said, id) {
+                case .connected: return try await fill(what, count, said, id, isAgain: true)
+                case .search: break
+                case .left: return ZeptoErrand.Came(words: "I left it, so nothing was added", isDone: false)
+                case .later: return nil
+                }
+            } else {
+                // The search in its app is still there.
+                guard !stuck.isOffline, await decide("Look in the Zepto app?", "\(stuck).", "Open Zepto", "\(stuck). Shall I open the Zepto app?") else { try Task.checkCancellation(); throw PhoneTrouble("\(stuck)") }
+            }
+            try await perform(.find(.zepto, what), said, id)
+            return nil
         }
     }
 
     private func perform(_ order: Order, _ said: String, _ id: UUID) async throws {
-        // In a list that is done already, because what opens another app comes last there.
-        let order = gathered == nil ? settled(order) : order
+        var order = order
+        // In a list that is asked once, before it begins.
+        if gathered == nil, order.fillsCart {
+            let all = if case .several(let all) = order { all } else { [order] }
+            guard let all = try await ready(all, said, id) else { return }
+            order = all.count == 1 ? all[0] : .several(all)
+        }
         func did(_ did: Did) {
             if let undo = did.undo {
                 // Several steps are taken back together, the last one first.
@@ -849,14 +914,11 @@ public final class Phone {
         case .settings(let page): await open(page.link, "No app may switch that on an iPhone, so here is the page: \(page.rawValue)", or: "No app may switch that on an iPhone. It's in the Settings app, under \(page.rawValue)", in: "Settings")
         case .find(let finder, let what): await open(finder.link(what), finder.shown(what), or: "I couldn't open that", in: finder == .web ? "your browser" : finder.rawValue)
         case .buy(let what, let count):
-            do { came(try await errand(isPart: gathered != nil && hasMoreForZepto).add(what, count)) } catch let stuck as ZeptoErrand.Stuck {
-                // The short way is still there.
-                guard gathered == nil, !stuck.isOffline, await decide("Look in the Zepto app?", "\(stuck).", "Open Zepto", "\(stuck). Shall I open the Zepto app?") else { try Task.checkCancellation(); throw PhoneTrouble("\(stuck)") }
-                await open(Order.Finder.zepto.link(what), Order.Finder.zepto.shown(what), or: "I couldn't open Zepto", in: "Zepto")
-            }
+            guard zepto.isConnected || gathered == nil else { throw PhoneTrouble("\(zepto.why), so nothing was added") }
+            if let done = try await fill(what, count, said, id) { came(done) }
         case .basket(let wish):
             zepto.look()
-            guard zepto.isConnected else { throw PhoneTrouble("I can only see a Zepto cart that I fill myself. Connect Zepto in Settings for that") }
+            guard zepto.isConnected else { throw PhoneTrouble("\(zepto.why), and I can only see a cart there that I fill myself. Connect it in Settings, under Zepto") }
             came(try await errand(isPart: false).look(wish))
         case .missing(let question, let whole):
             if gathered != nil { throw PhoneTrouble("\(question) Please say that part again") }
@@ -981,14 +1043,14 @@ public final class Phone {
         ZeptoErrand(account: zepto, isPart: isPart, doing: { self.show(self.busy($0)) }, pick: { await self.pick($0, $1, $2) }, decide: { await self.decide($0, $1, $2, $3, byHand: $4) })
     }
 
-    /// The place of the one you name or tap.
-    private func pick(_ question: String, _ all: [String], _ aloud: String) async -> Int? {
+    /// The place of the one you name or tap. `yes`: what a plain yes means.
+    private func pick(_ question: String, _ all: [String], _ aloud: String, yes: Int? = nil) async -> Int? {
         for isAgain in [false, true, true] {
             guard let answer = await choose(question, from: all, aloud: isAgain ? "I didn't get which one. Please say the number." : aloud), !Task.isCancelled else { return nil }
             switch Pick.read(answer, all) {
             case .one(let place): return place
             case .none: return nil
-            case .unclear: break
+            case .unclear: if let yes, WakeWord.answer(in: answer) == true { return yes }
             }
         }
         return nil
@@ -1105,7 +1167,10 @@ public final class Phone {
         guard isPlan, let plan = PhonePlan.read(text, said: question, hasMac: pairing != nil) else { return end(id, PhoneTalk.read(text), .answered) }
         // Nothing but a question.
         if plan.steps.count == 1, case .choose(let ask) = plan.steps[0] { return try await perform(.choose(ask), question, id) }
-        if !plan.steps.isEmpty { return try await perform(PhoneList(plan.steps.map(settled), numbers: plan.numbers, first: plan.say.map(PhoneTalk.read), lost: plan.lost, said: question, turn: id)) }
+        if !plan.steps.isEmpty {
+            guard let steps = try await ready(plan.steps, question, id) else { return }
+            return try await perform(PhoneList(steps, numbers: plan.numbers, first: plan.say.map(PhoneTalk.read), lost: plan.lost, said: question, turn: id))
+        }
         if let ask = plan.ask { return try await perform(.missing(ask, whole: question + ". "), question, id) }
         end(id, plan.say.map(PhoneTalk.read) ?? "I don't know how to do that on an iPhone yet.", plan.say == nil ? .failed : .answered)
     }
@@ -1462,6 +1527,7 @@ public final class Phone {
         if let onApp { appIsBack(onApp.number, .cancelled) }
         chose(nil)
         decided(false)
+        zeptoCameBack()
         leaveRest()
         (laterSaid, gathered, line) = (nil, nil, nil)
         if let last = turns.last, last.ending == .going {

@@ -1078,15 +1078,86 @@ private let trip = """
     #expect(await !next.value)
 }
 
-@Test @MainActor func zeptoIsYoursToAddAndPay() async {
+/// Without a connected Zepto it once only opened the search, and said nothing about why.
+@Test @MainActor func withoutZeptoItSaysWhyAndAsks() async {
     let one = Stage()
-    #expect(await one.say("add a Monster Pipeline Punch can to my Zepto cart")?.answer == "Here is Monster Pipeline Punch can in Zepto. You tap Add, and you pay there.")
-    #expect(one.hands.opened == ["https://www.zepto.com/search?query=Monster%20Pipeline%20Punch%20can"])
-    // One search at a time, the next one when you are back.
-    #expect(await one.say("add milk and eggs to my Zepto cart")?.answer.hasSuffix("Come back to me for the rest.") == true && one.hands.opened.count == 2)
+    one.phone.say("add a Monster Pipeline Punch can to my Zepto cart and proceed to pay")
+    await one.until { one.phone.missing != nil }
+    #expect(one.phone.missing == "Zepto isn't connected on this iPhone, so I can't put anything in a cart there. What shall I do?" && one.phone.choices == ["Connect Zepto", "Only open the search in the Zepto app"] && one.hands.opened.isEmpty)
+    one.phone.pick(1)
+    await one.until { !one.phone.isBusy }
+    #expect(one.phone.turns.last?.answer == "Here is Monster Pipeline Punch can in Zepto. You tap Add, and you pay there." && one.hands.opened == ["https://www.zepto.com/search?query=Monster%20Pipeline%20Punch%20can"])
+    // Several: it asks once. Then one search at a time, the next one when you are back.
+    one.ears.says = ["just the search"]
+    #expect(await one.answer("add milk and eggs to my Zepto cart")?.answer.hasSuffix("Come back to me for the rest.") == true && one.hands.opened.count == 2)
     one.phone.cameBack()
     await one.until { one.hands.opened.count == 3 }
-    #expect(one.hands.opened.last == "https://www.zepto.com/search?query=eggs" && one.phone.spending.isEmpty)
+    #expect(one.hands.opened.last == "https://www.zepto.com/search?query=eggs" && one.phone.spending.isEmpty && one.zepto.places.isEmpty)
+    await one.until { !one.phone.isBusy }
+    // Neither.
+    one.ears.says = ["no"]
+    #expect(await one.answer("add milk to my Zepto cart")?.answer == "I left it, so nothing is in a cart" && one.hands.opened.count == 3)
+    // The rest of what you wanted is still done.
+    one.ears.says = ["no"]
+    let turn = await one.answer("set a timer for 5 minutes and add milk to my Zepto cart")
+    #expect(one.hands.did == ["timer 300"] && turn?.ending == .failed && turn?.answer == "Timer set. Zepto isn't connected on this iPhone, so nothing was added.")
+    // Zepto's page needs the screen, so it asks once you are in front.
+    one.hands.isInFront = false
+    #expect(await one.answer("add milk to my Zepto cart")?.answer == "Zepto isn't connected on this iPhone, so I can't put anything in a cart there. Open me, and I'll help you with that.")
+    one.hands.isInFront = true
+    one.phone.cameBack()
+    await one.until { one.phone.choices.count == 2 }
+    one.phone.stop()
+    #expect(!one.phone.isBusy && one.zepto.cart.isEmpty)
+}
+
+@Test @MainActor func itConnectsZeptoAndGoesOn() async throws {
+    let one = Stage()
+    one.zepto.set { $0.sells = [MadeUpZepto.thing("can", "Monster Pipeline Punch", "350 ml", 11000)] }
+    // You close Zepto's page.
+    one.phone.say("add Monster to my Zepto cart")
+    await one.until { one.phone.missing != nil }
+    one.phone.pick(0)
+    await one.until { one.phone.connectsZepto }
+    await one.phone.zepto.connect(again: true) { _ in throw CancellationError() }
+    one.phone.zeptoCameBack()
+    await one.until { !one.phone.isBusy }
+    #expect(one.phone.turns.last?.answer == "Zepto's page was closed, so nothing is connected" && one.phone.turns.last?.ending == .failed && !one.phone.connectsZepto)
+    // You log in, and it goes on with what you wanted. "Yes" means connecting.
+    one.ears.says = ["yes", "yes"]
+    one.phone.say("add Monster to my Zepto cart", bySpeech: true)
+    await one.until { one.phone.connectsZepto }
+    await one.logIn()
+    await one.until { !one.phone.isBusy }
+    #expect(one.zepto.cart == ["can": 1] && one.phone.zepto.isConnected && one.phone.turns.last?.ending == .done)
+}
+
+/// The login ended, or its key is only good for looking. Both are mended the same way.
+@Test @MainActor func anOldZeptoLoginIsRenewedInTheMiddle() async {
+    for isOld in [false, true] {
+        let one = Stage()
+        one.connectZepto()
+        one.zepto.set { if isOld { $0.trouble["update_cart"] = (403, nil) } else { ($0.good, $0.refresh) = ([], []) } }
+        one.ears.says = isOld ? ["yes", "yes", "yes"] : ["yes", "yes"]
+        one.phone.say("add Monster to my Zepto cart", bySpeech: true)
+        await one.until { one.phone.connectsZepto }
+        #expect(one.mouth.said.last == (isOld ? "Zepto says my key isn't good for a cart" : "Zepto ended the login") + ". Shall I connect it, or only open the search in the Zepto app?" && one.zepto.cart.isEmpty)
+        await one.logIn()
+        await one.until { !one.phone.isBusy }
+        #expect(one.zepto.cart == ["can": 1] && one.phone.turns.last?.ending == .done && one.hands.opened.isEmpty)
+    }
+    // A new login doesn't help: it says so, and doesn't ask for one for ever.
+    let one = Stage()
+    one.connectZepto()
+    one.zepto.set { $0.trouble["update_cart"] = (403, nil) }
+    one.ears.says = ["yes", "yes", "yes"]
+    one.phone.say("add Monster to my Zepto cart", bySpeech: true)
+    await one.until { one.phone.connectsZepto }
+    one.zepto.set { $0.trouble["update_cart"] = (403, nil) }
+    await one.logIn()
+    await one.until { one.phone.agreeing?.title == "Look in the Zepto app?" }
+    #expect(one.phone.agreeing?.message == "Zepto says my key isn't good for a cart." && one.hands.opened.isEmpty)
+    one.phone.stop()
 }
 
 extension Stage {
@@ -1096,6 +1167,11 @@ extension Stage {
         nonisolated(unsafe) let sells = sells
         zepto.set { $0.sells = sells }
         phone.zepto.look()
+    }
+    /// You, on Zepto's page, after Friday brought it up.
+    func logIn() async {
+        await phone.zepto.connect(again: true) { [zepto] page in _ = try await Browser.open(zepto.loggedIn(on: page)) }
+        phone.zeptoCameBack()
     }
     func answer(_ said: String) async -> Turn? { phone.say(said, bySpeech: true); await until { !phone.isBusy }; return phone.turns.last }
 }
@@ -1203,15 +1279,10 @@ extension Stage {
     one.phone.agree(false)
     await one.until { !one.phone.isBusy }
     #expect(one.phone.turns.last?.answer == "Zepto found nothing for caviar" && one.phone.turns.last?.ending == .failed && one.hands.opened.count == 1)
-    // The login ended: the next time it is a search again.
+    // Not only the cart: looking into it needs the login, too.
     one.zepto.set { ($0.good, $0.refresh) = ([], []) }
-    one.phone.say("add caviar to my Zepto cart")
-    await one.until { one.phone.agreeing != nil }
-    #expect(one.phone.agreeing?.message == "Zepto ended the login. Connect it again in Settings, under Zepto." && !one.phone.zepto.isConnected)
-    one.phone.agree(false)
-    await one.until { !one.phone.isBusy }
-    #expect(await one.say("add caviar to my Zepto cart")?.answer == "Here is caviar in Zepto. You tap Add, and you pay there.")
-    #expect(await one.say("what's in my Zepto cart")?.answer == "I can only see a Zepto cart that I fill myself. Connect Zepto in Settings for that")
+    #expect(await one.say("what's in my Zepto cart")?.answer == "Zepto ended the login. Connect it again in Settings, under Zepto")
+    #expect(await one.say("what's in my Zepto cart")?.answer == "Zepto ended the login, and I can only see a cart there that I fill myself. Connect it in Settings, under Zepto")
 }
 
 @Test @MainActor func nobodyElseFillsYourZeptoCart() async {

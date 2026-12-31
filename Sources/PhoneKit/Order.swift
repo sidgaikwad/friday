@@ -29,7 +29,7 @@ public enum Order: Equatable, Sendable {
     case move(String, Date, hasTime: Bool)
     case reminders
     case find(Finder, String)
-    /// Into your cart at Zepto, after your yes. Without a connected Zepto it is only a search there.
+    /// Into your cart at Zepto, after your yes.
     case buy(String, count: Int)
     case basket(Basket)
     case light(Bool)
@@ -104,6 +104,16 @@ public enum Order: Equatable, Sendable {
         switch self {
         case .message, .words, .chat, .call, .site, .map, .open, .shortcut, .find, .settings: true
         case .instead(_, let order), .fill(_, let order, _): order.leaves
+        default: false
+        }
+    }
+
+    /// Something goes into the cart at Zepto.
+    var fillsCart: Bool {
+        switch self {
+        case .buy: true
+        case .fill(_, let order, _): order.fillsCart
+        case .several(let all): all.contains(where: \.fillsCart)
         default: false
         }
     }
