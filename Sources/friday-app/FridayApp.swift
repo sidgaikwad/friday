@@ -53,6 +53,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     /// The task that runs now was asked for on your iPhone, under this number.
     private var forPhone: Int? { get { questions.task } set { questions.task = newValue } }
     private var thinking: (id: Int, task: Task<Void, Never>)?
+    /// What it says for your iPhone now.
+    private var saying: (id: Int, task: Task<Void, Never>)?
     private var inApp: String?
     private lazy var bar: StarBar = {
         let bar = StarBar(onStop: { [weak self] in self?.stop("you pressed Stop") }, onAnswer: { [weak self] in self?.pressed($0) }, onChoose: { [weak self] in self?.reply($0) })
@@ -187,8 +189,11 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
 
         model.act.forgetPhone = { [weak self] in self?.phone.forget() }
         phone.heard = { [weak self] in self?.heard($0) }
-        phone.came = { [weak self] in self?.questions.phoneCame() }
-        phone.left = { [weak self] in self?.thinking?.task.cancel() }
+        phone.came = { [weak self] in
+            self?.questions.phoneCame()
+            self?.phone.tell(LocalModels.isHere(LocalVoice.ru.rawValue) ? LocalVoice.ru.voices.map { MacVoice(id: $0.id, name: $0.name, about: $0.about) } : [])
+        }
+        phone.left = { [weak self] in self?.thinking?.task.cancel(); self?.saying?.task.cancel() }
         talk.began = { [weak self] in self?.heardName() }
         talk.asked = { [weak self] in self?.said($0) }
         talk.nothing = { [weak self] in self?.heardNothing() }
@@ -581,11 +586,27 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
                 } catch { if !Task.isCancelled { phone.send(.ended(id: id, words: "\(error)", went: false)) } }
             })
         case .yes, .words: questions.heard(message, isLocked: isLocked)
+        case .say(let id, let words, let voice, let speed): say(words, voice, speed, forPhone: id)
+        case .hush(let id): if id == saying?.id { saying?.task.cancel() }
         case .stop(let id):
             if id == thinking?.id { thinking?.task.cancel() }
             // Of a task that began here, your iPhone only knows the question. While that waits, it may stop it.
             if id == forPhone || id == ToPhone.macsOwn && forPhone == nil && (questions.waitsForYes || questions.waitsForWords) { stop("you pressed Stop on your iPhone") }
         }
+    }
+
+    /// Your own voice is too big for the iPhone. So this Mac makes the sound, and only the iPhone plays it.
+    private func say(_ words: String, _ voice: String, _ speed: Double, forPhone id: Int) {
+        saying?.task.cancel()
+        guard LocalModels.isHere(LocalVoice.ru.rawValue), let ru = voices[LocalVoice.ru.rawValue], words.count < 5000, LocalVoice.ru.voices.contains(where: { $0.id == voice }) else { return phone.send(.said(id: id, went: false)) }
+        saying = (id, Task { [phone] in
+            do {
+                guard !words.isEmpty else { return try await ru.load { _ in } }
+                guard let pieces = ru.pieces(words, voice: voice, speed: min(2, max(0.5, speed))) else { throw VoiceTrouble("That voice said nothing") }
+                for try await piece in pieces { phone.send(.sound(id: id, SmallSound.pack(piece.samples), rate: piece.rate)) }
+                if !Task.isCancelled { phone.send(.said(id: id, went: true)) }
+            } catch { phone.send(.said(id: id, went: false)) }
+        })
     }
 
     private func tellPhone(_ message: (Int) -> ToPhone) { if let forPhone { phone.send(message(forPhone)) } }
