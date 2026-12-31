@@ -21,25 +21,28 @@ A MacBook and an iPhone in burgundy, built from Apple's published sizes, with ou
 
 **A risk to know before it goes online:** Apple's [marketing rules](https://developer.apple.com/app-store/marketing/guidelines/) forbid 3D copies of its products, and tilting or moving its product pictures. They are written for apps in the App Store, and Friday isn't there. But Apple could still ask us to change it.
 
+**The can and Zepto belong to somebody else.** The order shows a real drink and a real shop, because an example with a made-up can says less. The can is a real photo, unrolled and put around a can that we drew. Zepto's app is our own copy of how it looks. The page says that Friday has no deal with either. They could still ask us to take it out, so look at this again before the site goes online.
+
 The small apps look the way such apps look today, and the icons are drawn by us. Everything in them is made up: people, flights, hotels and prices. The hotel rooms are drawn by `tools/rooms.js`.
 
 ## The new story
 
 1. **The desk. Built.** An open MacBook and an iPhone on a stand, together on one desk at night. The Mac is left and the iPhone right, because most people hold their phone in the right hand. Four task cards float around the Mac, each with a play button: in an arc on a wide window, two above and two below on a narrow one. Nothing plays by itself. Pick one, and the cards become a small row above the Mac. The app that Friday needs comes up in front of the Mac, big enough to read, and goes away when it isn't needed any more. The pill at the bottom says what happens now, and its zigzag of small stars fills step by step. At the end the zigzag is full, and the four cards come back.
-2. **The iPhone leaves. Built, in the same view.** When a task needs it, the iPhone is picked up, goes through the wall to the right, and lies on the kitchen table. The Mac works on. Questions come to the iPhone, with real buttons. At the end the iPhone goes back to its stand.
+2. **The iPhone leaves. Built, in the same view.** When a task needs it, the iPhone is picked up, goes through the wall to the right, and lies on the kitchen table. The Mac works on. Questions come to the iPhone, with real buttons. At the end the iPhone goes back to its stand. When a task needs only the iPhone, the Mac isn't shown at all: the iPhone leans on a bowl on the kitchen counter, next to a cold can, and fills the page.
 3. **What it does. Built, below the desk.** The desk stays where it is, and the next part comes up over it like a cover. It has three pieces, so that nobody takes Friday for an app that books flights:
    - **In words:** one personal agent for all sorts of things.
    - **One example in five moments:** search, compare, schedule, write, ask. The large words say what Friday can do, and the small ones what that was in the trip. The sentence that was asked stays at the top the whole time, with "One example of what you can ask" over it. A straight line with five stops fills while you scroll, and one press shows all 28 steps.
-   - **What else:** the three other tasks as the sentences you would say. A press goes up to the desk and starts that task. Under them are four small things that work in the real apps today.
-4. **Safety. Built.** Three pieces, and every sentence comes from `docs/safety.md` or `docs/privacy.md`. If one of those changes, this part has to change too:
-   - **It asks first:** the question before Friday sends, deletes, pays or signs in, in the app's own words. The visitor answers it. The small print says that it knows such buttons by their words, in 12 languages, and can miss one in another.
+   - **What else:** the four other tasks as the sentences you would say. The meeting without AI is one of them; it gave its place on the desk to the order. A press goes up to the desk and starts that task. Under them are four small things that work in the real apps today.
+4. **Safety. Built.** Four pieces, and every sentence comes from `docs/safety.md` or `docs/privacy.md`. If one of those changes, this part has to change too:
+   - **It asks first:** the screen of a MacBook with a real task on it. Friday's star waits at the button, everything else goes dark, and the question grows out of the notch. Four of them can be picked: send, delete, pay, sign in. The visitor answers, and the app does it, or doesn't. After 30 seconds without an answer it is a no; that clock only starts once somebody has picked one, so nothing plays by itself. The small print says that it knows such buttons by their words, in 12 languages, and can miss one in another.
    - **Esc, twice:** the Esc key of the MacBook, very close. It can be pressed, and so can the visitor's own Esc key while this part is on the screen.
+   - **What the AI gets to see:** the page moves sideways while you scroll down. One picture of a payment page travels along a long table, from your Mac to the AI, with five stops: ask, read, cover, send, answer. Card numbers and passwords get solid blocks, and the text says why not a blur: a blur can sometimes be undone. It also says what is not covered: names, messages and codes. The stops can be pressed, and the arrow keys and a swipe to the side work too.
    - **What stays, and what leaves:** two short lists, with links to the whole tables.
 5. **What we measured, download.** Only the download is built.
 
 Why together first, and not split into Mac and iPhone: people understand "one assistant, two devices" at once, and they only see the iPhone leave when that means something.
 
-### The four tasks
+### The tasks
 
 Press a card to start it, and press it again, the cross or Escape to stop. When Friday asks something, it waits for the visitor, as the real one waits for you. No other task starts by itself. A step takes two to four seconds, and its result stays for about one, so that people can follow. It must never feel like a film played fast.
 
@@ -48,7 +51,8 @@ Press a card to start it, and press it again, the cross or Escape to stop. When 
 | France vacation | 28 | Goes to the kitchen | Nine places to work in, and three questions |
 | Dentist appointment | 24 | Goes to the kitchen | A form is filled in, and one press on Book needs your yes |
 | Claude Code, from the kitchen | 24 | Starts in the kitchen | You allow or refuse what Claude Code wants to do |
-| Meeting, with no AI | 8 | Stays on the desk | It knows this one, so no AI is asked |
+| Pipeline Punch, from Zepto | 12 | The only device, on the kitchen counter | It asks how many and if it should order. At the payment it stops: only you can pay |
+| Meeting, with no AI | 8 | Stays on the desk | It knows this one, so no AI is asked. Not one of the four cards; it starts from “What else” |
 
 All steps and their words are in `src/acts.js`. The windows, the pill, both screens and the list of all 28 steps read that one list, so they can't say different things.
 
@@ -62,6 +66,7 @@ It books and pays nothing in the vacation. If you say no, the steps after it don
 | Ask on the iPhone, the Mac does it | Built. The one whole try ended early, because a message from the Mac was in the way. **Needs a good test first** |
 | The Mac asks, you say yes on the iPhone | Built, tried only with a made-up question. **Needs a real test** |
 | Claude Code asks, and you allow it from the iPhone | **Not built.** Friday can only start Claude Code, and that isn't checked for real |
+| An order on the iPhone alone | **Not built.** An iPhone lets no app press buttons in another. Zepto has [its own connection for AI apps](https://github.com/zeptonow/mcp), which could fill the cart; we have only read about it |
 | A task it knows runs without AI | Works in WhatsApp and Notes. Not tried with the calendar |
 
 A small line at the bottom says this for the task that is playing. Better than a line: film it for real.
@@ -96,22 +101,24 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 - **The start is small on purpose.** `src/page.js` is the headline, the four cards (`src/tasks.js`), the desk's picture and the scrolling. `src/desk.js` and `src/steps.js` come when that is on the screen, the kitchen and the flying iPhone only when somebody picks a task, and each picture of the trip when you come near it.
 - **The show:** `src/acts.js` has the tasks, `src/show.js` plays them, `src/clock.js` is its clock, so that one press stops everything. `window.friday.show.start(0, 12)` in the console jumps to step 13 of the first task.
 - **The rooms:** `src/stage.js` lays the pictures of both rooms and carries the iPhone from one to the other: 26 pictures of it on its way, each with real light on the glass. `src/plan.js` shares the page between the rooms, and `src/places.js` says where things are in the pictures. The last one is written by `finish.py`, so don't change it by hand.
-- **Draw them again:** `sh tools/render/draw.sh <folder>`, about 20 minutes on an M5, without a window. What is what: `tools/render/README.md`.
+- **Draw them again:** `sh tools/render/draw.sh <folder>`, 20 minutes and more on an M5, without a window. What is what: `tools/render/README.md`.
 - **The windows:** `src/cards.js` has the apps, `src/deck.js` where they hang. `src/screen.js` is the Mac's screen, `src/ios.js` the iPhone's. All of it is real HTML, laid exactly on the 3D picture.
-- **The trip:** `src/steps.js` and `steps.css`. The pictures are in `assets/trip/`, wide and upright, in two sizes. Two of them began as photos, darkened and cut by `tools/render/trip.py`: the [plane window](https://unsplash.com/photos/plane-window-id6FDNBf0M0) by Lex Sirikiat and the [Eiffel Tower](https://unsplash.com/photos/eiffel-tower-at-daytime-6ZCcjTneisQ) by lo lindo, both free to use under the Unsplash License. The Eiffel Tower was taken in daylight; the dusk is ours.
-- **Safety:** `src/safe.js` and `safe.css`. The key is a picture in `assets/safe/`, and a second one of it pressed down lies over it. `src/near.js` says where the key is.
+- **The trip:** `src/steps.js` and `steps.css`. The pictures are in `assets/trip/`, wide and upright, in two sizes. Two of the trip's pictures began as photos, darkened and cut by `tools/render/trip.py`: the [plane window](https://unsplash.com/photos/plane-window-id6FDNBf0M0) by Lex Sirikiat and the [Eiffel Tower](https://unsplash.com/photos/eiffel-tower-at-daytime-6ZCcjTneisQ) by lo lindo, both free to use under the Unsplash License. The Eiffel Tower was taken in daylight; the dusk is ours.
+- **The order:** `src/zepto.js` has the screens of the shop, `src/counter.js` says where things are on the counter. The can began as a [photo by punchoneman](https://world.openfoodfacts.org/product/4897036695678) on Open Food Facts, under CC BY-SA 3.0, so every picture with that can is under the same licence. `licences.txt` lists them.
+- **Safety:** `src/asks.js` and `asks.css` are the question, `src/sees.js` and `sees.css` the part that moves sideways, `src/safe.js` and `safe.css` the Esc key and the lists. The key is a picture in `assets/safe/`, and a second one of it pressed down lies over it. `src/near.js` says where the key is.
 - Nothing is drawn while nothing moves.
 - People who turn movement off get the same page. The windows and the iPhone are then simply there, without flying.
-- Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: 60 pictures a second while a task runs, while the iPhone travels, and while you scroll. **Not tried:** Safari, an older Mac, a real phone.
+- Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: 60 pictures a second while a task runs, while the iPhone travels, and while you scroll, also through the sideways part. **Not tried:** Safari, an older Mac, a real phone.
 
 ### How heavy it is
 
 | | First version | Live 3D | Pictures, now |
 |---|---|---|---|
-| Until you can read and press | about 370 KB | 40 KB on a phone, 45 KB on a Mac | 98 KB on a phone, 173 KB on a Mac with a sharp screen, 89 KB on another |
-| With everything that comes by itself | about 370 KB | 283 KB on a phone, 288 KB on a Mac | 158 KB on a phone, 234 KB on a Mac with a sharp screen, 150 KB on another |
+| Until you can read and press | about 370 KB | 40 KB on a phone, 45 KB on a Mac | 99 KB on a phone, 175 KB on a Mac with a sharp screen, 91 KB on another |
+| With everything that comes by itself | about 370 KB | 283 KB on a phone, 288 KB on a Mac | 202 KB on a phone, 277 KB on a Mac with a sharp screen, 193 KB on another |
 | The first task you pick | nothing more | nothing more | about 0.6 to 0.8 MB: the kitchen and the iPhone's way there |
+| The order, on top of that | | | 0.2 to 0.3 MB: the counter and the cans |
 | Each picture of the trip | | | 10 to 109 KB |
 | The Esc key, up and pressed | | | 28 to 63 KB |
 
-Measured compressed, in Chrome. On a slow phone line (1.6 megabits, 150 thousandths of a second away) the page is there after 0.4 seconds, can be pressed after 0.7, and everything is in after 1.8.
+Measured compressed, in Chrome. On a slow phone line (1.6 megabits, 150 thousandths of a second away) the page is there after 0.4 seconds, can be pressed after 0.7, and everything is in after 2.
