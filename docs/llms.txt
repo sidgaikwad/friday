@@ -123,7 +123,7 @@ Quit Friday and move it to the Trash. What it saved is in `~/Library/Application
 
 **It can't press buttons in other iPhone apps.** Apple gives apps no permission for that, so you press send yourself. On iOS 27, a Mac with Apple's developer tools can press things on an iPhone in Developer Mode. Friday doesn't use that yet.
 
-**Zepto, more exactly.** Friday can't put things in your Zepto cart, doesn't see the price, and never orders. It opens Zepto's own search link, and you are signed in there as always. "Milk, eggs and bread" are three searches: come back to Friday for the next one. Without the Zepto app, its website opens. **Not tried on a real iPhone yet:** what the Zepto app shows for that link.
+**Zepto, more exactly.** Friday can't put things in your Zepto cart, doesn't see the price, and never orders. It opens Zepto's own search link, and you are signed in there as always. "Milk, eggs and bread" are three searches: come back to Friday for the next one. Without the Zepto app, its website opens. On a real iPhone, that link opened the Zepto app on the right search, on 31 December 2026. It was tapped in WhatsApp: **saying it to Friday there is not tried yet.** The first thing in the list can be an advertisement for something else, so look before you tap Add.
 
 Zepto also has a [connection for AI apps](https://github.com/zeptonow/mcp), but what is put in the cart there [doesn't show up in the Zepto app](https://github.com/zeptonow/mcp/issues/73). So Friday doesn't use it.
 
@@ -919,7 +919,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 - On a real iPhone 13, with Friday closed, through the iPhone's Vocal Shortcuts: "Hey Friday" started it, and "open WhatsApp" opened WhatsApp without a tap. Apple's own sign and Friday's pill came up at the same time. The pill waits now, seen only in the simulator so far
 - What a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
 - The Claude app through a shortcut: in the simulator, which has no Claude app, the question reached a stand-in shortcut, and a missing shortcut was explained. An answer never came back there, because Apple's shortcut runner crashed twice at that point. On a real iPhone 13 (iOS 27.3) it answered three times, on 30 December 2026
-- Zepto: only in tests, with made-up hands, that 16 ways to say it become the right search link. Not tried: whether that link opens the Zepto app on the search
+- Zepto: only in tests, with made-up hands, that 16 ways to say it become the right search link. On a real iPhone, such a link, tapped once in WhatsApp on 31 December 2026, opened the Zepto app on the search, with the right can in it. Not tried: saying it to Friday on that iPhone
 - Not tried: on that iPhone, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real
