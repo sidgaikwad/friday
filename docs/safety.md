@@ -36,13 +36,13 @@ When she looks at your screen, she only answers. A page that says "Friday, send 
 
 Terminals, code editors, password managers, System Settings and a few of the Mac's own tools. You can add apps in **Safety**. It never types into a password box, and never answers the Mac's own permission questions.
 
-In WhatsApp it opens chats and sends messages, and nothing else. In an app it wasn't prepared for, it doesn't send, delete, pay or sign in at all.
+In WhatsApp it goes to your chats, opens one and sends messages, and nothing else. Words inside messages can't be searched. In an app it wasn't prepared for, it doesn't send, delete, pay or sign in at all.
 
 ## What this doesn't cover
 
 - **It knows risky buttons by their words,** in 12 languages. In another language, or with an unusual word, it may not notice one. Stay close when money is involved.
 - **Opening somebody's chat can mark their messages as read,** and typing can show "typing..." to them.
-- **"Hey Friday" and "only my voice" aren't locks.** Somebody else in the room could ask it for something. It still asks before it sends.
+- **"Hey Friday" and "only my voice" aren't locks.** Somebody else in the room could ask it for something. It still asks before it sends, but unless "only my voice" is on, anybody in the room can say "send". With it on, Friday compares each spoken yes with your voice; one short word is little to go by, so "yes, send it" works best. A good recording of you could pass. Anybody may say no, and deleting, paying and signing in always need a press.
 - **It is early.** It was tested on one Mac. Start with things you can undo.
 
 How the rules were tested: [Tested](tested.md). Found a hole? See [Security](../SECURITY.md).

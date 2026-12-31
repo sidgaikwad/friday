@@ -28,7 +28,8 @@ import Testing
     var says: [String] = [], waits = false
     private var open: AsyncThrowingStream<Heard, any Error>.Continuation?
     private(set) var listened = 0
-    func listen(_ language: String) -> AsyncThrowingStream<Heard, any Error> { listened += 1; return AsyncThrowingStream { go in open = go; if waits { return }; if !says.isEmpty { go.yield(.words(says.removeFirst())) }; go.finish() } }
+    var isAllowed = false
+    func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error> { listened += 1; return AsyncThrowingStream { go in open = go; if waits { return }; if !says.isEmpty { go.yield(.words(says.removeFirst())) }; go.finish() } }
     func stop() { open?.finish() }
 }
 @MainActor private final class FakeMouth: PhoneMouth {
@@ -49,7 +50,7 @@ import Testing
     func close() { room?.finish(); room = nil }
     func learn(_ sentences: [[Float]]) async throws -> [Float] { [Float(sentences.count)] }
     func ready() async {}
-    func isSame(_ sound: [Float], as mine: [Float]) async -> Bool { isMine }
+    func isSame(_ sound: [Float], as mine: [Float], isAnswer: Bool) async -> Bool { isMine }
     func hears(_ words: String) { room?.yield(Overheard(words, sound: Array(repeating: 0, count: 20000))) }
 }
 private struct FakeBrain: Brain {
@@ -68,8 +69,9 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
 @MainActor private struct Stage {
     let hands = FakeHands(), ears = FakeEars(), mouth = FakeMouth(), waker = FakeWaker(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString), safe = Safe()
     let phone: Phone
-    init(brain: Bool = true, plans: PlanBrain? = nil) {
+    init(brain: Bool = true, plans: PlanBrain? = nil, voice: Bool = false) {
         let safe = safe
+        if voice { PhoneStore(folder).write([Float(1)], "voice.json") }
         phone = Phone(hands: hands, ears: ears, mouth: mouth, waker: waker, store: PhoneStore(folder), vault: .init(read: { safe.all[$0] }, save: { safe.all[$1] = $0 }, forget: { safe.all[$0] = nil }), brain: brain ? { @Sendable in $0 == "mac" ? nil : plans.map { $0 as any Brain } ?? FakeBrain() } : nil)
         if plans != nil { safe.all["claude"] = "x"; phone.settings.brain = "claude" }
     }
@@ -662,4 +664,186 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
     let one = Stage()
     one.phone.settings.welcomed = false
     #expect(await one.phone.calledFromOutside(stays: 0.2) == true && one.phone.turns.isEmpty)
+}
+
+// MARK: Several things from one wish
+
+private let nextYear = Calendar.current.component(.year, from: .now) + 1
+/// Flights, your pick, two events, a reminder and a message.
+private let trip = """
+    {"do":[{"act":"find","in":"Web","what":"flights to Paris 3 March"},{"act":"choose","ask":"Which flight, and when does it leave?"},
+    {"act":"event","title":"Flight to Paris","at":"\(nextYear)-03-03T{2}","minutes":600},{"act":"event","title":"Paris","at":"\(nextYear)-03-04T10:00"},
+    {"act":"remind","what":"Pack for Paris","at":"\(nextYear)-03-02T18:00"},{"act":"message","app":"WhatsApp","to":"Mum","text":"I fly to Paris with {2}"}],"say":""}
+    """
+
+@Test func answersOfYoursFillTheGaps() throws {
+    let plan = try #require(PhonePlan.read(trip, said: "x", hasMac: false))
+    #expect(plan.steps.count == 6 && plan.lost == 0 && plan.numbers.isEmpty && plan.steps[2].needs == [2] && plan.steps[5].leaves)
+    guard case .fill(let event, _, .day) = plan.steps[2], case .fill(let message, _, _) = plan.steps[5] else { Issue.record("no gaps"); return }
+    let nine = Calendar.current.date(from: DateComponents(year: nextYear, month: 3, day: 3, hour: 9, minute: 40))!
+    #expect(PhonePlan.fill(event, [2: "the 9:40 one"], said: "x", hasMac: false) == .order(.event("Flight to Paris", nine, minutes: 600)))
+    #expect(PhonePlan.fill(event, [2: "the cheap one"], said: "x", hasMac: false) == .noTime)
+    // What you say is only text. It can't become another step.
+    #expect(PhonePlan.fill(message, [2: #"","act":"call","to":"Sam"#], said: "x", hasMac: false) == .order(.message(.whatsApp, to: "Mum", #"I fly to Paris with ","act":"call","to":"Sam"#)))
+    // As a timetable means it, unless you say more.
+    for (said, hour, minute) in [("5:15", 5, 15), ("the evening one at 7", 19, 0), ("17:05 please", 17, 5), ("half past nine", 9, 30), ("9 am", 9, 0)] {
+        let time = PhonePlan.clock(said)
+        #expect(time?.hour == hour && time?.minute == minute, "\(said)")
+    }
+    // "An hour before it leaves", also over midnight.
+    let early = PhonePlan.read(#"{"do":[{"act":"choose","ask":"Which?"},{"act":"remind","what":"Go","at":"\#(nextYear)-03-03T{1-60}"}]}"#, said: "x", hasMac: false)
+    guard case .fill(let go, _, .day) = early?.steps.last else { Issue.record("no gap"); return }
+    #expect(PhonePlan.fill(go, [1: "9:40"], said: "x", hasMac: false) == .order(.remind("Go", nine.addingTimeInterval(-3600))))
+    #expect(PhonePlan.fill(go, [1: "00:20"], said: "x", hasMac: false) == .order(.remind("Go", nine.addingTimeInterval(-37200))))
+    // Five days stay five days.
+    guard case .event(_, let from, let minutes) = PhonePlan.read(#"{"do":[{"act":"event","title":"Paris","at":"\#(nextYear)-03-03T00:00","minutes":7200}]}"#, said: "x", hasMac: false)?.steps.first else { Issue.record("no event"); return }
+    #expect(Order.days(from: from, minutes: minutes) == 5 && Order.event("Paris", from, minutes: minutes).line.words.contains("to") && Order.days(from: nine, minutes: 1440) == nil)
+    // A gap for a question that isn't asked, or not yet, is no step.
+    let wrong = PhonePlan.read(#"{"do":[{"act":"remind","what":"A {2}"},{"act":"choose","ask":"B?"},{"act":"timer","seconds":60},{"act":"remind","what":"C {3}"},{"act":"remind","what":"D {2}"}]}"#, said: "x", hasMac: false)
+    #expect(wrong?.lost == 2 && wrong?.numbers == [2, 3, 5])
+}
+
+@Test @MainActor func aTripIsOneListAndWaitsForYou() async throws {
+    let one = Stage(plans: PlanBrain([trip]))
+    let first = try #require(await one.say("plan my trip to Paris"))
+    // Everything that needs no answer is done before the browser comes up.
+    #expect(one.hands.did == ["event Paris 60", "remind Pack for Paris"] && one.hands.opened.count == 1 && one.hands.opened[0].contains("google.com/search"))
+    #expect(first.answer == "3 of 6 steps are done. Have a look, and then come back to me." && first.ending == .done)
+    #expect(first.list?.map(\.state) == [.done, .waiting, .waiting, .done, .done, .waiting] && first.list?[2].place == "Calendar")
+    // The screen shows the list, so beside it stands only what isn't in it.
+    #expect(first.aside == "Have a look, and then come back to me.")
+    one.phone.cameBack()
+    await one.until { one.phone.missing != nil }
+    #expect(one.phone.missing == "Which flight, and when does it leave?" && one.phone.turns.count == 1 && one.phone.turns[0].ending == .going)
+    one.phone.say("the 9:40 with Air France")
+    await one.until { !one.phone.isBusy }
+    let last = try #require(one.phone.turns.last)
+    #expect(one.hands.did.last == "event Flight to Paris 600" && one.hands.opened.last?.contains("text=I%20fly%20to%20Paris%20with%20the%209%3A40%20with%20Air%20France") == true)
+    #expect(last.list?.allSatisfy { $0.state == .done } == true && last.list?[1].proof == "You said the 9:40 with Air France")
+    // The message is only written, and its line says so.
+    #expect(last.list?.compactMap(\.yours) == ["You press send"] && last.list?.last?.yours != nil)
+    #expect(last.aside == nil)
+    // It never says that the message is sent.
+    #expect(last.answer == "All 6 steps are done. Your message to Mum is written in WhatsApp. You press send." && last.ending == .done)
+    #expect(one.phone.history.count == 1 && one.phone.history[0] == last)
+}
+
+@Test @MainActor func itAsksForTheTimeOnce() async throws {
+    let one = Stage(plans: PlanBrain([trip, trip]))
+    _ = await one.say("plan my trip to Paris")
+    one.phone.cameBack()
+    await one.until { one.phone.missing != nil }
+    one.phone.say("the cheap one")
+    await one.until { one.phone.missing?.hasPrefix("At what time?") == true }
+    #expect(one.phone.missing == "At what time? It's for Flight to Paris.")
+    one.phone.say("9:40")
+    await one.until { !one.phone.isBusy }
+    #expect(one.phone.turns.last?.ending == .done && one.hands.did.last == "event Flight to Paris 600")
+}
+
+@Test @MainActor func stoppingAListLeavesTheRest() async throws {
+    let one = Stage(plans: PlanBrain([trip, trip]))
+    _ = await one.say("plan my trip to Paris")
+    one.phone.cameBack()
+    await one.until { one.phone.missing != nil }
+    one.phone.say("never mind")
+    await one.until { !one.phone.isBusy }
+    let last = try #require(one.phone.turns.last)
+    #expect(last.answer == "Stopped. 3 of 6 steps are done." && last.list?.count { $0.state == .left } == 3 && one.hands.opened.count == 1)
+    // Something else in between: the rest is never done behind your back.
+    _ = await one.say("plan my trip to Paris")
+    _ = await one.say("set a timer for ten minutes")
+    let count = one.hands.did.count
+    one.phone.cameBack()
+    try await Task.sleep(for: .milliseconds(60))
+    #expect(one.phone.missing == nil && one.hands.did.count == count && one.phone.turns.dropLast().last?.list?.last?.proof == "Not done")
+}
+
+@Test @MainActor func oldHistoryStillOpens() throws {
+    let old = #"[{"id":"6F0C1B1E-0000-4000-8000-000000000001","date":0,"said":"hi","answer":"Hello","ending":"answered","by":"iPhone","steps":[]}]"#
+    let turns = try JSONDecoder().decode([Turn].self, from: Data(old.utf8))
+    #expect(turns.count == 1 && turns[0].list == nil)
+}
+
+// MARK: Saying yes to the Mac
+
+/// A Mac that asks this once, and what came back.
+@MainActor private final class AskingMac {
+    let host: LinkHost
+    private(set) var answer: Bool?
+    init(_ pairing: Pairing, _ question: @escaping @Sendable (Int) -> ToPhone) async throws {
+        let (open, opened) = AsyncStream.makeStream(of: Bool.self), (heard, feed) = AsyncStream.makeStream(of: Bool.self)
+        host = try LinkHost(pairing, isOpen: { opened.yield($0) }) { line in
+            Task {
+                line.send(.hello(version: 2, mac: "Mac", brain: "Claude"))
+                for await one in line.incoming {
+                    switch one {
+                    case .ask(let id, _): line.send(question(id))
+                    case .yes(let id, _, let yes): feed.yield(yes); line.send(.ended(id: id, words: yes ? "Sent" : "Not sent", went: yes))
+                    default: break
+                    }
+                }
+            }
+        }
+        for await isOpen in open where isOpen { break }
+        Task { for await yes in heard { answer = yes } }
+    }
+}
+
+/// `says`: what is heard, one after another. `spoken`: whether the wish was spoken, too.
+@MainActor private func answers(_ says: [String], spoken: Bool = true, isMine: Bool = true, onlyMe: Bool = false, yes: String = "Send", byHand: Bool? = false, _ then: (Stage, AskingMac) async -> Void) async throws {
+    let pairing = Pairing(mac: "Mac"), mac = try await AskingMac(pairing) { .agree(id: $0, question: 4, title: yes == "Send" ? "Send to Sam?" : "May I delete?", message: "Hi", yes: yes, byHand: byHand) }
+    defer { mac.host.close() }
+    let one = Stage(voice: true)
+    (one.phone.macPort, one.phone.moment, one.phone.settings.onlyMyVoice, one.waker.isMine, one.ears.isAllowed) = (mac.host.port, 0.15, onlyMe, isMine, true)
+    try one.phone.pair(pairing.code)
+    one.ears.says = says
+    one.phone.say("on my Mac, WhatsApp Sam hi", bySpeech: spoken)
+    // A quick answer may be there before anybody looks.
+    await one.until { one.phone.agreeing != nil || mac.answer != nil }
+    await then(one, mac)
+    one.phone.stop()
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func youSaySendOnTheIPhone() async throws {
+    try await answers(["Send"]) { one, mac in
+        await one.until { mac.answer == true }
+        #expect(one.mouth.said.first == "Send to Sam? It says: Hi")
+    }
+    // Typed, it asks without a sound and still hears you.
+    try await answers(["Yes, send it"], spoken: false) { one, mac in
+        await one.until { mac.answer == true }
+        #expect(one.mouth.said.isEmpty)
+    }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func stopStillStopsIt() async throws {
+    try await answers(["Send", "Stop"]) { one, mac in await one.until { mac.answer == false } }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func anotherVoiceCantSendFromTheIPhone() async throws {
+    try await answers(["Send it", "Send it"], isMine: false, onlyMe: true) { one, mac in
+        await one.until { one.mouth.said.count >= 2 && !one.phone.isListening }
+        #expect(mac.answer == nil && one.phone.agreeing != nil && one.mouth.said[1].hasPrefix("I'm not sure that was you."))
+        // Your finger always can.
+        one.phone.agree(true)
+        await one.until { mac.answer == true }
+    }
+    try await answers(["No"], isMine: false, onlyMe: true) { one, mac in await one.until { mac.answer == false } }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func deletingNeedsYourHand() async throws {
+    // The second one is an older Mac, which doesn't say how risky it is.
+    for byHand in [true, nil] as [Bool?] {
+        try await answers(["Yes"], yes: byHand == nil ? "Yes" : "Delete", byHand: byHand) { one, mac in
+            #expect(one.phone.agreeing?.ears == .byHand)
+            one.phone.say("yes", bySpeech: true)
+            try? await Task.sleep(for: .milliseconds(200))
+            #expect(mac.answer == nil && one.ears.listened == 0 && one.phone.agreeing != nil)
+            one.phone.agree(true, to: 3)
+            #expect(one.phone.agreeing != nil, "a late press was for the question before")
+            one.phone.agree(true, to: 4)
+            await one.until { mac.answer == true }
+        }
+    }
 }

@@ -55,7 +55,7 @@ extension Screen {
 
 /// The same whole name, whatever its capitals and accents, because people say and
 /// type "zoe" for "Zoë". If two things then match, that is two matches, and those stop.
-func sameName(_ a: String, _ b: String) -> Bool {
+public func sameName(_ a: String, _ b: String) -> Bool {
     folded(a) == folded(b)
 }
 

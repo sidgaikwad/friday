@@ -31,6 +31,9 @@ public struct Store: Sendable {
     public func recipes() throws -> Recipes { try read(Recipes.self, "recipes.json") ?? Recipes() }
     public func save(_ recipes: Recipes) throws { try write(recipes, "recipes.json") }
 
+    public func errands() throws -> Errands { try read(Errands.self, "errands.json") ?? Errands() }
+    public func save(_ errands: Errands) throws { try write(errands, "errands.json") }
+
     public func history() -> [Entry] { ((try? read([Entry].self, "history.json")) ?? nil) ?? [] }
     public func save(_ history: [Entry]) throws { try write(history, "history.json") }
 

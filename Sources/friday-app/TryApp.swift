@@ -2,6 +2,7 @@ import AppKit
 import Brains
 import FridayCore
 import FridayUI
+import MacHands
 import StarUI
 
 /// Runs the real app by itself and takes pictures of its own window, for testing while nobody is there.
@@ -33,6 +34,10 @@ extension FridayApp {
                 }
                 if words == "talk" {
                     await tryTalk()
+                    continue
+                }
+                if words == "yes" {
+                    await tryYes()
                     continue
                 }
                 if words == "say" {
@@ -87,6 +92,39 @@ extension FridayApp {
         }
     }
 
+    /// A yes or no in every way there is. A star in front: another voice.
+    private func tryYes() async {
+        window?.orderOut(nil)
+        var send = Question(risk: .send, description: "May I send?")
+        (send.who, send.what) = ("Maya", "I land in Paris on 3 March")
+        let delete = Question(risk: .delete, description: "May I delete? I would press button \"Delete\" in \"Notes\"")
+        for (name, question, spoken, ears, expected) in [
+            ("send", send, true, ["Send"], true), ("send, then stop", send, true, ["Send", "Stop"], false), ("typed, then said", send, false, ["Yes, send it"], true),
+            ("another voice", send, true, ["*Send it"], false), ("another voice, then you", send, true, ["*Send it", "Yes, send it"], true), ("another voice says no", send, true, ["*No"], false),
+            ("unclear", send, true, ["Send Maya a card"], false), ("nobody there", send, true, [], false), ("delete by voice", delete, true, ["Yes"], false), ("a plain yes", Question(risk: nil, description: "Move dinner to 8 pm?"), true, ["Yes"], true),
+        ] as [(String, Question, Bool, [String?], Bool)] {
+            let room = PretendTalk(brain: [], ears: ears)
+            (pretend, bySpeech) = (room, spoken)
+            let wait = Task { try? await Task.sleep(for: .seconds(60)) }
+            work = (Task { await wait.value }, StopSignal())
+            var seen: [String] = []
+            let look = Task {
+                while !Task.isCancelled {
+                    if case .asking(let ask) = model.bar, seen.last != ask.ears.rawValue { seen.append(ask.ears.rawValue) }
+                    try? await Task.sleep(for: .milliseconds(5))
+                }
+            }
+            // Nobody presses anything. After 3 seconds it counts as a no, as it does after the time in the settings.
+            let limit = Task { try? await Task.sleep(for: .seconds(3)); if !Task.isCancelled { pressed(false) } }
+            let began = Date(), agreed = await ask(question)
+            limit.cancel(); look.cancel(); wait.cancel()
+            work = nil
+            print("\(agreed == expected ? "right" : "WRONG") \(name): \(agreed ? "yes" : "no") after \(Date().timeIntervalSince(began).formatted(.number.precision(.fractionLength(1)))) s, \(seen.joined(separator: " > ")), out loud: \(room.said), window \(window?.isVisible == true ? "OPENED" : "stays closed")")
+        }
+        pretend = nil
+        show(.hidden)
+    }
+
     /// A question from Friday, answered in every way there is. Friday's window must stay closed each time.
     private func tryTalk() async {
         let ask = #"need "Where are you flying from?""#, end = "From Mumbai it is about ten hours."
@@ -129,6 +167,9 @@ extension FridayApp {
     }
 
     func say(_ words: String) async { said.append(words); try? await Task.sleep(for: .milliseconds(30)) }
+
+    /// A star in front: another voice.
+    func answer(for seconds: Double) async -> Spoken? { await listen(for: seconds).map { Spoken($0.filter { $0 != "*" }, isYours: !$0.hasPrefix("*")) } }
 
     func listen(for seconds: Double) async -> String? {
         try? await Task.sleep(for: .milliseconds(30))

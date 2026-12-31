@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The Mac's pill, a little bigger for a finger. It moves by itself; the phone only says what is going on.
 struct PhonePill: View {
-    let state: BarState, light: Light, voice: Double, onStop: () -> Void
+    let state: BarState, trail: Trail?, light: Light, voice: Double, onStop: () -> Void
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.accessibilityReduceTransparency) private var solid
     @State private var model = BarModel()
@@ -30,14 +30,16 @@ struct PhonePill: View {
         .allowsHitTesting(state != .hidden)
         .accessibilityHidden(state == .hidden)
         .onChange(of: state, initial: true) { show() }
+        .onChange(of: trail) { show() }
         .onChange(of: voice) { model.voice = voice }
         .background { GeometryReader { _ in Color.clear }.containerRelativeFrame(.horizontal).onGeometryChange(for: Double.self) { $0.size.width } action: { model.longest = min(300, max(120, ($0 - 28) / Self.scale - 66)) } }
     }
 
     private func show() {
-        guard state != model.state else { return }
-        (model.usual, model.calm) = (light, calm)
-        model.show(state)
+        guard state != model.state || trail != model.trail else { return }
+        // Its stars are right below, in the card.
+        (model.usual, model.calm, model.showsStars) = (light, calm, false)
+        model.show(state, trail: trail)
         isMoving = true
     }
 }

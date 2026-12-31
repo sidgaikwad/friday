@@ -7,6 +7,7 @@ import Testing
     let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 10))!
     func after(_ days: Int) -> Date { Calendar.current.date(byAdding: .day, value: days, to: now)! }
     #expect(Said.when(after(0), now: now).hasPrefix("today at") && Said.when(after(1), now: now).hasPrefix("tomorrow at") && Said.when(after(3), now: now).hasPrefix("on Saturday at") && Said.when(after(20), now: now).contains("January"))
+    #expect(!Said.days(now, 1).contains("to") && Said.days(now, 5).hasPrefix("from ") && Said.days(now, 5).contains("January"))
 }
 
 @Test func anAgendaIsASentence() {

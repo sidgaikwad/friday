@@ -61,6 +61,31 @@ import Testing
     #expect(long.size.width < 480, "a long sentence doesn't run off the space it has")
 }
 
+@Test @MainActor func aLongLineKeepsWhatMatters() {
+    // Of what you say, the newest words. Of what Friday does, the app's name in front.
+    #expect(after(1, .listening("and then this")).lines.last?.isYours == true)
+    #expect(after(1, .working("Calendar: Hotel check-in, 3 March at 15:00", proven: 1, of: 9)).lines.last?.isYours == false)
+}
+
+@Test @MainActor func aListShowsTheAppAndItsStars() {
+    let state = BarState.working("Calendar: Hotel check-in", proven: 1, of: 9)
+    func bar(stars: Bool) -> BarModel {
+        let model = BarModel()
+        model.showsStars = stars
+        model.show(state, trail: Trail([.done, .going] + Array(repeating: .waiting, count: 7), place: "Calendar"))
+        for _ in 0..<90 { model.step(1 / 60) }
+        return model
+    }
+    let model = bar(stars: true)
+    // The app is a picture, so its name isn't written too.
+    #expect(model.lines.last?.words == "Hotel check-in" && model.lines.last?.place == "Calendar" && model.stars.value > 0.95)
+    #expect(model.size.width > bar(stars: false).size.width + 80 && model.size.width < 420)
+    // Without a list it is what it always was.
+    #expect(after(1, state).lines.last?.words == "Calendar: Hotel check-in" && after(1, state).stars.value == 0)
+    // On the Lock Screen it is only stars.
+    #expect(model.trail?.bare == Trail([.done, .going] + Array(repeating: .waiting, count: 7)))
+}
+
 @Test @MainActor func aLongAnswerIsShownWhole() {
     let answer = "A black hole is a place where gravity is so strong that nothing gets out, not even light. Most form when a very big star runs out of fuel and falls in on itself."
     let model = after(1, .thinking("what is a black hole"), .done(answer))
@@ -113,8 +138,35 @@ import Testing
 }
 
 @Test @MainActor func withReduceMotionNothingMoves() {
-    let model = after(0, .asking("Send?", message: "hi", yes: "Send"), calm: true)
-    #expect(model.size.width == BarModel.cardSize.width && model.size.height == BarModel.cardSize.height)
+    let ask = Ask("Send?", message: "hi", yes: "Send", sends: true), plan = AskPlan(ask)
+    let model = after(0, .asking(ask), calm: true)
+    #expect(model.size.width == plan.width && model.size.height == plan.height)
     let thinking = after(3, .thinking("hi"), calm: true)
     #expect(thinking.turn.value == 0)
+}
+
+@Test @MainActor func aShortQuestionStaysLean() {
+    for ask in [Ask("Move dinner to 8 pm?", ears: .open), Ask("Which day?", choices: ["Monday", "Tuesday"], place: "Calendar", ears: .open), Ask("Send to Maya?", message: "Hi", yes: "Send", sends: true, place: "WhatsApp")] {
+        let plan = AskPlan(ask)
+        #expect(plan.isRow && plan.height <= 50 && plan.width <= AskPlan.widest, "\(ask.title): \(plan.width) × \(plan.height)")
+    }
+}
+
+@Test @MainActor func everythingToAgreeToIsShown() {
+    let long = "I land in Paris on 3 March at 11:55 with Air France and stay until the 7th. Can you pick me up, or shall I take the train to your place? I bring the coffee you asked for, and the book about the sea that you left here last summer."
+    for ears in [Ask.Ears.off, .open, .notYou] {
+        let plan = AskPlan(Ask("Send to Maya?", message: long, yes: "Send", sends: true, place: "WhatsApp", ears: ears, onlyYou: true))
+        #expect(!plan.isRow && plan.texts[0].words == long && plan.texts[0].height >= BarModel.high(long, size: AskPlan.small, width: plan.textWidth))
+        #expect((plan.hint == nil) == (ears == .off) && plan.height < 210 && plan.width <= AskPlan.widest)
+    }
+    // With a very long word nothing leaves the pill either.
+    #expect(AskPlan(Ask("Send to " + String(repeating: "Maximilian ", count: 9) + "?", yes: "Send", sends: true)).width <= AskPlan.widest)
+}
+
+@Test func theHintSaysWhatCounts() {
+    #expect(Ask("Send to Maya?", yes: "Send", sends: true, ears: .open).hint == "Say \u{201C}send\u{201D} or \u{201C}no\u{201D}")
+    #expect(Ask("Send to Maya?", yes: "Send", sends: true, ears: .open, onlyYou: true).hint == "Say \u{201C}yes, send it\u{201D} or \u{201C}no\u{201D}")
+    #expect(Ask("Pay?", yes: "Pay", ears: .byHand).hint == "Your voice can't do this one")
+    #expect(Ask("Pay?", yes: "Pay").hint == nil, "it doesn't listen, so it doesn't say that it does")
+    #expect(Ask("Send to Maya?", yes: "Send", sends: true, ears: .soon).line == "Sending")
 }

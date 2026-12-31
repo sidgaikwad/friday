@@ -1,4 +1,5 @@
 import Foundation
+import FridayCore
 import StarUI
 
 /// What you chose on the iPhone. A choice that a later version adds keeps its usual value.
@@ -26,6 +27,8 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
     /// In a small floating window over other apps, that you can push to the bottom.
     public var starFromBottom = false
     public var onlyMyVoice = false
+    /// While a yes or no waits, you can say it, even if you typed the wish.
+    public var hearsAnswers = true
     public var sounds = true
     public var sparks = true
     /// Listens again after each answer.
@@ -46,7 +49,7 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
         func read<T: Decodable>(_ key: CodingKeys, _ into: inout T) { if let value = try? box.decodeIfPresent(T.self, forKey: key) { into = value } }
         read(.palette, &palette); read(.look, &look); read(.weather, &weather); read(.brain, &brain); read(.models, &models); read(.messenger, &messenger); read(.speaks, &speaks); read(.alwaysSpeaks, &alwaysSpeaks)
         read(.goesOn, &goesOn); read(.voice, &voice); read(.speed, &speed); read(.language, &language); read(.haptics, &haptics); read(.keepsHistory, &keepsHistory); read(.welcomed, &welcomed)
-        read(.heyFriday, &heyFriday); read(.heyFridayAway, &heyFridayAway); read(.onlyMyVoice, &onlyMyVoice); read(.sounds, &sounds); read(.sparks, &sparks); read(.lockStar, &lockStar); read(.starFromBottom, &starFromBottom)
+        read(.heyFriday, &heyFriday); read(.heyFridayAway, &heyFridayAway); read(.onlyMyVoice, &onlyMyVoice); read(.hearsAnswers, &hearsAnswers); read(.sounds, &sounds); read(.sparks, &sparks); read(.lockStar, &lockStar); read(.starFromBottom, &starFromBottom)
     }
 }
 
@@ -61,6 +64,10 @@ public struct Turn: Codable, Equatable, Identifiable, Sendable {
     /// Who did it: "iPhone", "Mac" or the name of an AI.
     public var by = "iPhone"
     public var steps: [String] = []
+    /// Several things from one wish: each of them, and how far it is. `nil` in what an older Friday kept.
+    public var list: [Errand.Line]?
+    /// What the list itself doesn't say: an answer, or that there is more when you come back.
+    public var aside: String?
     /// Something to open from here, such as a search.
     public var link: URL?
     public var linkName: String?

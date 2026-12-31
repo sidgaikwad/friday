@@ -8,6 +8,8 @@ import MacLink
     private let model: AppModel
     private var host: LinkHost?
     private var call: LinkHost.Call?
+    /// What the iPhone's app understands.
+    private var version = 1
     private var retry: Task<Void, Never>?
     private let secret = "iPhone", known = "iPhoneIsPaired"
     var heard: (ToMac) -> Void = { _ in }
@@ -29,7 +31,7 @@ import MacLink
         return host == nil ? nil : pairing.code
     }
 
-    func send(_ message: ToPhone) { call?.send(message) }
+    func send(_ message: ToPhone) { if message.since <= version { call?.send(message) } }
 
     /// A new secret, so the old one opens nothing any more.
     func forget() {
@@ -88,9 +90,9 @@ import MacLink
         for await message in line.incoming {
             if call === line { heard(message); continue }
             // First its name and version, then everything else.
-            guard model.settings.iPhone || isPractice, case .hello(linkVersion, _) = message else { break }
+            guard model.settings.iPhone || isPractice, case .hello(let version, _) = message, linkVersions.contains(version) else { break }
             let old = call
-            call = line
+            (call, self.version) = (line, version)
             old?.close()
             if !isPractice { UserDefaults.standard.set(true, forKey: known) }
             model.iPhone = PairedPhone(isPaired: true, isHere: true)

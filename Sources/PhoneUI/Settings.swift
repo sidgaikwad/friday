@@ -140,7 +140,8 @@ struct VoicePage: View {
                 Toggle("Speak when I spoke", isOn: $phone.settings.speaks)
                 Toggle("Speak when I typed too", isOn: $phone.settings.alwaysSpeaks)
                 Toggle("Keep talking", isOn: $phone.settings.goesOn)
-            } footer: { Foot { Text("With Keep talking, I listen again after each answer. If you say nothing, I stop.") } }
+                Toggle("Hear my yes or no", isOn: $phone.settings.hearsAnswers)
+            } footer: { Foot { Text("With Keep talking, I listen again after each answer. If you say nothing, I stop. And while a yes or no waits, I listen for it even if you typed. Paying, deleting and signing in always need a tap.") } }
             mine
             Section {
                 NavigationLink { VoicesPage(phone: phone) } label: { LabeledContent("Friday's voice", value: voiceName) }

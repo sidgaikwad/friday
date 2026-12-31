@@ -26,6 +26,7 @@ struct FridayPhoneApp: App {
         Self.hands.starIsThere = { Self.lockStar.isThere }
         Self.lockStar.isElsewhere = { Self.floatingStar.isUp }
         TalkIntent.act = { Self.phone.settings.welcomed = true; if !Self.phone.isListening { Self.phone.listen() } }
+        YesIntent.act = { Self.phone.agree($0, to: $1) }
         // iOS keeps its own list of what Friday offers, and may show an old one after an update.
         FridayShortcuts.updateAppShortcutParameters()
     }

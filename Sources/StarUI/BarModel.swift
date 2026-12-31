@@ -1,5 +1,6 @@
 import CoreText
 import Foundation
+import SwiftUI
 
 /// What the bar is showing.
 public enum BarState: Equatable, Sendable {
@@ -11,8 +12,8 @@ public enum BarState: Equatable, Sendable {
     case thinking(String)
     /// One step, and how many are proven so far.
     case working(String, proven: Int, of: Int)
-    /// Waits for a yes. No answer means no.
-    case asking(String, message: String, yes: String)
+    /// Waits for a yes, or for one of a few answers. No answer means no.
+    case asking(Ask)
     /// A question that wants words. It is asked out loud, and then it listens: there is nothing to press.
     case needing(String, isListening: Bool)
     case done(String)
@@ -21,7 +22,8 @@ public enum BarState: Equatable, Sendable {
     var words: String {
         switch self {
         case .hidden: ""
-        case .listening(let words), .thinking(let words), .working(let words, _, _), .asking(let words, _, _), .needing(let words, _), .done(let words), .stopped(let words): words
+        case .listening(let words), .thinking(let words), .working(let words, _, _), .needing(let words, _), .done(let words), .stopped(let words): words
+        case .asking(let ask): ask.line
         }
     }
 
@@ -67,6 +69,10 @@ public final class BarModel {
         /// Seconds since it began to leave.
         var gone: Double?
         var isPage = false
+        /// Your own words: the newest ones matter. Of Friday's words, the first ones do.
+        var isYours = false
+        /// The app it is about, shown as a picture in front of the words.
+        var place: String?
     }
 
     private(set) var lines: [Line] = []
@@ -79,6 +85,8 @@ public final class BarModel {
     /// 0: no glass. 1: all there.
     private(set) var glass = Glide(0, response: 0.3)
     private(set) var card = Glide(0, response: 0.3)
+    /// How far a question's title stands above the star.
+    private(set) var lift = Glide(0, response: 0.3)
     /// "I'm listening", under a question.
     private(set) var note = Glide(0, response: 0.3)
     private(set) var energy = Glide(0.3, response: 0.3)
@@ -97,7 +105,10 @@ public final class BarModel {
 
     /// Seconds in this kind of state.
     private(set) var age = 0.0
-    private var question: BarState?
+    /// The last question, so that it can fade out, and the seconds since its ears changed.
+    private(set) var asked: Ask?
+    private(set) var askAge = 0.0
+    private(set) var plan: AskPlan?
     private var count = 0
 
     /// The star's colour while it listens and works. A question, an end and a stop keep their own.
@@ -106,12 +117,32 @@ public final class BarModel {
     /// The longest line of words. A phone is narrower than a Mac.
     public var longest = 300.0
 
+    /// Several things from one wish: where it is, and a star for each. Where they are listed below anyway, only the app is shown.
+    public private(set) var trail: Trail?
+    public var showsStars = true
+    /// The app's own picture, where there is one.
+    @ObservationIgnored public var icon: (String) -> Image? = { _ in nil }
+    /// 0: no stars. 1: all there.
+    private(set) var stars = Glide(0, response: 0.35)
+    static let tile = 17.0, tileRoom = 23.0
+    var starsWidth: Double { trail.map { Trail.width($0.marks.count) } ?? 0 }
+    private var starsRoom: Double { hasStars ? starsWidth + 8 : 0 }
+    private var hasStars: Bool { showsStars && trail != nil && (state.kind == 3 || state.kind == 5 && !isPage) }
+    /// The app's name is a picture there, so the words begin after it.
+    private var place: String? {
+        if case .asking(let ask) = state { return ask.place }
+        return if state.kind == 3, let place = trail?.place, state.words.hasPrefix(place + ": ") { place } else { nil }
+    }
+    private var shown: String { state.isAsking ? state.words : place.map { String(state.words.dropFirst($0.count + 2)) } ?? state.words }
+    /// How long the words may be beside the picture and the stars.
+    var room: Double { longest - (place == nil ? 0 : Self.tileRoom) - (hasStars ? max(0, starsRoom - 40) : 0) }
+
     public init() {}
 
     // Small enough to forget: about as big as the Mac's own menu bar.
-    static let low = 30.0, dot = 22.0, words = 34.0, textSize = 12.5
+    static let low = 30.0, dot = 22.0, words = 34.0
+    public static let textSize = 12.5
     static let quiet = 74.0
-    static let cardSize = (width: 288.0, height: 112.0)
     /// An answer that doesn't fit on one line gets a small page.
     static let pageWidth = 316.0, mostLines = 9
     static var pageRoom: Double { pageWidth - words - 14 }
@@ -120,8 +151,6 @@ public final class BarModel {
     public static let doneFor = 1.6
 
     var light: Light { Light(r: red.value, g: green.value, b: blue.value) }
-    /// The last question, so that it can fade out.
-    var asked: BarState? { question }
     /// An end with more to say than one line holds, or a question with a line below it.
     var isPage: Bool { state.kind == 7 || state.kind >= 5 && Self.measure(state.words) > longest }
     /// Your turn to speak.
@@ -131,17 +160,20 @@ public final class BarModel {
     public var isGone: Bool { state == .hidden && star.value < 0.01 && glass.value < 0.01 }
     public var size: (width: Double, height: Double) { (width.value, height.value) }
 
-    public func show(_ new: BarState) {
-        guard new != state else { return }
+    public func show(_ new: BarState, trail: Trail? = nil) {
+        guard new != state || trail != self.trail else { return }
         let old = state
-        state = new
+        (state, self.trail) = (new, trail)
         if new.kind != old.kind {
             age = 0
             yesHeld = false
         }
-        if new.isAsking { question = new }
+        if case .asking(let ask) = new {
+            if ask.ears != asked?.ears || new.kind != old.kind { askAge = 0 }
+            (asked, plan) = (ask, AskPlan(ask))
+        }
         if old == .hidden, star.value < 0.01 { arrive() }
-        change(to: new.words, growing: new.kind <= 2 && old.kind == 1)
+        change(to: shown, growing: new.kind <= 2 && old.kind == 1)
         aim()
     }
 
@@ -173,7 +205,7 @@ public final class BarModel {
         for i in lines.indices where lines[i].gone == nil { lines[i].gone = 0 }
         guard !words.isEmpty else { return }
         count += 1
-        lines.append(Line(id: count, words: words, heard: Array(repeating: 0, count: words.split(separator: " ").count), isPage: isPage))
+        lines.append(Line(id: count, words: words, heard: Array(repeating: 0, count: words.split(separator: " ").count), isPage: isPage, isYours: state.kind <= 2, place: place))
     }
 
     /// Where everything should end up.
@@ -187,12 +219,14 @@ public final class BarModel {
         card.target = state.isAsking ? 1 : 0
         stop.target = state.canStop ? 1 : 0
         note.target = isYourTurn ? 1 : 0
-        let low = state.words.isEmpty ? Self.dot : Self.low
-        height.target = state.isAsking ? Self.cardSize.height : isPage ? Self.pageHeight(state.words) + (isYourTurn ? Self.noteHeight : 0) : low
-        starY.target = state.isAsking ? 21 : isPage ? 18 : low / 2
+        stars.target = hasStars ? 1 : 0
+        let low = state.words.isEmpty ? Self.dot : Self.low, plan = state.isAsking ? plan : nil
+        lift.target = plan?.lift ?? 0
+        height.target = plan?.height ?? (isPage ? Self.pageHeight(state.words) + (isYourTurn ? Self.noteHeight : 0) : low)
+        starY.target = plan?.starY ?? (isPage ? 18 : low / 2)
         alone.target = state.words.isEmpty ? 1 : 0
-        if state.isAsking {
-            width.target = Self.cardSize.width
+        if let plan {
+            width.target = plan.width
         } else if hidden {
             width.target = Self.dot
         } else if state.words.isEmpty {
@@ -203,12 +237,13 @@ public final class BarModel {
         } else if isPage {
             width.target = Self.pageWidth
         } else {
-            width.target = Self.words + min(longest, Self.measure(state.words)) + (state.canStop ? 32 : 15)
+            width.target = Self.words + (place == nil ? 0 : Self.tileRoom) + min(room, Self.measure(shown)) + starsRoom + (state.canStop ? 32 : 15)
         }
         starX.target = hidden ? Self.dot / 2 : state.words.isEmpty ? Self.quiet / 2 : state.isAsking ? 21 : 18
         if case .working(_, let done, let all) = state {
             proven.target = all > 0 ? Double(done) / Double(all) : 0
-            edge.target = 1
+            // The stars say it already.
+            edge.target = hasStars ? 0 : 1
         } else if case .done = state {
             proven.target = 1
             edge.target = 1
@@ -226,15 +261,17 @@ public final class BarModel {
         }
         (red.target, green.target, blue.target) = (light.r, light.g, light.b)
         if calm {
-            width.jump(); height.jump(); starX.jump(); starY.jump(); turn.jump()
+            width.jump(); height.jump(); starX.jump(); starY.jump(); turn.jump(); lift.jump()
         }
     }
 
     public func step(_ dt: Double) {
         time += dt
         age += dt
+        askAge += dt
         energy.target = switch state {
         case .listening, .needing(_, true): 0.32 + 0.68 * min(1, max(0, voice)).squareRoot()
+        case .asking(let ask) where ask.ears == .open: 0.4 + 0.6 * min(1, max(0, voice)).squareRoot()
         case .thinking: 0.45
         case .working: 0.42
         case .done: 0.4 + 0.6 * max(0, 1 - age / 0.7)
@@ -245,7 +282,7 @@ public final class BarModel {
         // The lit edge of a finished task calms down.
         if state.kind == 5, age > 0.5 { edge.target = 0.35 }
         width.step(dt); height.step(dt); starX.step(dt); starY.step(dt)
-        star.step(dt); glass.step(dt); card.step(dt); note.step(dt); energy.step(dt); alone.step(dt)
+        star.step(dt); glass.step(dt); card.step(dt); lift.step(dt); note.step(dt); stars.step(dt); energy.step(dt); alone.step(dt)
         proven.step(dt); edge.step(dt); turn.step(dt); stop.step(dt)
         red.step(dt); green.step(dt); blue.step(dt)
         flown += dt * (0.35 + 1.3 * energy.value)
@@ -264,11 +301,18 @@ public final class BarModel {
 
     private static let line = 16.0
 
-    public static func measure(_ words: String) -> Double {
-        CTLineGetTypographicBounds(CTLineCreateWithAttributedString(text(words)), nil, nil, nil).rounded(.up) + 1
+    public static func measure(_ words: String, size: Double = textSize) -> Double {
+        CTLineGetTypographicBounds(CTLineCreateWithAttributedString(text(words, size)), nil, nil, nil).rounded(.up) + 1
     }
 
-    private static func text(_ words: String) -> NSAttributedString {
+    /// How high these words are in that width.
+    static func high(_ words: String, size: Double, width: Double) -> Double {
+        let frame = CTFramesetterCreateWithAttributedString(text(words, size))
+        let lines = (CTFramesetterSuggestFrameSizeWithConstraints(frame, CFRange(), nil, CGSize(width: width, height: .infinity), nil).height / (size * 1.2)).rounded()
+        return max(1, lines) * AskPlan.line
+    }
+
+    private static func text(_ words: String, _ textSize: Double = textSize) -> NSAttributedString {
         let traits = [kCTFontWeightTrait: 0.23] as CFDictionary
         let base = CTFontCreateUIFontForLanguage(.system, textSize, nil)!
         let look = CTFontDescriptorCreateCopyWithAttributes(

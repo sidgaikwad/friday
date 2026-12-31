@@ -49,4 +49,8 @@ public actor VoicePrint {
     #else
     public static let same = 0.5
     #endif
+
+    /// For an answer to a question. It is short, and a short sound tells less about a voice. Measured with 7 of Kokoro's voices:
+    /// "Yes, send it" is known 7 times of 7, "Yes" 6, "Send" only 4. Of 126 answers in another voice, 1 passes.
+    public static func same(answer samples: [Float]) -> Double { samples.count < 16000 * 3 / 2 ? 0.3 : samples.count < 16000 * 2 ? 0.4 : same }
 }

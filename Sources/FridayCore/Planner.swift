@@ -106,7 +106,8 @@ extension AppGuide {
         - button "Send" shows once something is typed. Press it if they said tell, message, send, ask, reply or whatsapp someone. Don't press it if they said draft, type, or not to send. After Send, field "Message" is "" and the message shows as text.
         - The word WhatsApp only says which app to use, so leave it out of the message.
         - press row "NAME" opens the chat of that person or group, even if it is far down the list. Then title "NAME" shows. Use the name exactly as the user said it.
-        - field "Search" is always there. You never need to use it.
+        - "Open", "find", "show" or "search for" a person, a group or a chat: open that chat and type nothing. What they name is the chat, so "search my notes" is the chat "My Notes".
+        - field "Search" is always there. You never need to use it. Words inside messages can't be searched: use cannot.
         - An open chat has field "Message", which is "" at first.
         - One chat per request. For two people, or for anything else than this, use cannot.
 
@@ -119,6 +120,13 @@ extension AppGuide {
         type field "Message" "I'm late"
         see field "Message" = "I'm late"
         done "Typed it to Nora. It isn't sent."
+
+        Example, for "find Nora on WhatsApp":
+        open "WhatsApp"
+        see field "Search"
+        press row "Nora"
+        see title "Nora"
+        done "Nora's chat is open."
 
         Example, for "whatsapp myself: call the bank". It is the same for anyone else:
         open "WhatsApp"
@@ -193,6 +201,22 @@ public struct Planner: Sendable {
         case cannot(String)
     }
 
+    /// What you said, and what you answered when something was missing. An answer alone says little: "My notes" means something only after its question.
+    public struct Wish: Equatable, Sendable {
+        public let said: String
+        public var answers: [Exchange]
+
+        public init(_ said: String, _ answers: [Exchange] = []) { (self.said, self.answers) = (said, answers) }
+
+        /// Only your own words, without the questions.
+        public var words: String { ([said] + answers.map(\.answer)).joined(separator: "\n") }
+
+        /// As the AI reads it.
+        var told: String {
+            "The user said: \(quoted(said))\n" + answers.map { "You asked: \(quoted($0.question))\nThe user answered: \(quoted($0.answer))\n" }.joined()
+        }
+    }
+
     /// A question the AI had, and what you said.
     public struct Exchange: Equatable, Sendable {
         public let question: String
@@ -215,10 +239,7 @@ public struct Planner: Sendable {
     /// Only your words and the names of the buttons and boxes. Not the names in lists,
     /// not messages, not what is typed anywhere, and no picture.
     public func request(_ words: String, exchanges: [Exchange] = [], on screen: Screen) -> Sent {
-        var prompt = "The user said: \(quoted(words))\n"
-        for exchange in exchanges {
-            prompt += "You asked: \(quoted(exchange.question))\nThe user answered: \(quoted(exchange.answer))\n"
-        }
+        var prompt = Wish(words, exchanges).told
         let shown = screen.items.filter { [.button, .field, .display, .link, .tab, .checkbox, .menuitem].contains($0.kind) }
         prompt += "\nThe app is \(quoted(guide.app)). On its screen now:\n"
         prompt += shown.map { "\($0.kind.rawValue) \(quoted($0.name))" }.joined(separator: "\n")
@@ -236,8 +257,8 @@ public struct Planner: Sendable {
         // Some answers come wrapped as code.
         if lines.count > 2, lines[0].hasPrefix("```"), lines[lines.count - 1] == "```" { lines = Array(lines.dropFirst().dropLast()) }
         if lines.count == 1 {
-            if let question = Plan.oneQuote(after: "need", in: lines[0]) { return .need(question) }
-            if let why = Plan.oneQuote(after: "cannot", in: lines[0]) { return .cannot(why) }
+            if let question = Plan.oneSentence(after: "need", in: lines[0]) { return .need(question) }
+            if let why = Plan.oneSentence(after: "cannot", in: lines[0]) { return .cannot(why) }
         }
         return .plan(try Plan(reading: lines.joined(separator: "\n"), mayLook: mayLook))
     }
@@ -247,7 +268,7 @@ public struct Planner: Sendable {
 
         Answer with one of these three, and nothing else. No explanation, no code marks.
         1. A plan.
-        2. need "question": only if something is missing that you can't know, such as who or what to say. One short question.
+        2. need "question": only if something is missing that you can't know, such as who or what to say. One short question. Never ask again for something the user already answered.
         3. cannot "reason": if this app can't do it.
 
         A plan has one step per line:

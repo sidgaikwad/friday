@@ -46,6 +46,10 @@ public struct Router: Sendable {
         case need(String)
         /// It can't answer without seeing your screen. You are asked first.
         case look
+        /// It needs several apps, or several things done.
+        case several(Errand)
+        /// The AI wrote a list that can't be followed.
+        case muddled(String)
     }
 
     public let brain: any Brain
@@ -53,8 +57,7 @@ public struct Router: Sendable {
 
     /// Your words, the date, and what you and Friday said in the last minutes. Not your list of apps, and nothing from the screen.
     public func request(_ said: String, exchanges: [Planner.Exchange] = [], before: [Planner.Exchange] = [], now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
-        var prompt = Self.opening(before, now: now, zone: zone) + "The user said: \(quoted(said))\n"
-        for one in exchanges { prompt += "You asked: \(quoted(one.question))\nThe user answered: \(quoted(one.answer))\n" }
+        let prompt = Self.opening(before, now: now, zone: zone) + Planner.Wish(said, exchanges).told
         return Planner.Sent(system: Self.instructions, prompt: prompt)
     }
 
@@ -83,22 +86,51 @@ public struct Router: Sendable {
         if !text.contains(where: \.isNewline) {
             if text.lowercased() == "look" { return .look }
             if let name = Plan.oneQuote(after: "app", in: text) { return .app(name) }
-            if let question = Plan.oneQuote(after: "need", in: text) { return .need(question) }
+            if let question = Plan.oneSentence(after: "need", in: text) { return .need(question) }
             if let address = Plan.oneQuote(after: "site", in: text) { return .site(address) }
         }
+        do {
+            if let errand = try Errand(reading: text) {
+                // One job in one app is an ordinary task.
+                if errand.jobs.count == 1, case .app(let name) = errand.jobs[0].place { return .app(name) }
+                return .several(errand)
+            }
+        } catch { return .muddled("\(error)") }
         // It is read out loud and shown as plain text.
         let plain = text.replacing("**", with: "").replacing("`", with: "")
         return .answer(plain.isEmpty ? "I don't have an answer to that" : String(plain.prefix(1500)))
     }
 
     static let instructions = """
-        You are Friday, a friendly voice assistant on the user's Mac. The user said something without naming an app. Decide which of these five it is, and reply with exactly one of them:
+        You are Friday, a friendly voice assistant on the user's Mac. The user said something without naming an app. Decide which of these six it is, and reply with exactly one of them:
 
         1. A question or small talk you can answer yourself: reply with only the answer. It is read out loud, so use plain sentences: no lists, no headings, no Markdown, no links. One or two short sentences, or up to five if they ask you to explain or write something. Use the user's language.
         2. Something to do in an app on the Mac: reply with one line, app "NAME", with the app's usual English name on a Mac. For example: app "Music". A reminder is app "Reminders", an event is app "Calendar", a note is app "Notes", a setting of the Mac is app "System Settings".
-        3. Something to do, but one thing is missing that you can't know: reply with one line, need "QUESTION". If they want to send a message and didn't say in which app, reply need "In which app?".
+        3. Something to do, but one thing is missing that you can't know: reply with one line, need "QUESTION". If the user named the two or three answers themselves, end it with them, so that each gets a button: need "Which day: Monday or Tuesday?". If they want to send a message and didn't say in which app, reply need "In which app?".
         4. A website to open, or something to look for on the web: reply with one line, site "ADDRESS". For example: site "github.com", or site "google.com/search?q=cheap+flights".
         5. A question about what is on their screen right now, which you can't answer without seeing it: reply with one word, look. The user is then asked, and you get a picture. Not for something you two just talked about.
+        6. Something that needs more than one app, or several separate things to do: reply with a list, one job per line, in the order they should happen. Nothing else, no code marks. These lines exist:
+        app "NAME" "ONE THING TO DO THERE"
+        site "ADDRESS" "WHAT THE PAGE IS FOR"
+        look "WHAT TO FIND OUT FROM THE PAGE OR WINDOW IN FRONT"
+        ask "ONE SHORT QUESTION TO THE USER", again with the answers the user named: ask "Which day: Monday or Tuesday?"
+
+        For the list:
+        - Another program does each app line, and it sees only that line. So write it as a full request with everything it needs: names, exact words, times, and dates as day, month and year.
+        - One line for each thing: two events are two lines, two reminders are two lines, one message to one person is one line.
+        - In a later line, {2} stands for what came of line 2. Use it for what the user chose or what was found, such as "Add an event: Flight to Rome, 5 May 2027 at {2}". Only for a look, ask or app line above it.
+        - look only right after a site or app line, when a later line needs what is written there. The user is asked before it.
+        - ask only for a choice that is the user's, and only if a later line needs it. At most two.
+        - A message to somebody comes last, and {2} never stands in it if line 2 is an ask: that was said to you, not to them. If they didn't say in which app, reply only need "In which app?".
+        - Never buy, book, pay, sign in or delete: open the page, and leave that to the user. Never make up a time, a price, a name or a place that you don't know.
+        - Do what they asked and what plainly belongs to it, and no more. At most 12 lines. One app and one thing is never a list.
+
+        Example, for "find me a flight to Rome on 5 May, put it in my calendar, remind me to check in the day before, and tell Nora on WhatsApp":
+        site "google.com/travel/flights?q=flights+to+Rome+on+5+May+2027" "Flights to Rome on 5 May"
+        ask "Which flight do you want, and when does it leave?"
+        app "Calendar" "Add an event: Flight to Rome, 5 May 2027 at {2}"
+        app "Reminders" "Add a reminder: Check in for the flight to Rome, 4 May 2027 at 09:00"
+        app "WhatsApp" "Tell Nora: I'm flying to Rome on 5 May."
 
         Rules:
         - If they go on with something you just did in an app ("now open the first one"), reply with that app again.

@@ -77,10 +77,12 @@ public final class Hands: PhoneHands {
         guard let calendar = events.defaultCalendarForNewEvents else { throw PhoneTrouble("There is no calendar to put it in") }
         let new = EKEvent(eventStore: events)
         (new.title, new.startDate, new.endDate, new.calendar) = (title, date, date.addingTimeInterval(Double(minutes) * 60), calendar)
-        let clash = events.events(matching: events.predicateForEvents(withStart: new.startDate, end: new.endDate, calendars: nil)).first { !$0.isAllDay }
+        let days = Order.days(from: date, minutes: minutes)
+        if days != nil { (new.isAllDay, new.endDate) = (true, date.addingTimeInterval(Double(minutes) * 60 - 3600)) }
+        let clash = days != nil ? nil : events.events(matching: events.predicateForEvents(withStart: new.startDate, end: new.endDate, calendars: nil)).first { !$0.isAllDay }
         try events.save(new, span: .thisEvent, commit: true)
         guard let id = new.eventIdentifier, events.event(withIdentifier: id) != nil else { throw PhoneTrouble("The calendar didn't keep it") }
-        let words = "\(title) is in your calendar \(Said.when(date))" + (clash.map { ". \($0.title ?? "Something else") is at the same time" } ?? "")
+        let words = "\(title) is in your calendar \(days.map { Said.days(date, $0) } ?? Said.when(date))" + (clash.map { ". \($0.title ?? "Something else") is at the same time" } ?? "")
         return Did(words) { [events] in if let old = events.event(withIdentifier: id) { try? events.remove(old, span: .thisEvent, commit: true) } }
     }
 
@@ -269,6 +271,13 @@ enum Said {
         case 2..<7: return "on \(date.formatted(.dateTime.weekday(.wide))) at \(time)"
         default: return "on \(date.formatted(.dateTime.day().month(.wide))) at \(time)"
         }
+    }
+
+    /// Whole days: "on 9 April", "from 3 March to 7 March".
+    static func days(_ date: Date, _ count: Int, calendar: Calendar = .current) -> String {
+        func day(_ date: Date) -> String { date.formatted(.dateTime.day().month(.wide)) }
+        guard count > 1, let last = calendar.date(byAdding: .day, value: count - 1, to: date) else { return "on \(day(date))" }
+        return "from \(day(date)) to \(day(last))"
     }
 
     static func length(_ seconds: Int) -> String {

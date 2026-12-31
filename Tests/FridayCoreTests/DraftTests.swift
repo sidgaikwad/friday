@@ -146,6 +146,20 @@ private let toMaya = draft.replacing("done", with: "press button \"Send\"\nsee f
     #expect(questions.map(\.who) == ["Maya"] && questions.map(\.what) == ["I'll be late"])
 }
 
+@Test func aChatCanBeFoundWithoutTypingAnything() async throws {
+    let app = PretendChat(["Tom", "Maya", "My Notes"])
+    app.appName = "WhatsApp"
+    let find = """
+        open "WhatsApp"
+        see field "Search"
+        press row "My Notes"
+        see title "My Notes"
+        done "My Notes is open."
+        """
+    #expect(try await run(app, find, said: "Can you search my notes?\nin WhatsApp") == .done("My Notes is open."))
+    #expect(app.sent.isEmpty && app.drafts.isEmpty)
+}
+
 @Test func onlyClearWordsLetItSendToSomeone() throws {
     func maySend(_ said: String) throws -> Bool {
         let plan = try Plan(reading: toMaya)

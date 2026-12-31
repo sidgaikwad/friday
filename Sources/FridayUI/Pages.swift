@@ -446,8 +446,9 @@ struct VoicePage: View {
     var body: some View {
         Scroller(name: "Voice", about: "Hearing and speaking happen on this Mac, unless you pick a voice service or live talk.") {
             Part("Hearing you") {
-                SwitchRow("Listen for \u{201C}Hey Friday\u{201D}", "\u{201C}Hello Friday\u{201D} works too. The day Friday is ignored. Off: the microphone opens only while you hold \(model.settings.talkKey.text).", isOn: $model.settings.heyFriday)
+                SwitchRow("Listen for \u{201C}Hey Friday\u{201D}", "\u{201C}Hello Friday\u{201D} works too. The day Friday is ignored. Off: the microphone opens only while you hold \(model.settings.talkKey.text)\(model.settings.hearsAnswers ? ", or while a question waits" : "").", isOn: $model.settings.heyFriday)
                 if model.settings.heyFriday { SwitchRow("Keep listening after an answer", "For 10 seconds you can go on without its name: \u{201C}and tomorrow?\u{201D} Say \u{201C}thanks\u{201D} to end it. It works after spoken requests.", isOn: $model.settings.talksOn) }
+                SwitchRow("Hear my answers", "While a question waits on the pill, you can say \u{201C}send\u{201D}, \u{201C}no\u{201D} or the answer. Moving bars show that it listens. Off: it only listens if you spoke before. Paying, deleting and signing in always need a press.", isOn: $model.settings.hearsAnswers)
                 Row("Microphone") { Pick(options: [(nil, "Like the Mac")] + model.microphones.map { (Optional($0.id), $0.name) }, value: $model.settings.microphone) }
             }
             Part("What turns your speech into words", note: "All of these work without internet. Friday uses the one you pick.") {
@@ -458,7 +459,7 @@ struct VoicePage: View {
                     Row("Language") { Pick(options: [("en-IN", "English (India)"), ("en-US", "English (US)"), ("en-GB", "English (UK)"), ("hi-IN", "Hindi"), ("mr-IN", "Marathi"), ("es-ES", "Spanish"), ("fr-FR", "French"), ("de-DE", "German")], value: $model.settings.language) }
                 }
             }
-            Part("Only my voice", note: "This helps against the TV and other people. It isn't a lock: a good recording of you could pass.") {
+            Part("Only my voice", note: "This helps against the TV and other people. It isn't a lock: a good recording of you could pass. One short word is hard to know you by, so say \u{201C}yes, send it\u{201D}.") {
                 if model.knowsMyVoice { SwitchRow("Follow only my voice", isOn: $model.settings.onlyMyVoice) }
                 Row(model.knowsMyVoice ? "Your voice is saved" : "Teach it your voice", "Read a few sentences, about 20 seconds. It is kept as numbers on this Mac; the sound isn't.") {
                     if let part = model.learningVoice { ProgressView(value: part).tint(theme.glow).frame(width: 110) } else {

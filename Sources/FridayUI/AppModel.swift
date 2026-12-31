@@ -40,6 +40,8 @@ public struct Settings: Codable, Equatable, Sendable {
     public var onlyMyVoice = false
     /// After an answer you can go on without "Hey Friday".
     public var talksOn = true
+    /// While a question waits, you can say the answer, even if you typed the wish.
+    public var hearsAnswers = true
     // Brain
     public var brain = "claude"
     /// A connection that stays open: "live-openai", "live-google" or none.
@@ -329,6 +331,11 @@ public final class AppModel {
     public var said = ""
     public var steps: [Done] = []
     public var next: String?
+    /// Something in several apps: every line of it. The steps are then those of the line that is going.
+    public var list: [Errand.Line] = []
+    /// What came of it. The list stays until you close it or ask for something else.
+    public var listEnd: String?
+    @ObservationIgnored private var icons: [String: Image] = [:]
     public var question: Question?
     /// Something is missing, and Friday wants it in words.
     public var missing: String?
@@ -373,7 +380,17 @@ public final class AppModel {
     /// Whether what you type now can be taken: a new request, or what Friday asked for.
     var canType: Bool { question == nil }
 
-    var isBusy: Bool {
+    /// The app's own picture, from the Mac. For a page, the one of your browser.
+    public func icon(of place: String) -> Image? {
+        if let known = icons[place] { return known }
+        let web = URL(string: "https://apple.com")!
+        guard let url = place == "Web" ? NSWorkspace.shared.urlForApplication(toOpen: web) : apps.first(where: { $0.name == place }).flatMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0.id) }) else { return nil }
+        let icon = Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+        icons[place] = icon
+        return icon
+    }
+
+    public var isBusy: Bool {
         switch bar {
         case .thinking, .working, .asking, .needing: true
         case .hidden, .listening, .done, .stopped: false

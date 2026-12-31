@@ -14,6 +14,9 @@ import Testing
 
 @Test func theRouterTellsAnswersFromTasks() {
     #expect(Router.read("app \"Music\"") == .app("Music"))
+    // Said out loud as an answer once, on 31 December 2026, and then the task was forgotten.
+    #expect(Router.read(#"need "Who should get the "hi" on WhatsApp?""#) == .need(#"Who should get the "hi" on WhatsApp?"#))
+    #expect(Router.read(#"need "Who gets \"hi\"?""#) == .need(#"Who gets "hi"?"#))
     #expect(Router.read("  need \"In which app?\"\n") == .need("In which app?"))
     #expect(Router.read("Paris is the capital of **France**.") == .answer("Paris is the capital of France."))
     #expect(Router.read("An app \"Music\" is nice.") == .answer("An app \"Music\" is nice."))

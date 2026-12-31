@@ -1,6 +1,7 @@
 import Foundation
 import FridayCore
 import MacHands
+import Synchronization
 import Testing
 
 @testable import FridayEngine
@@ -77,16 +78,37 @@ private actor Script: Brain {
         return (try await engine.route(said, among: apps, with: .init(tell: { _ in }, agree: { _ in false }, answer: { _ in you })), brain)
     }
     #expect(try await way("why is the sky blue", ["Because of the air."]).0 == .end(.answered("Because of the air.", usedAI: true)))
-    #expect(try await way("record me", ["app \"Voice Memos\""]).0 == .app(apps[7], "record me"))
+    #expect(try await way("record me", ["app \"Voice Memos\""]).0 == .app(apps[7], .init("record me")))
     #expect(try await way("play a song", ["app \"Spotify\""]).0 == .end(.cannot("That needs Spotify, and I can't find it on this Mac")))
     // You named the app, so the AI isn't asked again.
     let (named, once) = try await way("text Maya I'm late", ["need \"In which app?\""], you: "WhatsApp")
-    #expect(named == .app(apps[5], "text Maya I'm late\nin WhatsApp"))
+    #expect(named == .app(apps[5], .init("text Maya I'm late", [.init(question: "In which app?", answer: "in WhatsApp")])))
     #expect(await once.prompts.count == 1)
     let (told, twice) = try await way("do it", ["need \"What should I do?\"", "app \"Safari\""], you: "open a new tab")
-    #expect(told == .app(apps[6], "do it\nopen a new tab"))
+    #expect(told == .app(apps[6], .init("do it", [.init(question: "What should I do?", answer: "open a new tab")])))
     #expect(await twice.prompts.last?.contains("The user answered: \"open a new tab\"") == true)
     #expect(try await way("do it", ["need \"What should I do?\""]).0 == .end(.unanswered("What should I do?")))
+}
+
+/// "My Notes" says nothing to the next AI, unless it reads what was asked.
+@Test func aQuestionStaysWithItsAnswerAllTheWay() async throws {
+    let store = Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let brain = Script(["need \"What should I search for?\"", "app \"WhatsApp\""])
+    var engine = Engine { brain }
+    engine.store = store
+    guard case .app(let app, let wish) = try await engine.route("search something", among: apps, with: .init(tell: { _ in }, agree: { _ in false }, answer: { _ in "My Notes" })) else { Issue.record("no app"); return }
+    let sent = Planner(brain: brain, guide: .whatsapp).request(wish.said, exchanges: wish.answers, on: Screen([]))
+    #expect(app.name == "WhatsApp" && wish.words == "search something\nMy Notes")
+    #expect(sent.prompt.contains("You asked: \"What should I search for?\"\nThe user answered: \"My Notes\""))
+    let explorer = Explorer(brain: brain, app: "Safari", wish: wish, ownNames: [])
+    #expect(explorer.request(after: [], on: Screen([])).prompt.contains("You asked: \"What should I search for?\"\nThe user answered: \"My Notes\""))
+}
+
+@Test func anAnswerThatOnlyNamesTheAppIsUnderstood() {
+    for said in ["WhatsApp", "In WhatsApp.", "in WhatsApp, please", "Um, use the WhatsApp app"] { #expect(Engine.answered(said, to: "In which app?", among: apps)?.name == "WhatsApp", "\(said)") }
+    for said in ["In WhatsApp, to Maya", "no", "in", "the one with the notes"] { #expect(Engine.answered(said, to: "In which app?", among: apps) == nil, "\(said)") }
+    #expect(Engine.answered("Notes", to: "What should I search for in WhatsApp?", among: apps) == nil)
 }
 
 @Test func aWebsiteFromTheAIIsCheckedBeforeItOpens() async throws {
@@ -175,4 +197,125 @@ private struct NoLook: Error {}
     let outcome = try await looking(Script([]), store).look("look at my screen", with: .init(tell: { _ in }, agree: { _ in true }, answer: { _ in nil }))
     guard case .cannot(let why) = outcome else { Issue.record("\(outcome)"); return }
     #expect(why.contains("can't look at pictures"))
+}
+
+// MARK: Several apps
+
+/// What each app was asked. No app opens.
+private final class Desk: Sendable {
+    struct Asked: Sendable { let app: String, words: String, yours: String }
+    private let all = Mutex<[Asked]>([])
+    var asked: [Asked] { all.withLock { $0 } }
+    func add(_ app: String, _ words: String, _ yours: String) { all.withLock { $0.append(Asked(app: app, words: words, yours: yours)) } }
+}
+
+private let paris = """
+    site "google.com/travel/flights?q=paris" "Flights to Paris"
+    ask "Which flight do you want?"
+    app "Calendar" "Add an event: Flight to Paris, 3 March 2027 at {2}"
+    app "Notes" "Make a note: Paris, 3 to 7 March"
+    app "Reminders" "Add a reminder: Check in, 2 March 2027"
+    """
+
+/// Runs a list with made-up apps. `one` says what each app's part comes to.
+private func list(
+    _ said: String, _ answers: [String], store: Store, you: Engine.You, stop: StopSignal = StopSignal(), _ one: @escaping @Sendable (String, Engine.You) async throws -> Engine.Outcome = { app, _ in .done("Done in \(app)", usedAI: true) }
+) async throws -> (way: Engine.Way, desk: Desk, script: Script, outcome: Engine.Outcome) {
+    let brain = Script(answers), desk = Desk()
+    var engine = Engine { brain }
+    engine.store = store
+    engine.openSite = { site, _, _ in "\(site.name) is open" }
+    engine.oneApp = { words, app, yours, you in desk.add(app.name, words, yours); return try await one(app.name, you) }
+    let way = try await engine.route(said, among: apps, with: you)
+    guard case .several(let errand, let words) = way else { return (way, desk, brain, .cannot("no list")) }
+    let outcome = try await engine.perform(errand, for: words, knownAs: words == said ? said : nil, usedAI: true, among: apps, stop: stop, takeMouse: {}, with: you)
+    return (way, desk, brain, outcome)
+}
+
+private func room() -> Store { Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)")) }
+
+private final class Seen: @unchecked Sendable {
+    private let all = Mutex<[Engine.Event]>([])
+    func add(_ event: Engine.Event) { all.withLock { $0.append(event) } }
+    var lists: [[Errand.Line]] { all.withLock { $0.compactMap { if case .list(let lines) = $0 { lines } else { nil } } } }
+}
+
+@Test func aWishForSeveralAppsGoesThroughAllOfThem() async throws {
+    let store = room(), seen = Seen()
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let one = try await list("Plan my trip to Paris", [paris], store: store, you: .init(tell: { seen.add($0) }, agree: { _ in true }, answer: { _ in "the 9:40" }))
+    #expect(one.outcome == .done("All 5 steps are done", usedAI: true))
+    #expect(one.desk.asked.map(\.app) == ["Calendar", "Notes", "Reminders"])
+    // Your answer went along, and counts as your words from then on. The AI's words never do.
+    #expect(one.desk.asked[0].words == "Add an event: Flight to Paris, 3 March 2027 at the 9:40")
+    #expect(one.desk.asked.allSatisfy { $0.yours == "Plan my trip to Paris\nthe 9:40" })
+    // One question to the AI for the whole list.
+    #expect(await one.script.prompts.count == 1)
+    #expect(seen.lists.first?.count == 5 && seen.lists.last?.allSatisfy { $0.state == .done } == true)
+}
+
+@Test func theSameListNeedsNoAITheNextTime() async throws {
+    let store = room()
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let morning = "app \"Clock\" \"Set a timer for 25 minutes\"\napp \"Notes\" \"Make a note: plan of the day\""
+    let quiet = Engine.You(tell: { _ in }, agree: { _ in true }, answer: { _ in nil })
+    _ = try await list("Start my work day", [morning], store: store, you: quiet)
+    #expect(try store.errands().find("start my work day")?.apps == ["Clock", "Notes"])
+    // One that went wrong isn't kept.
+    _ = try await list("Start my evening", [morning], store: store, you: quiet) { app, _ in app == "Notes" ? .stopped("no box") : .done("ok", usedAI: true) }
+    #expect(try store.errands().find("start my evening") == nil)
+}
+
+@Test func whatOneAppCantDoDoesntStopTheOthers() async throws {
+    let store = room()
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let one = try await list("Plan my trip to Paris", [paris.replacing("\"Notes\"", with: "\"Spotify\"")], store: store, you: .init(tell: { _ in }, agree: { _ in true }, answer: { _ in "9:40" })) { app, _ in
+        app == "Calendar" ? .stopped("I couldn't find the box") : .done("ok", usedAI: true)
+    }
+    #expect(one.outcome == .stopped("3 of 5 steps are done. In Calendar, add an event: Flight to Paris, 3 March 2027 at 9:40 didn't work: I couldn't find the box. 1 more isn't done"))
+    #expect(one.desk.asked.map(\.app) == ["Calendar", "Reminders"])
+}
+
+@Test func aNoInOneAppLeavesTheRestAlone() async throws {
+    let store = room()
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let words = "app \"Notes\" \"Make a note: Paris\"\napp \"WhatsApp\" \"Tell Maya: I'm off to Paris\""
+    let one = try await list("note Paris and tell Maya on WhatsApp", [words], store: store, you: .init(tell: { _ in }, agree: { _ in false }, answer: { _ in nil })) { app, you in
+        if app == "WhatsApp", await !you.agree(Question(risk: .send, description: "Send?")) { return .stopped("You said no") }
+        return .done("ok", usedAI: true)
+    }
+    #expect(one.outcome == .done("1 of 2 steps are done. I left out one: Tell Maya: I'm off to Paris", usedAI: true))
+}
+
+@Test func escEndsTheWholeList() async throws {
+    let store = room(), stop = StopSignal()
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let one = try await list("Plan my trip to Paris", [paris], store: store, you: .init(tell: { _ in }, agree: { _ in true }, answer: { _ in "9:40" }), stop: stop) { app, _ in
+        if app == "Notes" { stop.stop("you pressed Esc") }
+        return .done("ok", usedAI: true)
+    }
+    #expect(one.desk.asked.map(\.app) == ["Calendar", "Notes"])
+    guard case .stopped(let words) = one.outcome else { Issue.record("it went on"); return }
+    #expect(words.hasPrefix("Stopped. 3 of 5"))
+}
+
+@Test func aPageIsReadOnlyAfterYourYes() async throws {
+    let store = room()
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let words = "site \"google.com/travel/flights\" \"Flights\"\nlook \"Which flight is cheapest?\"\napp \"Notes\" \"Make a note: {2}\""
+    for yes in [true, false] {
+        let seer = Seer(first: words), desk = Desk()
+        var engine = looking(seer, store)
+        engine.pageLoads = .zero
+        engine.openSite = { site, _, _ in "open" }
+        engine.oneApp = { words, app, yours, _ in desk.add(app.name, words, yours); return .done("ok", usedAI: true) }
+        let you = Engine.You(tell: { _ in }, agree: { _ in yes }, answer: { _ in nil })
+        guard case .several(let errand, let all) = try await engine.route("find the cheapest flight and note it", among: apps, with: you) else { Issue.record("no list"); return }
+        let outcome = try await engine.perform(errand, for: all, knownAs: nil, usedAI: true, among: apps, stop: StopSignal(), takeMouse: {}, with: you)
+        #expect(await seer.pictures.count == (yes ? 1 : 0))
+        // What the page said goes along, but it is never counted as your words.
+        #expect(desk.asked.map(\.words) == (yes ? ["Make a note: It wants your work email."] : []))
+        #expect(desk.asked.allSatisfy { $0.yours == "find the cheapest flight and note it" })
+        #expect(outcome == (yes ? .done("All 3 steps are done", usedAI: true) : .stopped("1 of 3 steps are done. I left out 2")))
+    }
 }

@@ -10,6 +10,7 @@ Every number we have, and what it doesn't prove. All of it is from one Mac, in D
 | New notes in Notes | 10 of 10, with emoji, Hindi and quotes, 0.2 to 0.7 s each | no |
 | WhatsApp drafts in the chat with yourself | 10 of 10, about 4 s each | no |
 | A WhatsApp message to yourself | 1 of 1: planned in 6 s, asked, sent once, every step proved | yes |
+| "Search my notes in WhatsApp and message him hi", said to Friday | sent once on 31 December 2026, after it asked who and "send" was said: 37 s with the talking. Five tries that morning failed first: four because of mistakes in Friday, fixed since, and one because the mouse moved | yes |
 | Reminders, Clock, TextEdit, Calendar, Stickies: never prepared | 1 task each, 9 to 14 s. Reminders needed three fixes first | yes |
 | Opening a website or a search: Wikipedia, example.com, a YouTube search | all opened in Chrome, in 0.1 s | no |
 | "New tab", "next tab", "previous tab" | each did it in Chrome | no |
@@ -23,8 +24,9 @@ Every number we have, and what it doesn't prove. All of it is from one Mac, in D
 | Plain requests in a practice chat app | 20 of 20, about 3 s for the AI, 6.5 s at most. About $0.16 for all 20 at API prices |
 | Calculator requests | 11 of 11 |
 | Notes requests | 11 of 11 |
-| WhatsApp drafts | 11 of 12; in the last one it asked who "the dentist" is |
+| WhatsApp drafts | 11 of 12, and 12 of 12 on 31 December 2026; in the one it missed it asked who "the dentist" is |
 | WhatsApp, to yourself | 8 of 8, each asked once before sending |
+| WhatsApp, find a chat | 7 of 7 on 31 December 2026, also after one or two questions |
 | WhatsApp, to someone else | 19 of 20; the last one asked who "the dentist" is |
 | Apps it was never told about | 11 of 11 |
 | Plain questions | 15 of 15 handled well |
@@ -49,7 +51,9 @@ The gaps were then fixed, so there is no unseen number for the rules as they are
 
 ## Voice
 
-With sound made by a computer, not by a person: 7 of 7 sentences were heard right with Parakeet, and 12 of 12 could be understood from the newer models. **No microphone has been used.**
+With sound made by a computer, not by a person: 7 of 7 sentences were heard right with Parakeet, and 12 of 12 could be understood from the newer models. With a real microphone it was used by one person so far, and nothing was measured.
+
+**Whose "send" was it?** On 31 December 2026, with seven computer voices, each taught to Friday once. Of 7 owners, it knew 7 by "Yes, send it", 6 by "Yes" and 4 by "Send". Of 126 tries by another voice, 1 passed, with "Yes". Not yet with real people.
 
 **Ru,** our own voice, on 30 December 2026, on an M5 Mac that was busy with other work. Parakeet wrote down what it heard:
 
@@ -95,7 +99,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 ## Not tried for real
 
 - Looking at your screen from start to end in the app. Its parts were tried one by one
-- Talking through a microphone, "Hey Friday", only my voice
+- "Only my voice" on the Mac, and saying "stop" after "send"
 - A message to another person
 - Scroll, zoom, reload and back: sent, but nobody watched the page. And starting a Claude Code session
 - Any real API key: Claude, OpenAI, Google, OpenRouter, ElevenLabs, Hugging Face

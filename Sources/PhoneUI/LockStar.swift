@@ -11,7 +11,7 @@ public final class LockStar {
     private let phone: Phone
     /// iOS keeps the star itself; this is its name.
     private var one: String?
-    private struct Sight: Equatable { var glance: StarGlance, words: String? }
+    private struct Sight: Equatable { var glance: StarGlance, words: String?, trail: Trail?, ask: Ask?, question = 0 }
     private var shown: Sight?, turns = 0
     /// When it came up over another app last. iOS takes it away again after 6 seconds.
     private var raised = Date.distantPast
@@ -42,7 +42,7 @@ public final class LockStar {
 
     /// From the moment iOS says that it locks until it is open again.
     private var isLocking = false
-    private var sight: Sight? { phone.glance.map { Sight(glance: $0, words: isLocking && $0 != .offering ? nil : phone.glanceWords) } }
+    private var sight: Sight? { phone.glance.map { Sight(glance: $0, words: isLocking && $0 != .offering ? nil : phone.glanceWords, trail: isLocking ? phone.trail?.bare : phone.trail, ask: isLocking ? nil : phone.glanceAsk?.ask, question: phone.glanceAsk?.number ?? 0) } }
 
     private func follow() {
         withObservationTracking { _ = sight } onChange: { [weak self] in Task { @MainActor in self?.follow() } }
@@ -124,7 +124,7 @@ public final class LockStar {
     private static let loud: Set<StarGlance> = [.listening, .asking, .offering, .done, .failed]
 
     private func content(_ sight: Sight) -> ActivityContent<StarActivity.ContentState> {
-        ActivityContent(state: .init(sight.glance, turns: turns, words: sight.words), staleDate: .now.addingTimeInterval(Self.alive), relevanceScore: 50)
+        ActivityContent(state: .init(sight.glance, turns: turns, words: sight.words, trail: sight.trail, ask: sight.ask, question: sight.question), staleDate: .now.addingTimeInterval(Self.alive), relevanceScore: 50)
     }
 
     private func show(_ sight: Sight?) async {

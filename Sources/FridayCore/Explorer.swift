@@ -21,16 +21,21 @@ public struct Explorer: Sendable {
     public var mostTurns = 7
 
     public init(brain: any Brain, app: String, said: String, ownNames: some Sequence<String>) {
-        self.brain = brain
-        self.app = app
-        self.said = said
-        privacy = Privacy(ownNames: ownNames, said: said)
+        self.init(brain: brain, app: app, wish: .init(said), ownNames: ownNames)
     }
 
-    private let said: String
+    public init(brain: any Brain, app: String, wish: Planner.Wish, ownNames: some Sequence<String>) {
+        self.brain = brain
+        self.app = app
+        self.wish = wish
+        privacy = Privacy(ownNames: ownNames, said: wish.words)
+    }
+
+    private let wish: Planner.Wish
+    private var said: String { wish.words }
 
     public func request(after done: [String], on screen: Screen) -> Planner.Sent {
-        var prompt = "The user said: \(quoted(said))\nThe app is \(quoted(app)). It is open.\n"
+        var prompt = wish.told + "The app is \(quoted(app)). It is open.\n"
         prompt += done.isEmpty ? "Nothing was done yet.\n" : "So far:\n" + done.joined(separator: "\n") + "\n"
         prompt += "\nOn its screen now:\n" + privacy.describe(screen)
         return Planner.Sent(system: Self.instructions, prompt: prompt)

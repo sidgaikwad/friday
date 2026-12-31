@@ -22,8 +22,11 @@ public enum ToPhone: Codable, Equatable, Sendable {
     case hello(version: Int, mac: String, brain: String)
     case doing(id: Int, String)
     case step(id: Int, String)
+    /// Something in several apps: the whole list, each time a line of it changes. Only for an iPhone that knows it.
+    case list(id: Int, [Errand.Line])
     /// Waits for a yes. No answer is a no.
-    case agree(id: Int, question: Int, title: String, message: String?, yes: String)
+    /// `byHand`: a spoken yes isn't enough. An older Mac doesn't say.
+    case agree(id: Int, question: Int, title: String, message: String?, yes: String, byHand: Bool? = nil)
     case missing(id: Int, question: Int, String)
     /// The Mac is locked, so nothing can be pressed. A plain question can still be answered.
     case locked(id: Int)
@@ -32,7 +35,15 @@ public enum ToPhone: Codable, Equatable, Sendable {
     case plan(PlanUse)
 }
 
-public let linkVersion = 1
+/// 2: lists.
+public let linkVersion = 2
+/// What the Mac still talks to.
+public let linkVersions = 1...2
+
+extension ToPhone {
+    /// The oldest iPhone app that understands it. One that doesn't would hang up.
+    public var since: Int { if case .list = self { 2 } else { 1 } }
+}
 
 /// One secret for one iPhone. It travels once, from the Mac's screen to the phone's camera, never over the network.
 public struct Pairing: Equatable, Sendable {

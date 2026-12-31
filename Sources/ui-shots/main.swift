@@ -1,6 +1,7 @@
 import AppKit
 import FridayCore
 import FridayUI
+import ListUI
 import StarUI
 import SwiftUI
 
@@ -62,6 +63,21 @@ app.setActivationPolicy(.prohibited)
     model.playing = nil
     if CommandLine.arguments.contains("iphone") { (model.settings.iPhone, model.iPhone) = (true, PairedPhone(code: "friday-pair://1?key=THIS-IS-ONLY-A-PICTURE-AND-OPENS-NOTHING-0000&mac=Mac")) }
     return model
+}
+
+/// A made-up trip, up to the line that is going.
+func trip(_ going: Int) -> [Errand.Line] {
+    let all = [
+        ("Web", "Flights to Paris on 3 March", "google.com is open"), ("You", "Which flight do you want, and when does it leave?", "You said the 9:40 with Air France"), ("Calendar", "Flight to Paris, 3 March at 9:40", "Added"),
+        ("Calendar", "Check in at the hotel, 3 March at 15:00", "Added"), ("Notes", "Make a note: Paris, 3 to 7 March", "The note is written"), ("Calendar", "Flight home, 7 March at 18:20", "Added"),
+        ("Reminders", "Pack for Paris, 2 March at 18:00", "Added"), ("Reminders", "Print the tickets, 2 March at 19:00", "I couldn't find the button Add"), ("WhatsApp", "Tell Maya: I land in Paris on 3 March at 11:55", "Sent"),
+    ]
+    return all.enumerated().map { place, one in
+        let number = place + 1
+        var line = Errand.Line(id: number, place: one.0, words: one.1, state: number < going ? .done : number == going ? .going : .waiting, proof: number < going ? one.2 : nil)
+        if going == 99, number == 8 { line.state = .failed }
+        return line
+    }
 }
 
 @MainActor func shoot(_ view: some View, _ name: String, _ size: CGSize, night: Bool) {
@@ -275,6 +291,64 @@ if only.first == "full" {
     }
     takeAll()
 }
+/// A made-up desktop behind the pills.
+let desk = LinearGradient(colors: [Color(red: 0.16, green: 0.22, blue: 0.42), Color(red: 0.44, green: 0.3, blue: 0.46), Color(red: 0.83, green: 0.55, blue: 0.42)], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+/// The pill in every moment of a trip: over the Mac's apps, and over other apps on the iPhone.
+@MainActor func pills() {
+    let model = made(true)
+    model.apps = [("com.apple.iCal", "Calendar"), ("com.apple.reminders", "Reminders"), ("com.apple.Notes", "Notes"), ("net.whatsapp.WhatsApp", "WhatsApp")]
+    func mac(_ state: BarState, _ lines: [Errand.Line]) -> some View {
+        let bar = BarModel()
+        bar.icon = { model.icon(of: $0) }
+        bar.show(state, trail: Trail(lines))
+        for _ in 0..<160 { bar.step(1 / 60) }
+        return BarView(bar, glass: .drawn) { desk.blur(radius: 20) }.frame(width: 520, height: 230).frame(height: state.isTall ? 150 : 70, alignment: .bottom).offset(y: 20).clipped()
+    }
+    func now(_ step: Int) -> BarState { let line = trip(step)[step - 1]; return .working("\(line.place): \(line.title)", proven: step - 1, of: 9) }
+    let fine = trip(100).map { line in var line = line; line.state = .done; return line }
+    shoot(VStack(spacing: 6) {
+        mac(now(1), trip(1)); mac(now(4), trip(4)); mac(now(7), trip(7))
+        mac(.asking(Ask("Send to Maya?", message: "I land in Paris on 3 March at 11:55", yes: "Send", sends: true, place: "WhatsApp", ears: .open)), trip(9))
+        mac(.done("All 9 steps are done"), fine)
+    }.frame(width: 560, height: 480).background(desk), "pill-mac", CGSize(width: 560, height: 480), night: true)
+    var written = fine
+    written[8].yours = "You press send"
+    func phone(_ glance: StarGlance, _ lines: [Errand.Line], turns: Int = 2) -> some View { GlancePill(glance, trail: Trail(lines), turns: turns, form: .pill).frame(width: 361).environment(\.colorScheme, .dark) }
+    shoot(VStack(spacing: 14) { phone(.working, trip(1)); phone(.working, trip(4)); phone(.working, trip(7), turns: 3); phone(.failed, trip(99)); phone(.done, written); phone(.done, fine) }.frame(width: 401, height: 560).background(desk), "pill-phone", CGSize(width: 401, height: 560), night: true)
+    for night in [true, false] {
+        let theme = Theme(.midnight, isNight: night)
+        shoot(HStack(alignment: .top, spacing: 22) {
+            ForEach([4, 9, 99], id: \.self) { step in ListCard(trip(step), isOver: step == 99, isPhone: true).background(theme.card, in: .rect(cornerRadius: 26, style: .continuous)).frame(width: 353) }
+        }.padding(22).frame(width: 1150, height: 560, alignment: .top).background(theme.ground).environment(\.theme, theme).environment(\.colorScheme, night ? .dark : .light).foregroundStyle(theme.words), "card-phone", CGSize(width: 1150, height: 560), night: night)
+    }
+}
+extension BarState { var isTall: Bool { if case .asking = self { true } else { false } } }
+/// Every way the pill asks.
+@MainActor func asks() {
+    let model = made(true)
+    model.apps = [("com.apple.iCal", "Calendar"), ("com.apple.Notes", "Notes"), ("net.whatsapp.WhatsApp", "WhatsApp")]
+    let long = "I land in Paris on 3 March at 11:55 with Air France and stay until the 7th. Can you pick me up, or shall I take the train to your place? I bring the coffee you asked for."
+    let all: [Ask] = [
+        Ask("Move dinner to 8 pm?", place: "Calendar", ears: .open), Ask("Send to Maya?", message: "I land in Paris on 3 March", yes: "Send", sends: true, place: "WhatsApp", ears: .open),
+        Ask("Send to Maya?", message: "I land in Paris on 3 March", yes: "Send", sends: true, place: "WhatsApp", ears: .notYou, onlyYou: true), Ask("Send to Maya?", message: "I land in Paris on 3 March", yes: "Send", sends: true, place: "WhatsApp", ears: .soon),
+        Ask("Send to Maya?", message: long, yes: "Send", sends: true, place: "WhatsApp", ears: .open), Ask("Which day?", choices: ["Monday", "Tuesday"], place: "Calendar", ears: .open),
+        Ask("May I delete?", message: "I would press button \u{201C}Delete\u{201D} in \u{201C}Notes\u{201D}. It says: \u{201C}Shopping list\u{201D}", yes: "Delete", place: "Notes", ears: .byHand), Ask("Where are you flying from?", message: "Your iPhone asks you too", yes: "Answer", place: "Web"),
+    ]
+    func pill(_ ask: Ask) -> some View {
+        let bar = BarModel()
+        bar.icon = { model.icon(of: $0) }
+        bar.voice = 0.6
+        bar.show(.asking(ask))
+        for _ in 0..<(ask.ears == .soon ? 50 : 160) { bar.step(1 / 60) }
+        return BarView(bar, glass: .drawn) { desk.blur(radius: 20) }.frame(width: 460, height: 230).frame(height: 176, alignment: .bottom).clipped()
+    }
+    let size = CGSize(width: 940, height: 730)
+    shoot(LazyVGrid(columns: [GridItem(.fixed(460)), GridItem(.fixed(460))], spacing: 6) { ForEach(all, id: \.self) { pill($0) } }.frame(width: size.width, height: size.height).background(desk), "pill-asks", size, night: true)
+}
+if only.first == "pills" { pills(); exit(0) }
+if only.first == "asks" { asks(); exit(0) }
+
 let size = CGSize(width: 800, height: 560)
 for night in [true, false] {
     for page in Page.allCases where only.isEmpty || only.contains(page.rawValue) {
@@ -290,12 +364,34 @@ for night in [true, false] {
         model.steps = [.init(id: 1, words: "Opened WhatsApp", seconds: 0.8), .init(id: 2, words: "Opened Maya", seconds: 1.1)]
         model.next = "Typing the message"
         shoot(MainWindow(model), "working", size, night: night)
-        model.bar = .asking("Send this to Maya?", message: "I'll be late", yes: "Send")
+        model.bar = .asking(Ask("Send to Maya?", message: "I'll be late", yes: "Send", sends: true, place: "WhatsApp", ears: .open))
         model.steps.append(.init(id: 3, words: "Typed in Message", seconds: 0.4))
         var question = Question(risk: .send, description: "")
         (question.who, question.what) = ("Maya", "I'll be ten minutes late")
         model.question = question
         shoot(MainWindow(model), "asking", size, night: night)
+    }
+    if only.isEmpty || only.contains("list") {
+        for (name, going) in [("list-start", 2), ("list", 6), ("list-send", 9), ("list-end", 99)] {
+            let model = made(night)
+            model.apps = [("com.apple.iCal", "Calendar"), ("com.apple.reminders", "Reminders"), ("com.apple.Notes", "Notes"), ("net.whatsapp.WhatsApp", "WhatsApp")]
+            model.said = "Plan my trip to Paris from 3 to 7 March, and tell Maya on WhatsApp"
+            model.list = trip(going)
+            if going < 99 {
+                model.bar = .working("Calendar: Typed the time", proven: going - 1, of: 9)
+                model.next = "Next step"
+                if going == 9 {
+                    var question = Question(risk: .send, description: "")
+                    (question.who, question.what) = ("Maya", "I land in Paris on 3 March at 11:55")
+                    (model.question, model.bar) = (question, .asking(Ask("Send to Maya?", message: question.what!, yes: "Send", sends: true, place: "WhatsApp", ears: .open)))
+                }
+                if going == 6 { model.steps = [.init(id: 0, words: "Typed 09:40 as the start", seconds: 1)] }
+            } else {
+                model.listEnd = "8 of 9 steps are done. In Reminders, print the tickets didn't work: I couldn't find the button Add"
+                model.bar = .stopped(model.listEnd!)
+            }
+            shoot(MainWindow(model), name, size, night: night)
+        }
     }
     if only.isEmpty || only.contains("welcome") {
         let model = made(night)

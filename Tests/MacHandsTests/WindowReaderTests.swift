@@ -122,6 +122,37 @@ private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceM
     #expect(shown(whatsApp(bar: [])) == rest + [Item(.field, "Message", value: nil)])
 }
 
+/// "Updates" has a search box too, but it finds channels. Typing a name there found nobody, and Friday couldn't close it.
+@Test func whatsAppMustShowTheChatsBeforeSomebodyIsLookedFor() {
+    func thing(_ role: String, _ label: String, id: String = "", _ children: [Node<Int>] = []) -> Node<Int> {
+        var it = node(role, children)
+        (it.label, it.identifier) = (label, id)
+        return it
+    }
+    func search(_ words: String = "") -> Node<Int> {
+        var it = thing("AXStaticText", "Search")
+        (it.subrole, it.value) = ("AXSearchField", words)
+        return it
+    }
+    var button = thing("AXStaticText", "Chats, 14", id: "SidebarButton_Chats")
+    button.handle = 7
+    let side = thing("AXGroup", "", [button, thing("AXStaticText", "Updates", id: "SidebarButton_Updates"), thing("AXHeading", "More"), thing("AXHeading", "Communities")])
+    let chats = thing("AXGroup", "List of chats", id: "ChatListView_TableView")
+    func window(_ parts: Node<Int>...) -> Node<Int> { node("AXWindow", "WhatsApp", [side] + parts) }
+
+    #expect(WhatsAppWindow.showsChats(whatsApp()) && WhatsAppWindow.showsChats(whatsApp(search: "ma", found: [("ChatResult", "Maya")])))
+    #expect(WhatsAppWindow.showsChats(window(thing("AXGroup", "", [thing("AXHeading", "\u{200E}Chats"), search()]), chats)))
+    // The list may still be behind another page.
+    #expect(!WhatsAppWindow.showsChats(window(thing("AXGroup", "", [thing("AXHeading", "Updates"), search("My Notes")]), chats)))
+    #expect(!WhatsAppWindow.showsChats(window(thing("AXHeading", "Updates"), thing("AXGroup", "", [search()]), chats)))
+    #expect(!WhatsAppWindow.showsChats(window(thing("AXHeading", "Communities"))) && !WhatsAppWindow.showsChats(window(thing("AXHeading", "Calls"), chats)))
+    // While something is searched for, the name of the page may be gone.
+    #expect(WhatsAppWindow.showsChats(window(search("ma"), thing("AXButton", "Maya", id: "ChatListSearchView_ChatResult"))))
+    // Somebody can write such a word in a message.
+    #expect(WhatsAppWindow.showsChats(window(chats, thing("AXGroup", "", id: "ChatMessagesTableView", [thing("AXHeading", "Updates")]))))
+    #expect(WhatsAppWindow.chatsButton(window(chats)) == 7 && WhatsAppWindow.chatsButton(whatsApp()) == nil)
+}
+
 @Test func onlyWhatWhatsAppAddsIsTakenOffAName() {
     #expect(WhatsAppWindow.name("Maya, muted, 12 unread messages") == "Maya")
     #expect(WhatsAppWindow.name("Class of 2009, 2010") == "Class of 2009, 2010")
@@ -156,6 +187,39 @@ private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceM
     #expect(shown("Maya", over: "Messages in chat with Mark") == [Item(.title, "Maya")])
     #expect(shown("You", over: "Messages in chat with You") == [Item(.title, "You")], "a friend called You")
     #expect(shown("Myself (You)", over: "Messages in chat with Myself (You)") == [Item(.title, "Myself (You) (not proven)")])
+}
+
+/// You may call your own chat by the name it has in WhatsApp. It must still be proven as yours.
+@Test func yourOwnChatAnswersToItsRealName() {
+    func window(row: String, title: String, over messages: String, found: [(id: String, label: String)] = []) -> Node<Int> {
+        var window = whatsApp(box: "Hi", bar: ["ChatBar_SendButton"], search: found.isEmpty ? "Search" : "my notes", found: found)
+        func change(_ node: inout Node<Int>) {
+            if node.label == "Tom, 2 unread messages" { node.label = row }
+            if node.identifier == "NavigationBar_HeaderViewButton" { node.label = title }
+            if node.identifier == "ChatMessagesTableView" { node.label = messages }
+            for place in node.children.indices { change(&node.children[place]) }
+        }
+        change(&window)
+        return window
+    }
+    func shown(_ window: Node<Int>, _ asked: String...) -> [Item] {
+        WindowReader.read(WhatsAppWindow.onlyWhatIsNeeded(window, asked: asked)).map(\.item).filter { [.row, .title, .button].contains($0.kind) }
+    }
+    let send = Item(.button, "Send"), maya = Item(.row, "Maya"), ana = Item(.row, "Smith, Ana")
+    let yours = window(row: "\u{200E}My notes (You), pinned", title: "\u{200E}My notes (You)", over: "Messages in chat with You")
+    #expect(shown(yours, "My Notes") == [maya, Item(.row, "My Notes"), ana, Item(.title, "My Notes"), send])
+    #expect(shown(yours) == [maya, Item(.row, Permit.yourself), ana, Item(.title, Permit.yourself), send])
+    #expect(shown(yours, "Notes") == shown(yours), "not its whole name")
+    #expect(WhatsAppWindow.yourName(in: yours) == "My notes")
+    #expect(WhatsAppWindow.yourName(in: window(row: "My notes (You)", title: "Maya", over: "Messages in chat with Maya")) == "My notes")
+    // As the search showed it on 31 December 2026.
+    let searched = window(row: "Tom", title: "Maya", over: "Messages in chat with Maya", found: [("ChatResult", "My notes (You)"), ("MessageResult", "My notes")])
+    #expect(shown(searched, "My Notes").first == Item(.row, "My Notes") && shown(searched, "My Notes").count { $0.kind == .row } == 1)
+    // A group with the same name: two rows, so Friday stops. And one that only looks like yours can't be sent to.
+    let two = window(row: "Tom", title: "Maya", over: "Messages in chat with Maya", found: [("ChatResult", "My notes (You)"), ("ChatResult", "My Notes")])
+    #expect(shown(two, "My Notes").count { $0 == Item(.row, "My Notes") } == 2)
+    let group = window(row: "Tom", title: "My notes (You)", over: "Messages in chat with My notes (You)")
+    #expect(shown(group, "My Notes").suffix(1) == [Item(.title, "My notes (You) (not proven)")])
 }
 
 @Test func aSentMessageIsProvenByOneMoreOfIt() {

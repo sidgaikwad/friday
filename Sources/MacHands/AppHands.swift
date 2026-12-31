@@ -18,11 +18,11 @@ public struct AllowedApp: Sendable {
     public static let whatsapp = AllowedApp(name: "WhatsApp", bundleID: "net.whatsapp.WhatsApp", isStrict: true)
 
     /// Some apps don't name what Friday needs, or show more than it should see.
-    func tidied(_ window: Node<Element>, known: [Element: String] = [:]) -> Node<Element> {
+    func tidied(_ window: Node<Element>, known: [Element: String] = [:], asked: [String] = []) -> Node<Element> {
         switch bundleID {
         case Self.calculator.bundleID: CalculatorWindow.named(window)
         case Self.notes.bundleID: NotesWindow.onlyWhatIsNeeded(window)
-        case Self.whatsapp.bundleID: WhatsAppWindow.onlyWhatIsNeeded(window)
+        case Self.whatsapp.bundleID: WhatsAppWindow.onlyWhatIsNeeded(window, asked: asked)
         default: isPrepared ? window : OtherWindow.named(window) { known[$0] }
         }
     }
@@ -60,6 +60,8 @@ public final class AppHands {
     private var ids: [Identity: Int] = [:]
     /// Your name in WhatsApp, once it was on the screen.
     private var yourName: String?
+    /// The people and groups this task is about. Your own chat may be one of them, under its real name.
+    public var asked: [String] = []
     /// What Friday just sent, and how many messages like it were there before.
     private var sent: (words: String, before: Int)?
     /// Names that a picture gave to buttons without one.
@@ -93,6 +95,27 @@ public final class AppHands {
     // MARK: Opening
 
     public func open(_ name: String) async throws {
+        try await bringUp(name)
+        if isStrict { try await showChats() }
+    }
+
+    /// WhatsApp opens on the page you left. People are found only from the chats, so Friday goes there first.
+    private func showChats() async throws {
+        for round in 0..<40 {
+            try stop.check()
+            var left = 3000
+            if let now = try? window().node(&left) {
+                if WhatsAppWindow.showsChats(now) { return }
+                // It may still be loading. Then the button isn't needed.
+                if [3, 20].contains(round) { try? WhatsAppWindow.chatsButton(now)?.press() }
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw NothingDone("WhatsApp shows another page, and I couldn't get to your chats. Click Chats there and ask me again")
+    }
+
+    /// Only opens it, and leaves it on the page it shows.
+    public func bringUp(_ name: String) async throws {
         try stop.check()
         guard case .app(let app, let url) = home else { return }
         guard name == app.name else { throw NothingDone("my hands can't reach \(name)") }
@@ -160,7 +183,7 @@ public final class AppHands {
             // Messages stay hidden, except for the one that Friday sent itself: it proves that it was sent.
             if let sent, WhatsAppWindow.count(sent.words, in: node) > sent.before { arrived = Item(.text, sent.words) }
         }
-        if case .app(let app, _) = home { node = app.tidied(node) }
+        if case .app(let app, _) = home { node = app.tidied(node, asked: asked) }
         var found = WindowReader.read(node, deep: isUnknown)
         if isUnknown, let pid {
             found += try Element.app(pid).menuItems().map { .init(item: Item(.menuitem, $0.name), handle: $0.handle) }
@@ -217,7 +240,7 @@ public final class AppHands {
         approved = nil
         var left = 3000
         let raw = try window().node(&left)
-        let now = WindowReader.read(WhatsAppWindow.onlyWhatIsNeeded(raw)).map(\.item)
+        let now = WindowReader.read(WhatsAppWindow.onlyWhatIsNeeded(raw, asked: asked)).map(\.item)
         guard now.filter({ $0.kind == .title }).map(\.name) == [yes.who], now.contains(where: { $0.kind == .button && $0.name == "Send" }) else {
             throw NothingDone("this isn't the chat you said yes to any more")
         }
@@ -232,7 +255,7 @@ public final class AppHands {
         var left = 200
         var node = try? element.node(&left)
         // The box in Notes has no name of its own, so it gets one here too.
-        if let plain = node, case .app(let app, _) = home { node = app.tidied(plain, known: learned) }
+        if let plain = node, case .app(let app, _) = home { node = app.tidied(plain, known: learned, asked: asked) }
         let now = node.map { WindowReader.read($0) }?.first?.item
         // Alone, a box without a name can't know its number.
         if isUnknown, let now, now.kind == .field, item.name.hasPrefix(OtherWindow.unnamed), now.name.hasPrefix(OtherWindow.unnamed) { return (element, item) }
@@ -317,6 +340,8 @@ public final class AppHands {
         let (field, item) = try stillThere(id)
         guard item.kind == .field else { throw NothingDone("it isn't a box to type in") }
         if isStrict, item.name == "Search" {
+            var left = 3000
+            guard WhatsAppWindow.showsChats(try window().node(&left)) else { throw NothingDone("WhatsApp doesn't show your chats any more") }
             // WhatsApp's search opens when it is pressed.
             do { try field.press() } catch { throw NothingDone("I couldn't open the search: \(error)") }
         } else {
@@ -345,7 +370,7 @@ public final class AppHands {
         return try Element.app(pid).element("AXFocusedUIElement") == field
     }
 
-    /// Besides Send in the chat with yourself, the only button Friday presses in WhatsApp. It empties the search and shows the whole list again.
+    /// Besides Send and Chats, the only button Friday presses in WhatsApp. It empties the search and shows the whole list again.
     private func closeSearch() throws {
         try stop.check()
         func look(_ element: Element, _ depth: Int) throws -> Element? {

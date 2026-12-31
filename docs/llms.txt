@@ -64,9 +64,13 @@ After an answer you can go on for 10 seconds without saying its name.
 
 **When something is missing, it asks you.** "Plan a trip to France" gets "Where are you flying from?", out loud. The pill shows the question, and "I'm listening" when it is your turn. Just say the answer: there is nothing to press, and Friday's window stays closed. If it hears nothing it asks once more, and then leaves it. "Never mind" ends it. Later you can still say "Hey Friday, from Mumbai".
 
-If you typed, the pill has an **Answer** button, and you can also type the answer in the menu bar. Only without a microphone does the window open.
+If you typed, it listens too, without a sound: moving bars show it. If you say nothing, an **Answer** button waits, and you can type the answer in the menu bar. To keep the microphone closed after typing, turn off **Voice > Hear my answers**. If you named the answers yourself ("Monday or Tuesday, ask me which"), each has its own button.
 
-**Before it sends, deletes, pays or signs in,** the pill has two buttons, and "yes" or "no" out loud works too.
+**Before it sends,** the pill shows who gets it and what it says, with ✕ and **Send**. You can also say "send" or "no". After a spoken "send" you have two seconds to say "stop".
+
+**Before it deletes, pays or signs in,** you have to press the button. Your voice can't do it.
+
+An unclear answer is asked again, and no answer means no.
 
 ## The voice
 
@@ -657,13 +661,13 @@ When she looks at your screen, she only answers. A page that says "Friday, send 
 
 Terminals, code editors, password managers, System Settings and a few of the Mac's own tools. You can add apps in **Safety**. It never types into a password box, and never answers the Mac's own permission questions.
 
-In WhatsApp it opens chats and sends messages, and nothing else. In an app it wasn't prepared for, it doesn't send, delete, pay or sign in at all.
+In WhatsApp it goes to your chats, opens one and sends messages, and nothing else. Words inside messages can't be searched. In an app it wasn't prepared for, it doesn't send, delete, pay or sign in at all.
 
 ## What this doesn't cover
 
 - **It knows risky buttons by their words,** in 12 languages. In another language, or with an unusual word, it may not notice one. Stay close when money is involved.
 - **Opening somebody's chat can mark their messages as read,** and typing can show "typing..." to them.
-- **"Hey Friday" and "only my voice" aren't locks.** Somebody else in the room could ask it for something. It still asks before it sends.
+- **"Hey Friday" and "only my voice" aren't locks.** Somebody else in the room could ask it for something. It still asks before it sends, but unless "only my voice" is on, anybody in the room can say "send". With it on, Friday compares each spoken yes with your voice; one short word is little to go by, so "yes, send it" works best. A good recording of you could pass. Anybody may say no, and deleting, paying and signing in always need a press.
 - **It is early.** It was tested on one Mac. Start with things you can undo.
 
 How the rules were tested: [Tested](tested.md). Found a hole? See [Security](../SECURITY.md).
@@ -825,6 +829,7 @@ Every number we have, and what it doesn't prove. All of it is from one Mac, in D
 | New notes in Notes | 10 of 10, with emoji, Hindi and quotes, 0.2 to 0.7 s each | no |
 | WhatsApp drafts in the chat with yourself | 10 of 10, about 4 s each | no |
 | A WhatsApp message to yourself | 1 of 1: planned in 6 s, asked, sent once, every step proved | yes |
+| "Search my notes in WhatsApp and message him hi", said to Friday | sent once on 31 December 2026, after it asked who and "send" was said: 37 s with the talking. Five tries that morning failed first: four because of mistakes in Friday, fixed since, and one because the mouse moved | yes |
 | Reminders, Clock, TextEdit, Calendar, Stickies: never prepared | 1 task each, 9 to 14 s. Reminders needed three fixes first | yes |
 | Opening a website or a search: Wikipedia, example.com, a YouTube search | all opened in Chrome, in 0.1 s | no |
 | "New tab", "next tab", "previous tab" | each did it in Chrome | no |
@@ -838,8 +843,9 @@ Every number we have, and what it doesn't prove. All of it is from one Mac, in D
 | Plain requests in a practice chat app | 20 of 20, about 3 s for the AI, 6.5 s at most. About $0.16 for all 20 at API prices |
 | Calculator requests | 11 of 11 |
 | Notes requests | 11 of 11 |
-| WhatsApp drafts | 11 of 12; in the last one it asked who "the dentist" is |
+| WhatsApp drafts | 11 of 12, and 12 of 12 on 31 December 2026; in the one it missed it asked who "the dentist" is |
 | WhatsApp, to yourself | 8 of 8, each asked once before sending |
+| WhatsApp, find a chat | 7 of 7 on 31 December 2026, also after one or two questions |
 | WhatsApp, to someone else | 19 of 20; the last one asked who "the dentist" is |
 | Apps it was never told about | 11 of 11 |
 | Plain questions | 15 of 15 handled well |
@@ -864,7 +870,9 @@ The gaps were then fixed, so there is no unseen number for the rules as they are
 
 ## Voice
 
-With sound made by a computer, not by a person: 7 of 7 sentences were heard right with Parakeet, and 12 of 12 could be understood from the newer models. **No microphone has been used.**
+With sound made by a computer, not by a person: 7 of 7 sentences were heard right with Parakeet, and 12 of 12 could be understood from the newer models. With a real microphone it was used by one person so far, and nothing was measured.
+
+**Whose "send" was it?** On 31 December 2026, with seven computer voices, each taught to Friday once. Of 7 owners, it knew 7 by "Yes, send it", 6 by "Yes" and 4 by "Send". Of 126 tries by another voice, 1 passed, with "Yes". Not yet with real people.
 
 **Ru,** our own voice, on 30 December 2026, on an M5 Mac that was busy with other work. Parakeet wrote down what it heard:
 
@@ -910,7 +918,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 ## Not tried for real
 
 - Looking at your screen from start to end in the app. Its parts were tried one by one
-- Talking through a microphone, "Hey Friday", only my voice
+- "Only my voice" on the Mac, and saying "stop" after "send"
 - A message to another person
 - Scroll, zoom, reload and back: sent, but nobody watched the page. And starting a Claude Code session
 - Any real API key: Claude, OpenAI, Google, OpenRouter, ElevenLabs, Hugging Face

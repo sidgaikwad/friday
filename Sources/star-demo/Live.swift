@@ -104,7 +104,7 @@ final class Live: NSObject, NSApplicationDelegate {
     "needing-first": .needing("Where are you flying from?", isListening: false),
     "needing-long": .needing("Which airport in Paris do you want to fly to, and is it fine to change planes on the way?", isListening: true),
     "needing": .needing("Where are you flying from?", isListening: true),
-    "asking": .asking("Send this to Maya?", message: "I'll be late", yes: "Send"),
+    "asking": .asking(Ask("Send to Maya?", message: "I'll be late", yes: "Send", sends: true, place: "WhatsApp", ears: .open)),
     "done": .done("Sent to Maya"),
     "stopped": .stopped("Stopped. I see two Mayas."),
 ]
