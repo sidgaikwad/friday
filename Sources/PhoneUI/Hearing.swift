@@ -24,6 +24,8 @@ public final class Hearing: PhoneEars {
 
     public var isAllowed: Bool { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized && SFSpeechRecognizer.authorizationStatus() == .authorized }
 
+    public var isRefused: Bool { [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .audio)) || [.denied, .restricted].contains(SFSpeechRecognizer.authorizationStatus()) }
+
     public static func languages() -> [(id: String, name: String)] {
         SFSpeechRecognizer.supportedLocales().filter { SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition == true }.map { ($0.identifier, Locale.current.localizedString(forIdentifier: $0.identifier) ?? $0.identifier) }.sorted { $0.1 < $1.1 }
     }

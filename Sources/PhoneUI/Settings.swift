@@ -183,9 +183,20 @@ extension VoicePage {
                 switch phone.waking {
                 case .trouble(let why): Text(why)
                 case .starting: Text("Getting ready")
-                default: Text(phone.settings.heyFridayAway ? "The orange dot stays on, and it uses more battery. Go to the Home Screen, but don't swipe Friday away: then an iPhone stops it, and you must open it once. Locked, I only do what anybody may hear." : "Then say it in one go: \u{201C}Hey Friday, set a timer for 10 minutes\u{201D}. It works while Friday is open.")
+                default:
+                    if let woken { Text(woken) }
+                    Text(phone.settings.heyFridayAway ? "The orange dot stays on, and it uses more battery. Go to the Home Screen, but don't swipe Friday away: then an iPhone stops it, and you must open it once. Locked, I only do what anybody may hear." : "Then say it in one go: \u{201C}Hey Friday, set a timer for 10 minutes\u{201D}. It works while Friday is open.")
                 }
             }
+        }
+    }
+
+    /// So that you know whom to teach better, or turn off, if nobody called.
+    private var woken: String? {
+        switch phone.lastWake {
+        case .ownEars(let date): "I last heard my name at \(date.formatted(date: .omitted, time: .shortened))."
+        case .iPhone(let date): "The iPhone itself last woke me at \(date.formatted(date: .omitted, time: .shortened)). If nobody called, open the iPhone's Settings, Accessibility, Vocal Shortcuts, and record \u{201C}Hey Friday\u{201D} again. Or was it Back Tap, or the Action button?"
+        case nil: nil
         }
     }
 
@@ -213,10 +224,13 @@ extension VoicePage {
 
 /// Only iOS may listen for a closed app. Its Vocal Shortcuts do, and they can run Friday's "Hey Friday" action.
 struct HeyPage: View {
-    let phone: Phone
+    @Bindable var phone: Phone
 
     var body: some View {
         Page(name: "Hey Friday") {
+            Section {
+                Toggle("Listen for \u{201C}Hey Friday\u{201D}", isOn: $phone.settings.heyFriday)
+            } footer: { Foot { Text("It must be on for this too. Off, I never listen by myself, whoever calls me.") } }
             Section {
                 Step(1, "In Shortcuts, tap + for a new shortcut. Search for \u{201C}Hey Friday\u{201D} and add it")
                 Step(2, "Tap the name on top, then Rename: \u{201C}Hey Friday\u{201D}")

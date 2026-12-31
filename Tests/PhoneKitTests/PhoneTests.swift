@@ -28,7 +28,7 @@ import Testing
     var says: [String] = [], waits = false
     private var open: AsyncThrowingStream<Heard, any Error>.Continuation?
     private(set) var listened = 0
-    var isAllowed = false
+    var isAllowed = false, isRefused = false
     func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error> { listened += 1; return AsyncThrowingStream { go in open = go; if waits { return }; if !says.isEmpty { go.yield(.words(says.removeFirst())) }; go.finish() } }
     func stop() { open?.finish() }
 }
@@ -512,8 +512,8 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
 
 @Test @MainActor func calledFromOutsideItListensAndComesToTheFrontOnlyForAnotherApp() async {
     let one = Stage()
-    one.phone.settings.welcomed = true
     (one.hands.showsStar, one.hands.isInFront) = (true, false)
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
     // Something it can do itself: you stay where you are.
     one.ears.says = ["what's 5 plus 5"]
     #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
@@ -568,7 +568,8 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
 
 @Test @MainActor func calledFromOutsideItsNameAloneIsNoRequest() async {
     let one = Stage()
-    one.phone.settings.welcomed = true
+    one.hands.isInFront = false
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
     one.ears.says = ["Hey Friday", "what's 5 plus 5"]
     #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
     #expect(one.phone.turns.map(\.answer) == ["That's 10"])
@@ -576,8 +577,8 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
 
 @Test @MainActor func aQuestionIsAskedOnceMoreAndNeedsNoTap() async {
     let one = Stage()
-    one.phone.settings.welcomed = true
     (one.hands.showsStar, one.hands.isInFront) = (true, false)
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
     // Nothing at first, then "I'll answer", then the answer.
     one.ears.says = ["set an alarm", "", "I'll answer", "at seven"]
     #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
@@ -613,8 +614,8 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
 @Test @MainActor func withoutAnAnswerItLeavesItAndRemembersTheQuestion() async {
     let brain = PlanBrain([#"{"do":[],"ask":"Where are you flying from?"}"#, #"{"do":[],"say":"About ten hours."}"#])
     let one = Stage(plans: brain)
-    one.phone.settings.welcomed = true
     (one.hands.showsStar, one.hands.isInFront) = (true, false)
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
     one.ears.says = ["plan my vacation to France"]
     #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
     #expect(one.phone.turns.last?.answer == "I got no answer, so I left it" && one.phone.missing == nil && one.ears.listened == 3)
@@ -1118,4 +1119,31 @@ private let trip = """
     new.unlocked()
     #expect(new.settings.voice == "kokoro:af_nicole" && new.settings.speed == 1 && new.history.map(\.said) == ["remind me to buy milk", "set a timer for ten minutes"])
     #expect(PhoneStore(one.folder).read([Turn].self, "history.json")?.count == 2)
+}
+
+@Test @MainActor func withItsSwitchOffNobodyStartsItFromOutside() async {
+    let one = Stage()
+    one.hands.isInFront = false
+    one.phone.settings.welcomed = true
+    one.ears.says = ["what's 5 plus 5"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
+    #expect(one.ears.listened == 0 && one.phone.star == .hidden && one.phone.lastWake == nil && one.phone.glance == nil)
+    // On, but you didn't allow the microphone.
+    one.phone.settings.heyFriday = true
+    one.ears.isRefused = true
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false && one.ears.listened == 0 && one.phone.turns.isEmpty)
+    one.ears.isRefused = false
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false && one.phone.turns.last?.answer == "That's 10")
+}
+
+@Test @MainActor func theStarStaysUntilTheCallIsReallyOver() async {
+    let one = Stage()
+    one.hands.isInFront = false
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
+    #expect(one.phone.glance == nil)
+    one.phone.holdStar()
+    _ = await one.phone.calledFromOutside(stays: 0.2)
+    #expect(!one.phone.isCalled && one.phone.glance != nil, "iOS looks for it now")
+    one.phone.letGoOfStar(after: 0.05)
+    await one.until { one.phone.glance == nil }
 }

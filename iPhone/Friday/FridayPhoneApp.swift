@@ -20,6 +20,8 @@ struct FridayPhoneApp: App {
         _ = Self.lockStar
         Self.hands.starIsThere = { Self.lockStar.isThere }
         Self.lockStar.isElsewhere = { Self.floatingStar.isUp }
+        // Started while the iPhone was locked, it couldn't read everything yet.
+        NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Self.phone.unlocked() } }
         TalkIntent.act = { Self.phone.settings.welcomed = true; if !Self.phone.isListening { Self.phone.listen() } }
         YesIntent.act = { Self.phone.agree($0, to: $1) }
         // iOS keeps its own list of what Friday offers, and may show an old one after an update.

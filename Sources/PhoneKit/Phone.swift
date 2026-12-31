@@ -67,7 +67,10 @@ public enum Heard: Equatable, Sendable {
     func stop()
     /// You let it use the microphone before, so nothing pops up.
     var isAllowed: Bool { get }
+    /// You said no to the microphone, or to turning speech into text.
+    var isRefused: Bool { get }
 }
+extension PhoneEars { public var isRefused: Bool { false } }
 
 /// One sentence that somebody near the iPhone said.
 public struct Overheard: Sendable {
@@ -267,7 +270,7 @@ public final class Phone {
 
     /// For the star on the Lock Screen. Nothing there while Friday doesn't listen from there.
     public var glance: StarGlance? {
-        guard waker != nil, settings.welcomed, isCalled || settings.heyFriday && settings.heyFridayAway && settings.lockStar else { return nil }
+        guard waker != nil, settings.welcomed, isCalled || holds > 0 || settings.heyFriday && settings.heyFridayAway && settings.lockStar else { return nil }
         switch star {
         case .hidden, .done: if offered != nil { return .offering } else if star != .hidden { return .done }
         case .listening: return .listening
@@ -479,12 +482,23 @@ public final class Phone {
 
     // MARK: Called from outside
 
+    /// With "Hey Friday" off, or without the microphone, iOS's own listening starts nothing here either. Only Friday's switch counts, wherever the call comes from.
+    public var takesCalls: Bool {
+        unlocked()
+        return !settings.welcomed || settings.heyFriday && !ears.isRefused
+    }
+
+    /// Who woke it last, and when. No words.
+    public enum Wake: Equatable, Sendable { case ownEars(Date), iPhone(Date) }
+    public private(set) var lastWake: Wake?
+
     /// iOS heard "Hey Friday" itself, or you pressed a button for it. Friday is behind then, or wasn't even running.
     /// It listens, does it, and stays until you could read the answer. True: it must come to the front to go on.
     public func calledFromOutside(stays: Double = 6) async -> Bool {
         unlocked()
         guard settings.welcomed else { return true }
-        guard !isCalled else { return false }
+        guard !isCalled, takesCalls else { return false }
+        lastWake = .iPhone(.now)
         if missing != nil { mineFirst() }
         // Its own ears were quicker, and it asks for the tap already. Now it may go on without.
         if offered != nil, let last = turns.last, last.date.timeIntervalSinceNow > -10 { return true }
@@ -509,6 +523,19 @@ public final class Phone {
         return comes != nil
     }
 
+    /// How many of iOS's calls aren't over yet. iOS looks for the star at the very end of each, and ends Friday if the star went a moment before.
+    private var holds = 0
+    public func holdStar() { holds += 1 }
+    public func letGoOfStar(after seconds: Double = 3) { Task { try? await Task.sleep(for: .seconds(seconds)); holds -= 1 } }
+
+    /// Closes the microphone that waits for its name. `updateWaking` opens it again.
+    public func deafen() {
+        guard awake != nil else { return }
+        awake?.cancel(); awake = nil
+        waker?.close()
+        waking = .off
+    }
+
     /// iOS didn't let it come to the front, so it takes a tap after all.
     public func staysBehind() async {
         guard let comes else { return }
@@ -522,11 +549,7 @@ public final class Phone {
     public func updateWaking() {
         let should = waker != nil && (lesson != nil || settings.heyFriday && settings.welcomed && (hands.isInFront || settings.heyFridayAway))
         guard should != (awake != nil) else { return }
-        guard should, let waker else {
-            awake?.cancel(); awake = nil
-            waker?.close()
-            return waking = .off
-        }
+        guard should, let waker else { return deafen() }
         waking = .starting
         awake = Task {
             do {
@@ -564,6 +587,7 @@ public final class Phone {
         guard await isYou(one) else { return turnedAway = .now }
         turnedAway = nil
         guard awake != nil, !isListening else { return }
+        lastWake = .ownEars(.now)
         // Whoever calls Friday wants something. That isn't the word the Mac waits for.
         if missing != nil { mineFirst() }
         guard request.isEmpty else { return say(request, bySpeech: true) }
