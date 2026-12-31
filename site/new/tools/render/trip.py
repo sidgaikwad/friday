@@ -4,7 +4,7 @@ from cut import *
 os.makedirs(to + "/trip", exist_ok=True)
 def put(a, name, shape, more=0):
     for suffix, wide, q in ((("-2", 2560, 76), ("-1", 1360, 78)) if shape == "wide" else (("-2", 1240, 76), ("-1", 720, 78))): save(a, f"trip/{name}{'' if shape == 'wide' else '-tall'}{suffix}", q + more, min(wide, a.shape[1]))
-todo = sys.argv[3].split(",") if len(sys.argv) > 3 else ["week", "plan", "message", "flight", "hotel"]
+todo = sys.argv[3].split(",") if len(sys.argv) > 3 else ["week", "plan", "message", "flight", "hotel", "key"]
 for name, picture, body in (("week", "screen-week.png", MAC), ("plan", "screen-plan.png", PHONE), ("message", "screen-send.png", PHONE)):
     for shape in ("wide", "tall"):
         if name not in todo or not os.path.exists(f"{src}/{name}-{shape}.png"): continue
@@ -28,4 +28,13 @@ def dusk():
 for name, make in (("flight", cabin), ("hotel", dusk)):
     if name in todo and os.path.exists(f"{src}/{name}.jpg"):
         for a, shape in zip(make(), ("wide", "tall")): put(a.astype(np.float32), name, shape, 10 if name == "flight" else 0)
+# The Esc key, up and pressed down. The second picture is only the part around the key, with soft edges. All the letters of the keyboard went down with it, so the row below is left out. src/near.js says where the key is.
+if "key" in todo and os.path.exists(src + "/key-tall-down.png"):
+    os.makedirs(to + "/safe", exist_ok=True); places = {}
+    for shape in ("wide", "tall"):
+        j = J("key-" + shape); a = lens(f"{src}/key-{shape}.png", 1.7); D = a.shape[1] / (j["box"][0] + j["box"][1]); kind = "" if shape == "wide" else "-tall"; b = read(f"{src}/key-{shape}-down.png"); h, w = b.shape[:2]; edge = np.minimum(np.minimum(np.arange(w)[None], np.arange(w)[None, ::-1]), np.minimum(np.arange(h)[:, None], np.arange(h)[::-1, None])) / (.016 * D)
+        (x0, y0), (x1, y1) = j["key"][3], j["key"][2]; X, Y = np.meshgrid(np.arange(w) / D + j["part"][0], np.arange(h) / D + j["part"][2]); edge = np.minimum(edge, (y0 + (y1 - y0) * (X - x0) / (x1 - x0) + .034 - Y) / .007)
+        for suffix, wide, q in ((("-2", 2560, 78), ("-1", 1360, 80)) if shape == "wide" else (("-2", 1240, 78), ("-1", 720, 80))): save(a, f"safe/key{kind}{suffix}", q, min(wide, a.shape[1]))
+        save(np.concatenate([b, ease(edge)[..., None]], 2), f"safe/key{kind}-down", 82); places[shape] = {"box": j["box"], "key": j["key"], "part": [round(v, 5) for v in j["part"]], "sink": j["sink"]}
+    open(site + "/src/near.js", "w").write("// Where the Esc key is in its two pictures, in units from the point that they look at. Written by tools/render/trip.py.\nexport const key = " + json.dumps(places) + ";\n")
 print("\n".join(f"{v/1000:8.1f} KB  {k}" for k, v in weights.items()))
