@@ -33,12 +33,14 @@ The small apps look the way such apps look today, and the icons are drawn by us.
    - **In words:** one personal agent for all sorts of things.
    - **One example in five moments:** search, compare, schedule, write, ask. The large words say what Friday can do, and the small ones what that was in the trip. The sentence that was asked stays at the top the whole time, with "One example of what you can ask" over it. A straight line with five stops fills while you scroll, and one press shows all 28 steps.
    - **What else:** the four other tasks as the sentences you would say. The meeting without AI is one of them; it gave its place on the desk to the order. A press goes up to the desk and starts that task. Under them are four small things that work in the real apps today.
-4. **Safety. Built.** Four pieces, and every sentence comes from `docs/safety.md` or `docs/privacy.md`. If one of those changes, this part has to change too:
+4. **Who it is for. Built.** Five photos of people side by side: busy hands, a mouse that is hard work, a button nobody finds, the same thing every week, and somebody who would rather check. First all five are equally wide. When they come into view, the first one opens once, and from then on every press opens another. Each has one sentence you could say, and a small line about how far it really is. The page says that these people have nothing to do with Friday.
+5. **Safety. Built.** Four pieces, and every sentence comes from `docs/safety.md` or `docs/privacy.md`. If one of those changes, this part has to change too:
    - **It asks first:** the screen of a MacBook with a real task on it. Friday's star waits at the button, everything else goes dark, and the question grows out of the notch. Four of them can be picked: send, delete, pay, sign in. The visitor answers, and the app does it, or doesn't. After 30 seconds without an answer it is a no; that clock only starts once somebody has picked one, so nothing plays by itself. The small print says that it knows such buttons by their words, in 12 languages, and can miss one in another.
    - **Esc, twice:** the Esc key of the MacBook, very close. It can be pressed, and so can the visitor's own Esc key while this part is on the screen.
    - **What the AI gets to see:** the page moves sideways while you scroll down. One picture of a payment page travels along a long table, from your Mac to the AI, with five stops: ask, read, cover, send, answer. Card numbers and passwords get solid blocks, and the text says why not a blur: a blur can sometimes be undone. It also says what is not covered: names, messages and codes. The stops can be pressed, and the arrow keys and a swipe to the side work too.
    - **What stays, and what leaves:** two short lists, with links to the whole tables.
-5. **What we measured, download.** Only the download is built.
+6. **See inside. Not built.** The Mac comes apart like a phone in a teardown, and "Tell Maya I'll be there at five" travels through Friday's parts as light. Only the AI is outside, because only that step leaves the Mac. Later the pill gets a button that opens the same view while a task runs.
+7. **What we measured, download.** Only the download is built.
 
 Why together first, and not split into Mac and iPhone: people understand "one assistant, two devices" at once, and they only see the iPhone leave when that means something.
 
@@ -67,6 +69,7 @@ It books and pays nothing in the vacation. If you say no, the steps after it don
 | The Mac asks, you say yes on the iPhone | Built, tried only with a made-up question. **Needs a real test** |
 | Claude Code asks, and you allow it from the iPhone | **Not built.** Friday can only start Claude Code, and that isn't checked for real |
 | An order on the iPhone alone | **Not built.** An iPhone lets no app press buttons in another. Zepto has [its own connection for AI apps](https://github.com/zeptonow/mcp), which could fill the cart; we have only read about it |
+| Said by voice alone, for people who can't use a mouse | Opening, filling in and sending work. Deleting, paying and signing in need a press. **Nobody who depends on it has tried it** |
 | A task it knows runs without AI | Works in WhatsApp and Notes. Not tried with the calendar |
 
 A small line at the bottom says this for the task that is playing. Better than a line: film it for real.
@@ -108,6 +111,7 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 - **Phones:** upright, the desk is under the words. On its side the words keep the left and the desk gets the right (`lying` in `src/plan.js`). When the iPhone asks something, we go closer to it, so that its buttons are big enough for a finger.
 - **The trip:** `src/steps.js` and `steps.css`. The pictures are in `assets/trip/`, wide and upright, in two sizes. Two of the trip's pictures began as photos, darkened and cut by `tools/render/trip.py`: the [plane window](https://unsplash.com/photos/plane-window-id6FDNBf0M0) by Lex Sirikiat and the [Eiffel Tower](https://unsplash.com/photos/eiffel-tower-at-daytime-6ZCcjTneisQ) by lo lindo, both free to use under the Unsplash License. The Eiffel Tower was taken in daylight; the dusk is ours.
 - **The order:** `src/zepto.js` has the screens of the shop, `src/counter.js` says where things are on the counter. The can began as a [photo by punchoneman](https://world.openfoodfacts.org/product/4897036695678) on Open Food Facts, under CC BY-SA 3.0, so every picture with that can is under the same licence. `licences.txt` lists them.
+- **Who it is for:** `src/people.js` and `people.css`. Every card has one number, how far it is open, and it moves like a spring that never swings over, so you can press the next one before the last has finished. On an upright page the cards lie on top of each other, and the open one is as high as its words need, with room for a face above them. `tools/people.py` cut and darkened the photos.
 - **Safety:** `src/asks.js` and `asks.css` are the question, `src/sees.js` and `sees.css` the part that moves sideways, `src/safe.js` and `safe.css` the Esc key and the lists. The key is a picture in `assets/safe/`, and a second one of it pressed down lies over it. `src/near.js` says where the key is.
 - Nothing is drawn while nothing moves.
 - People who turn movement off get the same page. The windows and the iPhone are then simply there, without flying.
@@ -122,6 +126,7 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 | Quietly after that, by itself | nothing more | nothing more | about 0.6 to 0.7 MB: the kitchen and the iPhone's way there |
 | The order, on top of that | | | 0.2 to 0.3 MB: the counter and the cans |
 | Each picture of the trip | | | 10 to 109 KB |
+| The five people, when you come near | | | about 0.3 MB on a sharp screen |
 | The Esc key, up and pressed | | | 28 to 63 KB |
 | The weather, when somebody asks | | | about 6 KB |
 
