@@ -98,7 +98,7 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 
 - `cd site/new && bun install && tools/build.sh` puts `src/` and Lenis into `js/`. Then open `site/new/` from any small web server.
 - `?plain` has no bar, only the logo and GitHub. `?task=3` starts with the third task.
-- **The start is small on purpose.** `src/page.js` is the headline, the four cards (`src/tasks.js`), the desk's picture and the scrolling. `src/desk.js` and `src/steps.js` come when that is on the screen, the kitchen and the flying iPhone only when somebody picks a task, and each picture of the trip when you come near it.
+- **The start is small on purpose.** `src/page.js` is the headline, the four cards (`src/tasks.js`), the desk's picture and the scrolling. `src/desk.js` and `src/steps.js` come when that is on the screen. The kitchen and the flying iPhone follow quietly after that, so that the first task doesn't wait for them; on a very slow or counted connection they wait until somebody picks a task. Each picture of the trip comes when you come near it.
 - **The show:** `src/acts.js` has the tasks, `src/show.js` plays them, `src/clock.js` is its clock, so that one press stops everything. `window.friday.show.start(0, 12)` in the console jumps to step 13 of the first task.
 - **The rooms:** `src/stage.js` lays the pictures of both rooms and carries the iPhone from one to the other: 26 pictures of it on its way, each with real light on the glass. `src/plan.js` shares the page between the rooms, and `src/places.js` says where things are in the pictures. The last one is written by `finish.py`, so don't change it by hand.
 - **Draw them again:** `sh tools/render/draw.sh <folder>`, 20 minutes and more on an M5, without a window. What is what: `tools/render/README.md`.
@@ -119,7 +119,7 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 |---|---|---|---|
 | Until you can read and press | about 370 KB | 40 KB on a phone, 45 KB on a Mac | 101 KB on a phone, 177 KB on a Mac with a sharp screen |
 | With everything that comes by itself | about 370 KB | 283 KB on a phone, 288 KB on a Mac | 208 KB on a phone, 284 KB on a Mac with a sharp screen |
-| The first task you pick | nothing more | nothing more | about 0.6 to 0.8 MB: the kitchen and the iPhone's way there |
+| Quietly after that, by itself | nothing more | nothing more | about 0.6 to 0.7 MB: the kitchen and the iPhone's way there |
 | The order, on top of that | | | 0.2 to 0.3 MB: the counter and the cans |
 | Each picture of the trip | | | 10 to 109 KB |
 | The Esc key, up and pressed | | | 28 to 63 KB |
