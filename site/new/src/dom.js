@@ -6,6 +6,8 @@ export function h(what, props = {}, ...inside) {
   for (const [k, v] of Object.entries(props ?? {})) { if (v === undefined || v === null || v === false) continue; if (k.startsWith("on")) e[k] = v; else if (k === "html") e.innerHTML = v; else if (k === "style" && typeof v === "object") for (const [a, b] of Object.entries(v)) e.style.setProperty(a, b); else e.setAttribute(k, v === true ? "" : v); }
   e.append(...inside.flat(3).filter(x => x !== null && x !== undefined && x !== false)); return e;
 }
+/// New words come up softly.
+export const fresh = list => { for (const e of list) e.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: "cubic-bezier(.23,1,.32,1)" }); };
 const line = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, full = (d, box = "0 0 24 24") => `<svg viewBox="${box}" fill="currentColor" aria-hidden="true">${d}</svg>`;
 export const signs = {
   star: full(`<path d="${starPath}"/>`, "0 0 34 34"), again: line(`<path d="M5 9.5A7.6 7.6 0 0 1 19 9M19 14.5A7.6 7.6 0 0 1 5 15"/><path d="M19.6 4.8V9h-4.2M4.4 19.2V15h4.2"/>`), clock: line(`<circle cx="12" cy="12" r="8.6"/><path d="M12 7v5.2L8.6 14"/>`), gauge: line(`<circle cx="12" cy="12" r="8.6"/><path d="M12 12 8.4 8.6"/><path d="M12 5.6v.01M18.4 12h.01M5.6 12h.01"/>`),

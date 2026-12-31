@@ -1,5 +1,5 @@
 // What is on the iPhone's screen: Friday, its questions, and the few apps of the iPhone that the tasks need. The questions are real buttons.
-import { h, sign, tile } from "./dom.js";
+import { fresh, h, sign, tile } from "./dom.js";
 import { Sky, paper } from "./sky.js";
 import { Zigzag } from "./zigzag.js";
 import { themes, tones, settings, css } from "./look.js";
@@ -31,11 +31,13 @@ export class Phone {
   async fill(w, end) { this.save.dataset.state = "going"; this.mapbox.classList.add("lit"); for (let i = 0; i <= 10; i++) { this.save.style.setProperty("--much", i / 10); await w.nap(64); } this.save.dataset.state = "done"; this.save.lastChild.textContent = end; }
   alarm(t, name, on = true) { const e = h("div.alarm", {}, h("span", {}, h("b", {}, t), h("small", {}, name)), h("i.switch", { "aria-checked": String(on) }, h("i"))); this.list.prepend(e); if (on) e.classList.add("fresh"); return e.lastChild; }
   note(a, b) { this.said = [a, b]; this.head.textContent = a; this.sub.textContent = b; this.sky.burst(); }
+  /// The answer to a small question. `more`: only the second line is new.
+  answer(a, b, more) { this.home.classList.add("talks0"); this.head.textContent = a; this.sub.textContent = b || "\u00a0"; this.sky.at = this.tiny ? this.low ? { x: W / 2, y: 78, size: 100 } : { x: W / 2, y: 150, size: 150 } : { x: W / 2, y: 136, size: 132 }; this.sky.burst(); if (!this.calm) fresh(more && !this.tiny && b && b.length < 30 ? [this.sub] : [this.head, this.sub]); }
   show(s) {
     const mine = s.act?.from === "phone", waits = s.phase === "asks", asks = waits && s.where === "phone" && !s.sheet, done = ["done", "stopped"].includes(s.phase); this.el.dataset.state = s.phase; this.el.classList.toggle("asking", asks); if (!asks) this.card.inert = true; else this.card.inert = false; if ((waits && !s.sheet || done || s.phase === "hear" || s.phase === "think") && this.now !== "friday") this.open("friday");
-    const n = s.lines.length, d = s.lines.filter(l => l.state === "done").length, works = ["work", "asks", "think", "moves"].includes(s.phase) && n > 0; this.el.classList.toggle("yours", !!s.sheet && waits); if (s.phase !== "work") this.said = null;
+    const n = s.lines.length, d = s.lines.filter(l => l.state === "done").length, works = ["work", "asks", "think", "moves"].includes(s.phase) && n > 0; this.el.classList.toggle("yours", !!s.sheet && waits); if (s.phase !== "work") this.said = null; this.home.classList.remove("talks0"); this.home.classList.toggle("idle0", s.phase === "rest");
     if (!this.said) { this.head.textContent = s.phase === "hear" ? (mine ? s.heard || "I'm listening" : "Your Mac listens") : s.phase === "think" ? "Thinking" : done ? s.words : works ? s.step ?? "On your Mac" : "Hey Friday"; this.sub.textContent = s.phase === "hear" ? (mine ? "I'm listening" : "") : works ? (s.where === "phone" ? "On your iPhone" : "On your Mac") : done ? "" : "Say what you want"; }
-    this.count.textContent = works || done ? `${d} of ${n}` : ""; this.home.classList.toggle("lists", works || done); this.sky.at = asks ? { x: W / 2, y: 152, size: 150 } : works || done ? { x: W / 2, y: 196, size: 150 } : { x: W / 2, y: 228, size: 190 }; this.sky.light = waits ? tones.asks : s.phase === "done" ? tones.done : s.phase === "stopped" ? tones.stopped : themes[settings.theme].light; this.sky.energy = { hear: 1, think: .7, work: .5 }[s.phase] ?? .42; this.line.show(s.lines, Math.max(0, s.at), s.calm); if (s.phase === "done" && this.was !== "done") this.sky.burst(); this.was = s.phase;
+    this.count.textContent = works || done ? `${d} of ${n}` : ""; this.home.classList.toggle("lists", works || done); this.sky.at = asks ? { x: W / 2, y: 152, size: 150 } : works || done ? { x: W / 2, y: 196, size: 150 } : s.phase === "rest" && (!this.tiny || this.low) ? { x: W / 2, y: this.low ? 138 : 190, size: this.low ? 150 : 190 } : { x: W / 2, y: 228, size: 190 }; this.sky.light = waits ? tones.asks : s.phase === "done" ? tones.done : s.phase === "stopped" ? tones.stopped : themes[settings.theme].light; this.sky.energy = { hear: 1, think: .7, work: .5 }[s.phase] ?? .42; this.line.show(s.lines, Math.max(0, s.at), s.calm); if (s.phase === "done" && this.was !== "done") this.sky.burst(); this.was = s.phase;
     const small = this.now !== "friday" && works; this.island.dataset.wide = small ? "small" : ""; this.island.children[1].textContent = small ? `${d}/${n}` : "";
   }
   draw(step) { if (this.now === "friday") { this.sky.draw(step); if (this.home.classList.contains("lists")) this.line.draw(step); } }

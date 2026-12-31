@@ -10,6 +10,7 @@ import { Deck } from "./deck.js";
 import { Show } from "./show.js";
 import { acts } from "./acts.js";
 import { Pill } from "./pill.js";
+import { Talk } from "./talk.js";
 import * as M from "./screen.js";
 import * as P from "./ios.js";
 
@@ -17,8 +18,9 @@ export async function open(page) {
   const $ = s => document.querySelector(s), { calm, tasks, room: desk } = page, box = $(".stage"), put = (el, name, value) => { if (el[name] !== value) { el[name] = value; el.style.setProperty(name, value); } };
   /// A number that goes softly to where it should be.
   class Soft { constructor(at, long) { this.at = this.want = at; this.long = long; } step(dt) { if (this.at === this.want) return; this.at += (this.want - this.at) * (calm ? 1 : 1 - Math.exp(-dt * 4.6 / this.long)); if (Math.abs(this.at - this.want) < .0008) this.at = this.want; } }
-  const clock = new Clock(), star = new Star($("#star"), box, clock), screen = new M.Screen(), phone = new P.Phone(), share = new Soft(.42, .75), near = new Soft(0, .6); star.calm = phone.calm = calm;
-  const lays = { mac: { el: h("div.lay.on-mac", { "aria-hidden": "true" }, screen.el), w: M.W, h: M.H }, phone: { el: h("div.lay.on-phone", {}, phone.el), w: P.W, h: P.H } }, hand = h("div.room.hand"), windows = h("div.around"); for (const l of Object.values(lays)) { l.el.style.width = l.w + "px"; l.el.style.height = l.h + "px"; } desk.prepend(lays.mac.el); desk.append(windows); hand.append(lays.phone.el);
+  const clock = new Clock(), star = new Star($("#star"), box, clock), screen = new M.Screen(), phone = new P.Phone(), share = new Soft(.42, .75), near = new Soft(0, .6); star.calm = phone.calm = screen.calm = calm;
+  const talk = new Talk({ screen, phone, free: () => show.state.phase === "rest", rest: () => { screen.show(show.state); phone.show(show.state); }, said: $(".said"), source: city => { const a = (href, text) => h("a", { href, target: "_blank", rel: "noopener" }, text); if (city === null) { if (truth.firstElementChild) truth.textContent = rest; } else truth.replaceChildren(city ? `${city} now. ` : "", a("https://open-meteo.com/", "Weather data by Open-Meteo.com"), " (", a("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0"), ")"); } });
+  const lays = { mac: { el: h("div.lay.on-mac", {}, screen.el, talk.mac), w: M.W, h: M.H }, phone: { el: h("div.lay.on-phone", {}, phone.el, talk.hand), w: P.W, h: P.H } }, hand = h("div.room.hand"), windows = h("div.around"); for (const l of Object.values(lays)) { l.el.style.width = l.w + "px"; l.el.style.height = l.h + "px"; } desk.prepend(lays.mac.el); desk.append(windows); hand.append(lays.phone.el);
   const pill = new Pill({ stop: () => show.rest() }); $(".bar").append(pill.el);
   const stage = new Stage(box, $(".desk"), hand); $(".screens").append(stage.kitchen, hand);
   const deck = new Deck(stage, windows), over = (l, x, y) => () => l.map ? l.map.to(x, y) : [innerWidth / 2, innerHeight / 2], show = new Show({ clock, star, phone, screen, pill, deck, spots: { pill: pill.canvas, phone: over(lays.phone, P.W / 2, 40), task: i => { const el = tasks.cards[i]?.el, play = el?.querySelector(".play"); return play?.checkVisibility({ visibilityProperty: true }) ? play : el?.checkVisibility({ visibilityProperty: true }) ? el : pill.canvas; } } }); show.calm = calm;
@@ -26,7 +28,7 @@ export async function open(page) {
   // MARK: What everybody shows
   const truth = $(".truth"), said = $(".said"), rest = truth.textContent;
   show.ears.push(s => {
-    screen.show(s); phone.show(s); pill.show(s); const n = s.lines.length, idle = s.phase === "rest", much = n ? s.lines.filter(l => l.state === "done" || l.state === "skipped").length / n : 0; tasks.show(idle ? -1 : show.i, much, s.phase); if (box.dataset.phase !== s.phase) box.dataset.phase = s.phase; const t = idle ? rest : s.act.truth; if (truth.textContent !== t) truth.textContent = t;
+    if (s.phase !== "rest") talk.stop(); screen.show(s); phone.show(s); pill.show(s); const n = s.lines.length, idle = s.phase === "rest", much = n ? s.lines.filter(l => l.state === "done" || l.state === "skipped").length / n : 0; tasks.show(idle ? -1 : show.i, much, s.phase); if (box.dataset.phase !== s.phase) box.dataset.phase = s.phase; const t = idle ? rest : s.act.truth; if (truth.textContent !== t) truth.textContent = t;
     const heard = s.phase === "asks" ? s.asked : s.phase === "done" || s.phase === "stopped" ? s.words : ""; if (heard && said.textContent !== heard) said.textContent = heard;
   });
   /// How much of the page the kitchen takes: more when the iPhone is busy, less when the Mac is.
@@ -48,8 +50,8 @@ export async function open(page) {
     const moving = still < .14; if (moving !== state.moving) { state.moving = moving; box.classList.toggle("moving", moving); } screen.draw(step); phone.draw(step); pill.draw(step);
     now.split = split; now.share = share.at; now.solo = solo; return now;
   }
-  const resize = () => { star.resize(); pill.fit(page.w, page.low); stage.resize(); share.want = shared(); state.shape = ""; key = ""; };
-  deck.aim({ split: 0, share: share.at, free: page.free, lean: [0, 0] }); show.tell({}); resize(); Object.assign(page, { clock, show, star, stage, deck, phone, screen, pill }); show.before = solo => stage.ready(solo); show.goes = solo => { stage.solo = !!solo; };
+  const resize = () => { star.resize(); pill.fit(page.w, page.low); stage.resize(); share.want = shared(); const { u } = stage.aim({ split: 0, share: .4, free: page.need }).desk; talk.mac.classList.toggle("small0", u * 3.27 / M.W < .36); screen.win.classList.toggle("small0", u * 3.27 / M.W < .36); phone.tiny = u * .82 / P.W < .36; phone.low = !!page.low; for (const e of [talk.hand, phone.home]) e.classList.toggle("small0", phone.tiny); const kind = `${phone.tiny} ${phone.low}`; if (kind !== state.kind) { if (state.kind && show.state.phase === "rest") { talk.stop(); phone.show(show.state); } state.kind = kind; } state.shape = ""; key = ""; };
+  deck.aim({ split: 0, share: share.at, free: page.free, lean: [0, 0] }); resize(); show.tell({}); Object.assign(page, { talk, clock, show, star, stage, deck, phone, screen, pill }); show.before = solo => stage.ready(solo); show.goes = solo => { stage.solo = !!solo; };
   // The kitchen is fetched while you read, so that the first step into it does not wait.
   setTimeout(() => stage.ready(), 700); addEventListener("keydown", e => { if (e.key === "Escape") show.rest(); });
   /// The counter is only fetched when somebody is about to start the task that needs it.
