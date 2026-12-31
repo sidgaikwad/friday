@@ -61,7 +61,14 @@ final class ComeBack: Sendable {
         return (listener, number)
     }
 
+    /// Whether it is this iPhone that knocks.
+    static func isHere(_ place: NWEndpoint) -> Bool {
+        guard case .hostPort(let host, _) = place else { return false }
+        return switch host { case .ipv4(let one): one.isLoopback; case .ipv6(let one): one.isLoopback || one.asIPv4?.isLoopback == true; default: false }
+    }
+
     private func meet(_ line: NWConnection) {
+        guard Self.isHere(line.endpoint) else { return line.cancel() }
         line.start(queue: queue)
         queue.asyncAfter(deadline: .now() + 10) { line.cancel() }
         read(line, Data())

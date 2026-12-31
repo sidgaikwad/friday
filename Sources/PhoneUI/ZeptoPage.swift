@@ -27,7 +27,7 @@ struct ZeptoPage: View {
                 Text("Read, such as products and your past orders. I ask Zepto for nothing that could change your cart, order or pay.")
                 Text("So far I only check that it works. Finding things and telling you the price comes later.")
             }
-            Section {} footer: { Foot { Text("This is Zepto's own service for AI apps. Friday isn't made by Zepto. Without it, \u{201C}Add milk to my Zepto cart\u{201D} opens the Zepto app as before.") } }
+            Section {} footer: { Foot { Text("This is Zepto's own service for AI apps. Friday isn't made by Zepto. Connected or not, \u{201C}Add milk to my Zepto cart\u{201D} still opens the Zepto app, and you tap Add there.") } }
         }
         .onChange(of: phase) { if phase == .active { Task { await zepto.cameBack() } } }
     }

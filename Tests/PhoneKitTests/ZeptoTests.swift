@@ -1,6 +1,7 @@
 import Brains
 import CryptoKit
 import Foundation
+import Network
 import Synchronization
 import Testing
 @testable import PhoneKit
@@ -219,6 +220,8 @@ private final class Browser: NSObject, URLSessionTaskDelegate {
 @Test func onlyARealAnswerIsRead() {
     #expect(ComeBack.fields("GET /callback?code=a%2Fb&state=c HTTP/1.1\r\nHost: localhost") == ["code": "a/b", "state": "c"])
     for wrong in ["POST /callback?code=1 HTTP/1.1", "GET /other?code=1 HTTP/1.1", "GET /callback?code=1&code=2 HTTP/1.1", "GET /callback", "", "\r\n"] { #expect(ComeBack.fields(wrong) == nil, "\(wrong)") }
+    for here in ["127.0.0.1", "::1", "::ffff:127.0.0.1"] { #expect(ComeBack.isHere(.hostPort(host: .init(here), port: 1)), "\(here)") }
+    for other in ["192.168.1.20", "fe80::1", "example.com"] { #expect(!ComeBack.isHere(.hostPort(host: .init(other), port: 1)), "\(other)") }
     // 32 random bytes, and nothing an address would change.
     let one = ZeptoLogin.random()
     #expect(one.count == 43 && one != ZeptoLogin.random() && one.allSatisfy { $0.isLetter || $0.isNumber || "-_".contains($0) })
