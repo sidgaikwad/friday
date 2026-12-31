@@ -29,3 +29,9 @@ def blur(a, n):
         for ax in (0, 1): p = np.pad(a, [(n, n) if i == ax else (0, 0) for i in range(2)], mode="edge").cumsum(ax); p = np.insert(p, 0, 0, ax); L = a.shape[ax]; a = (np.take(p, np.arange(2 * n + 1, 2 * n + 1 + L), ax) - np.take(p, np.arange(0, L), ax)) / (2 * n + 1)
     return a
 P = lambda q, box, d: [((x + box[0]) * d, (y + box[2]) * d) for x, y in q]; MAC, PHONE = (302.4, 196.4, 0.), (66.59, 144.78, 11.)
+def without(p, empty, x, y):
+    """The whole picture again, with the part put in that was drawn without the iPhone."""
+    a = np.rint(read(p) * 65535).astype(np.uint16); e = np.rint(read(empty) * 65535).astype(np.uint16); h, w = e.shape[:2]; a[y:y + h, x:x + w] = e; to = tempfile.mktemp(suffix=".png"); subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb48le", "-s", f"{a.shape[1]}x{a.shape[0]}", "-i", "-", to], input=a.tobytes(), check=True); return to, np.s_[y:y + h, x:x + w]
+def patch(with_, without, dots):
+    """What has changed between two pictures, with soft edges, cut out. Gives the part and where it is."""
+    d = np.abs(with_ - without).max(2); m = blur(np.clip((blur(d, max(1, dots // 50)) - .016) / .016, 0, 1), max(1, dots // 30)); m = np.clip(m * 2.2, 0, 1); m = blur(m, max(1, dots // 40)); e = dots // 10; h, w = m.shape; edge = np.minimum(np.minimum(np.arange(w)[None], np.arange(w)[::-1][None]), np.minimum(np.arange(h)[:, None], np.arange(h)[::-1][:, None])) / e; m *= np.clip(edge, 0, 1); keep = np.argwhere(m > .01); (y0, x0), (y1, x1) = keep.min(0), keep.max(0) + 1; return (y0, y1, x0, x1), m[y0:y1, x0:x1, None]

@@ -3,12 +3,6 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from concurrent.futures import ThreadPoolExecutor
 from cut import *
 os.makedirs(to + "/flight", exist_ok=True); desk, kitchen, flight = J("desk"), J("kitchen"), J("flight")
-def without(p, empty, x, y):
-    """The whole picture again, with the part put in that was drawn without the iPhone."""
-    a = np.rint(read(p) * 65535).astype(np.uint16); e = np.rint(read(empty) * 65535).astype(np.uint16); h, w = e.shape[:2]; a[y:y + h, x:x + w] = e; to = tempfile.mktemp(suffix=".png"); subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb48le", "-s", f"{a.shape[1]}x{a.shape[0]}", "-i", "-", to], input=a.tobytes(), check=True); return to, np.s_[y:y + h, x:x + w]
-def patch(with_, without, dots):
-    """What has changed between two pictures, with soft edges, cut out. Gives the part and where it is."""
-    d = np.abs(with_ - without).max(2); m = blur(np.clip((blur(d, max(1, dots // 50)) - .016) / .016, 0, 1), max(1, dots // 30)); m = np.clip(m * 2.2, 0, 1); m = blur(m, max(1, dots // 40)); e = dots // 10; h, w = m.shape; edge = np.minimum(np.minimum(np.arange(w)[None], np.arange(w)[::-1][None]), np.minimum(np.arange(h)[:, None], np.arange(h)[::-1][:, None])) / e; m *= np.clip(edge, 0, 1); keep = np.argwhere(m > .01); (y0, x0), (y1, x1) = keep.min(0), keep.max(0) + 1; return (y0, y1, x0, x1), m[y0:y1, x0:x1, None]
 blur3 = lambda a: np.stack([blur(a[..., i], 3) for i in range(3)], 2)
 places = {}
 
