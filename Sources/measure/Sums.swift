@@ -129,7 +129,24 @@ func tryFinds(_ brain: any Brain) async {
         (.init("Open Maya on WhatsApp"), "Maya"),
         (.init("Find Tom in WhatsApp"), "Tom"),
         (.init("In WhatsApp, search all my messages for the word invoice"), nil),
+        (.init("Search my notes in WhatsApp."), "My Notes"),
     ]
+    // Said on 31 December 2026: find one chat, then write to "him".
+    let said = "Can you search my notes on WhatsApp and message him hi?", router = Router(brain: brain)
+    do {
+        var wish = Planner.Wish(said), way = try await router.ask(router.request(said)).route
+        if case .need(let question) = way {
+            wish.answers.append(.init(question: question, answer: "My notes"))
+            way = try await router.ask(router.request(said, exchanges: wish.answers)).route
+        }
+        print("\(said)\n     asked: \(wish.answers.map(\.question)), then: \(way)")
+        let app = PretendChat(["Tom", "Maya", "My Notes", "Maya's mum"]), planner = Planner(brain: brain, guide: .whatsapp)
+        app.appName = "WhatsApp"
+        let reply = try await planner.ask(planner.request(wish.said, exchanges: wish.answers, on: app.screen)).reply
+        var end = "\(reply)", asked: [String] = []
+        if case .plan(let plan) = reply { end = "\(await Runner().run(plan, permit: Permit(yourWords: wish.words, plan: plan, app: "WhatsApp"), in: app, agree: { asked.append($0.short); return true }))" }
+        print("     \(app.sent.map(\.to) == ["My Notes"] ? "✓" : "✗") sent: \(app.sent), it asked \(asked), \(end)\n")
+    } catch { print("     ✗ \(error)\n") }
     await tryAll(all.map { $0.wish.words.replacing("\n", with: " / ") }) { place in
         let (wish, chat) = all[place], app = PretendChat(["Tom", "Maya", "My Notes", "Maya's mum"])
         app.appName = "WhatsApp"

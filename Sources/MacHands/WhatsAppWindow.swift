@@ -11,9 +11,10 @@ enum WhatsAppWindow {
     /// WhatsApp tells these apart from messages that have the words in them.
     static let results: Set = ["ChatListSearchView_ChatResult", "ChatListSearchView_ContactResult"]
 
-    static func onlyWhatIsNeeded<Handle>(_ window: Node<Handle>) -> Node<Handle> {
+    /// `asked`: the names you or the plan spoke of. Your own chat goes by one of them if that is its real name.
+    static func onlyWhatIsNeeded<Handle>(_ window: Node<Handle>, asked: [String] = []) -> Node<Handle> {
         // One thing, read again just before it is touched.
-        if window.role != "AXWindow" { return part(window, boxIsEmpty: false) ?? Node(handle: window.handle, role: "AXGroup") }
+        if window.role != "AXWindow" { return part(window, boxIsEmpty: false, asked) ?? Node(handle: window.handle, role: "AXGroup") }
         let all = everything(in: window)
         // The microphone is there only while the box is empty; with words in it, Send takes its place.
         let microphone = all.contains { $0.identifier == voice }
@@ -21,15 +22,15 @@ enum WhatsAppWindow {
         var shown: [Node<Handle>] = []
         // While something is searched for, only what was found counts. The whole list may still be behind it.
         if all.first(where: isSearch).map(searched) ?? "" != "" {
-            shown += found(all)
+            shown += found(all, asked)
         } else {
-            for node in all where node.identifier == list { shown += node.children.compactMap(row) }
+            for node in all where node.identifier == list { shown += node.children.compactMap { row($0, asked) } }
         }
         shown += all.filter { $0.identifier == title || $0.identifier == box || isSearch($0) }
-            .compactMap { part($0, boxIsEmpty: microphone && !canSend) }
-        shown = shown.map { $0.role == "AXHeading" ? titled($0, isYours: isYours(all)) : $0 }
+            .compactMap { part($0, boxIsEmpty: microphone && !canSend, asked) }
+        shown = shown.map { $0.role == "AXHeading" ? titled($0, isYours: isYours(all), asked) : $0 }
         // Send shows only if the name on top and the one over the messages agree on whose chat this is.
-        if isProven(all) { shown += all.filter { $0.identifier == send }.compactMap { part($0, boxIsEmpty: false) } }
+        if isProven(all) { shown += all.filter { $0.identifier == send }.compactMap { part($0, boxIsEmpty: false, asked) } }
         return Node(handle: window.handle, role: "AXWindow", children: shown)
     }
 
@@ -48,17 +49,26 @@ enum WhatsAppWindow {
         return !name.isEmpty && name != "You" && !name.hasSuffix("(You)") && plain(lists[0].label) == "Messages in chat with " + name
     }
 
-    private static func titled<Handle>(_ node: Node<Handle>, isYours: Bool) -> Node<Handle> {
+    /// What your own chat is called for this task. You may call it by the name it has in WhatsApp, such as "My notes".
+    private static func own(_ name: String, _ asked: [String]) -> String {
+        let real = name.hasSuffix(" (You)") ? String(name.dropLast(" (You)".count)) : name
+        return asked.first { sameName($0, real) } ?? Permit.yourself
+    }
+
+    private static func titled<Handle>(_ node: Node<Handle>, isYours: Bool, _ asked: [String]) -> Node<Handle> {
         var node = node
         // Any other chat that looks like yours must not pass for it.
-        if isYours { node.value = Permit.yourself } else if node.value?.hasSuffix("(You)") == true { node.value? += " (not proven)" }
+        if isYours { node.value = own(node.value ?? "", asked) } else if node.value?.hasSuffix("(You)") == true { node.value? += " (not proven)" }
         return node
     }
 
     /// Your own name, as WhatsApp shows it, for its search. It stays in the hands and is never sent anywhere.
     static func yourName<Handle>(in window: Node<Handle>) -> String? {
         let all = everything(in: window)
-        return isYours(all) ? all.first { $0.identifier == title }.map { String(plain($0.label).dropLast(" (You)".count)) } : nil
+        if isYours(all) { return all.first { $0.identifier == title }.map { String(plain($0.label).dropLast(" (You)".count)) } }
+        // Or from the list. A group could look like it, but this is only for the search: the title decides whose chat it is.
+        let rows = all.filter { $0.identifier == list }.flatMap(\.children).filter { $0.identifier.isEmpty && !$0.help.isEmpty }.map { name($0.label) }
+        return rows.first { $0.hasSuffix(" (You)") }.map { String($0.dropLast(" (You)".count)) }
     }
 
     /// Whether Friday knows this chat as yours, and how WhatsApp describes each message, without its words.
@@ -107,7 +117,7 @@ enum WhatsAppWindow {
         return words == plain(node.label) || words == "Search" ? "" : words
     }
 
-    private static func found<Handle>(_ all: [Node<Handle>]) -> [Node<Handle>] {
+    private static func found<Handle>(_ all: [Node<Handle>], _ asked: [String]) -> [Node<Handle>] {
         let parts = all.filter { $0.identifier.hasPrefix("ChatListSearchView_") }
         // Not finished: a row that fits no name, so that Friday waits.
         if parts.isEmpty { return all.first.map { [Node(handle: $0.handle, role: "AXRow", title: "…")] } ?? [] }
@@ -115,10 +125,10 @@ enum WhatsAppWindow {
         // "See all" right after the chats or contacts hides some, and one of those could have the same name.
         // Then nothing is shown, and Friday looks through the whole list instead.
         for (one, next) in zip(parts, parts.dropFirst()) where results.contains(one.identifier) && next.identifier == "ChatListSearchView_SeeAllButton" { return [] }
-        return parts.compactMap(row)
+        return parts.compactMap { row($0, asked) }
     }
 
-    private static func part<Handle>(_ node: Node<Handle>, boxIsEmpty: Bool) -> Node<Handle>? {
+    private static func part<Handle>(_ node: Node<Handle>, boxIsEmpty: Bool, _ asked: [String]) -> Node<Handle>? {
         switch node.identifier {
         case title: return Node(handle: node.handle, role: "AXHeading", value: name(node.label))
         case box:
@@ -129,17 +139,17 @@ enum WhatsAppWindow {
         case send: return Node(handle: node.handle, role: "AXButton", title: "Send")
         default:
             if isSearch(node) { return Node(handle: node.handle, role: "AXTextField", title: "Search", value: searched(node), focused: node.focused) }
-            return row(node)
+            return row(node, asked)
         }
     }
 
     /// A chat in the list. The open one is a text, the others are buttons; all of them explain themselves to VoiceOver.
-    private static func row<Handle>(_ node: Node<Handle>) -> Node<Handle>? {
+    private static func row<Handle>(_ node: Node<Handle>, _ asked: [String]) -> Node<Handle>? {
         guard ["AXButton", "AXStaticText"].contains(node.role), !node.label.isEmpty,
             results.contains(node.identifier) || node.identifier.isEmpty && !node.help.isEmpty else { return nil }
         let name = name(node.label)
         // Two of these make Friday stop, and the title decides which chat is really yours.
-        return Node(handle: node.handle, role: "AXRow", title: name.hasSuffix(" (You)") ? Permit.yourself : name)
+        return Node(handle: node.handle, role: "AXRow", title: name.hasSuffix(" (You)") ? own(name, asked) : name)
     }
 
     private static let extras: Set = [

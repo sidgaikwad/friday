@@ -189,6 +189,39 @@ private func whatsApp(box value: String? = nil, bar: [String] = ["ChatBar_VoiceM
     #expect(shown("Myself (You)", over: "Messages in chat with Myself (You)") == [Item(.title, "Myself (You) (not proven)")])
 }
 
+/// You may call your own chat by the name it has in WhatsApp. It must still be proven as yours.
+@Test func yourOwnChatAnswersToItsRealName() {
+    func window(row: String, title: String, over messages: String, found: [(id: String, label: String)] = []) -> Node<Int> {
+        var window = whatsApp(box: "Hi", bar: ["ChatBar_SendButton"], search: found.isEmpty ? "Search" : "my notes", found: found)
+        func change(_ node: inout Node<Int>) {
+            if node.label == "Tom, 2 unread messages" { node.label = row }
+            if node.identifier == "NavigationBar_HeaderViewButton" { node.label = title }
+            if node.identifier == "ChatMessagesTableView" { node.label = messages }
+            for place in node.children.indices { change(&node.children[place]) }
+        }
+        change(&window)
+        return window
+    }
+    func shown(_ window: Node<Int>, _ asked: String...) -> [Item] {
+        WindowReader.read(WhatsAppWindow.onlyWhatIsNeeded(window, asked: asked)).map(\.item).filter { [.row, .title, .button].contains($0.kind) }
+    }
+    let send = Item(.button, "Send"), maya = Item(.row, "Maya"), ana = Item(.row, "Smith, Ana")
+    let yours = window(row: "\u{200E}My notes (You), pinned", title: "\u{200E}My notes (You)", over: "Messages in chat with You")
+    #expect(shown(yours, "My Notes") == [maya, Item(.row, "My Notes"), ana, Item(.title, "My Notes"), send])
+    #expect(shown(yours) == [maya, Item(.row, Permit.yourself), ana, Item(.title, Permit.yourself), send])
+    #expect(shown(yours, "Notes") == shown(yours), "not its whole name")
+    #expect(WhatsAppWindow.yourName(in: yours) == "My notes")
+    #expect(WhatsAppWindow.yourName(in: window(row: "My notes (You)", title: "Maya", over: "Messages in chat with Maya")) == "My notes")
+    // As the search showed it on 31 December 2026.
+    let searched = window(row: "Tom", title: "Maya", over: "Messages in chat with Maya", found: [("ChatResult", "My notes (You)"), ("MessageResult", "My notes")])
+    #expect(shown(searched, "My Notes").first == Item(.row, "My Notes") && shown(searched, "My Notes").count { $0.kind == .row } == 1)
+    // A group with the same name: two rows, so Friday stops. And one that only looks like yours can't be sent to.
+    let two = window(row: "Tom", title: "Maya", over: "Messages in chat with Maya", found: [("ChatResult", "My notes (You)"), ("ChatResult", "My Notes")])
+    #expect(shown(two, "My Notes").count { $0 == Item(.row, "My Notes") } == 2)
+    let group = window(row: "Tom", title: "My notes (You)", over: "Messages in chat with My notes (You)")
+    #expect(shown(group, "My Notes").suffix(1) == [Item(.title, "My notes (You) (not proven)")])
+}
+
 @Test func aSentMessageIsProvenByOneMoreOfIt() {
     func window(_ messages: String...) -> Node<Int> {
         var table = node("AXGroup", messages.map { var it = node("AXStaticText"); it.label = $0; return it })

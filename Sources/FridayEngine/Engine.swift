@@ -435,6 +435,7 @@ public struct Engine: Sendable {
             case .plan(let plan):
                 // What you answered counts as your words too. The AI's question doesn't.
                 let words = Planner.Wish(yours ?? said, added).words
+                hands.asked = plan.people
                 let result = await run(plan, Permit(yourWords: words, plan: plan, app: name), hands, with: you)
                 if case .done = result, learns, added.isEmpty, var tasks, let task = tasks.learn(said, plan: plan, app: name, replacing: old) {
                     try? store.save(tasks)

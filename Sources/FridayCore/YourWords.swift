@@ -28,6 +28,11 @@ extension Permit {
     }
 }
 
+extension Plan {
+    /// Every row and title the plan speaks of. In a chat app these are people and groups.
+    public var people: [String] { lines.flatMap(\.step.people) }
+}
+
 extension Step {
     fileprivate var people: [String] {
         switch self {
