@@ -27,7 +27,10 @@ The small apps look the way such apps look today, and the icons are drawn by us.
 
 1. **The desk. Built.** An open MacBook and an iPhone on a stand, together on one desk at night. The Mac is left and the iPhone right, because most people hold their phone in the right hand. Four task cards float around the Mac, each with a play button: in an arc on a wide window, two above and two below on a narrow one. Nothing plays by itself. Pick one, and the cards become a small row above the Mac. The app that Friday needs comes up in front of the Mac, big enough to read, and goes away when it isn't needed any more. The pill at the bottom says what happens now, and its zigzag of small stars fills step by step. At the end the zigzag is full, and the four cards come back.
 2. **The iPhone leaves. Built, in the same view.** When a task needs it, the iPhone is picked up, goes through the wall to the right, and lies on the kitchen table. The Mac works on. Questions come to the iPhone, with real buttons. At the end the iPhone goes back to its stand.
-3. **Five moments. Built, below the desk.** The desk stays where it is, and the next part comes up over it like a cover. Flight, hotel, week, plan, message: each has the whole page, one picture and one sentence. A straight line with five stops fills while you scroll. One press shows all 28 steps. The flight and the hotel have no picture yet: they need two photos.
+3. **What it does. Built, below the desk.** The desk stays where it is, and the next part comes up over it like a cover. It has three pieces, so that nobody takes Friday for an app that books flights:
+   - **In words:** one personal agent for all sorts of things.
+   - **One example in five moments:** search, compare, schedule, write, ask. The large words say what Friday can do, and the small ones what that was in the trip. The sentence that was asked stays at the top the whole time, with "One example of what you can ask" over it. A straight line with five stops fills while you scroll, and one press shows all 28 steps.
+   - **What else:** the three other tasks as the sentences you would say. A press goes up to the desk and starts that task. Under them are four small things that work in the real apps today.
 4. **What it will never do, what leaves your Mac, what we measured, download.** Short. Not built yet, except the download.
 
 Why together first, and not split into Mac and iPhone: people understand "one assistant, two devices" at once, and they only see the iPhone leave when that means something.
@@ -91,7 +94,7 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 - **The rooms:** `src/stage.js` lays the pictures of both rooms and carries the iPhone from one to the other: 26 pictures of it on its way, each with real light on the glass. `src/plan.js` shares the page between the rooms, and `src/places.js` says where things are in the pictures. The last one is written by `finish.py`, so don't change it by hand.
 - **Draw them again:** `sh tools/render/draw.sh <folder>`, about 20 minutes on an M5, without a window. What is what: `tools/render/README.md`.
 - **The windows:** `src/cards.js` has the apps, `src/deck.js` where they hang. `src/screen.js` is the Mac's screen, `src/ios.js` the iPhone's. All of it is real HTML, laid exactly on the 3D picture.
-- **The trip:** `src/steps.js` and `steps.css`. The pictures are in `assets/trip/`, wide and upright, in two sizes.
+- **The trip:** `src/steps.js` and `steps.css`. The pictures are in `assets/trip/`, wide and upright, in two sizes. Two of them began as photos, darkened and cut by `tools/render/trip.py`: the [plane window](https://unsplash.com/photos/plane-window-id6FDNBf0M0) by Lex Sirikiat and the [Eiffel Tower](https://unsplash.com/photos/eiffel-tower-at-daytime-6ZCcjTneisQ) by lo lindo, both free to use under the Unsplash License. The Eiffel Tower was taken in daylight; the dusk is ours.
 - Nothing is drawn while nothing moves.
 - People who turn movement off get the same page. The windows and the iPhone are then simply there, without flying.
 - Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: 60 pictures a second while a task runs, while the iPhone travels, and while you scroll. **Not tried:** Safari, an older Mac, a real phone.
@@ -100,9 +103,9 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 
 | | First version | Live 3D | Pictures, now |
 |---|---|---|---|
-| Until you can read and press | about 370 KB | 40 KB on a phone, 45 KB on a Mac | 97 KB on a phone, 162 KB on a Mac with a sharp screen, 83 KB on another |
-| With everything that comes by itself | about 370 KB | 283 KB on a phone, 288 KB on a Mac | 150 KB on a phone, 215 KB on a Mac with a sharp screen, 136 KB on another |
+| Until you can read and press | about 370 KB | 40 KB on a phone, 45 KB on a Mac | 97 KB on a phone, 172 KB on a Mac with a sharp screen, 88 KB on another |
+| With everything that comes by itself | about 370 KB | 283 KB on a phone, 288 KB on a Mac | 151 KB on a phone, 227 KB on a Mac with a sharp screen, 143 KB on another |
 | The first task you pick | nothing more | nothing more | about 0.6 to 0.8 MB: the kitchen and the iPhone's way there |
-| Each picture of the trip | | | 23 to 109 KB |
+| Each picture of the trip | | | 10 to 109 KB |
 
 Measured compressed, in Chrome. On a slow phone line (1.6 megabits, 150 thousandths of a second away) the page is there after 0.4 seconds, can be pressed after 0.7, and everything is in after 1.8.
