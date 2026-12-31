@@ -94,6 +94,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 - On a real iPhone 13, with Friday closed, through the iPhone's Vocal Shortcuts: "Hey Friday" started it, and "open WhatsApp" opened WhatsApp without a tap. Apple's own sign and Friday's pill came up at the same time. The pill waits now, seen only in the simulator so far
 - What a locked iPhone refuses: only with made-up sentences in tests. The three voices to download: only that they build
 - The Claude app through a shortcut: in the simulator, which has no Claude app, the question reached a stand-in shortcut, and a missing shortcut was explained. An answer never came back there, because Apple's shortcut runner crashed twice at that point. On a real iPhone 13 (iOS 27.3) it answered three times, on 30 December 2026
+- Zepto: only in tests, with made-up hands, that 16 ways to say it become the right search link. Not tried: whether that link opens the Zepto app on the search
 - Not tried: on that iPhone, Siri, the Action button, the camera, a call, and your yes on the iPhone to a real question from the Mac (only to a made-up one)
 
 ## Not tried for real

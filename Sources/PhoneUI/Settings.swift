@@ -436,6 +436,7 @@ struct CanDoPage: View {
             part("Without AI, at once", ["Remind me to call the bank tomorrow at 9", "Put dentist in my calendar on Friday at 4", "Set a timer for 10 minutes", "Wake me up at 6", "What's on my calendar today?"])
             part("Written for you, you press send", ["Write a WhatsApp message to Mum that I'll be late", "Text Sam I'm on my way", "Open my WhatsApp chat with Mum", "Call Mum"])
             part("Go somewhere", ["Take me to the airport", "Open Spotify", "Search for cheap flights to Goa", "Run my Good Night shortcut"])
+            part("You tap Add, and you pay", ["Add a can of Monster to my Zepto cart"])
             part("Answers", ["Why is the sky blue?", "Translate good night into Hindi", "A photo, and \u{201C}What does this say?\u{201D}"])
             part("On your Mac", ["On my Mac, make a note: call the bank"])
             Section {} footer: { Foot { Text("Apple doesn't let any app press buttons in other apps on an iPhone. That's why you press send yourself. And from the Home Screen no app may open another one, so there I show a note to tap.") } }
@@ -450,7 +451,7 @@ struct PrivacyPage: View {
     var body: some View {
         Page(name: "Privacy") {
             Section("Stays on this iPhone") { Text("Your voice, your reminders, your calendar, your contacts, and what I did for you."); Text("With Apple as who answers, your questions too.") }
-            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, to your own Mac, or to the Claude app if you picked that.") }
+            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, to your own Mac, or to the Claude app if you picked that."); Text("What you ask me to find in an app or on a website, such as YouTube or Zepto, goes there, as if you had typed it.") }
             if let sent = phone.lastSent { Section { DisclosureGroup("See exactly what was sent last") { Text(sent).font(.caption.monospaced()).textSelection(.enabled) } } }
             Section { Toggle("Keep a history", isOn: $phone.settings.keepsHistory); Button("Delete the history", role: .destructive) { isSure = true }.disabled(phone.history.isEmpty) }
         }
