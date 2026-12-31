@@ -194,6 +194,7 @@ public final class Phone {
     @ObservationIgnored private var asked = 0
     private var bySpeech = false
     private let vault: Vault
+    @ObservationIgnored public let zepto: ZeptoAccount
 
     /// Where secrets are.
     public struct Vault: Sendable {
@@ -208,6 +209,7 @@ public final class Phone {
 
     public init(hands: any PhoneHands, ears: any PhoneEars, mouth: any PhoneMouth, waker: (any PhoneWaker)? = nil, store: PhoneStore = PhoneStore(), vault: Vault = .keychain, brain: (@Sendable (String) -> (any Brain)?)? = nil) {
         (self.hands, self.ears, self.mouth, self.waker, self.store, self.vault, makeBrain) = (hands, ears, mouth, waker, store, vault, brain)
+        zepto = ZeptoAccount(vault)
         settings = store.read(PhoneSettings.self, "settings.json") ?? PhoneSettings()
         history = store.read([Turn].self, "history.json") ?? []
         spending = store.read([PhoneSpent].self, "spending.json") ?? []
