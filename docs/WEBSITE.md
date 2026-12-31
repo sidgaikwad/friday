@@ -25,11 +25,11 @@ The small apps look the way such apps look today, and the icons are drawn by us.
 
 1. **First view. Built, in `site/new/`.** A shut MacBook on a desk at night. Scrolling opens it. Five apps float around it, and Friday is on its screen with four tasks. Press one, and the tasks come out of the screen as cards. Pick one, and it runs step by step in the apps, and stops to ask you. Everything can be used: windows, dock, settings, themes, typing to Friday.
 2. **Mac and iPhone. Built, in the first view.** The iPhone lies on a dining table, seen from above. When one runs the other, the view swipes there and back. On a touch screen you can swipe too.
-3. **A trip to Paris.** One sentence, sixteen steps, five apps. The apps stand around a big table. The star goes from app to app, and each row shows the step, the app, and the proof that it worked. Below.
+3. **A trip to Paris. Built, below the first view.** One sentence, sixteen steps, five apps. A big sheet of frosted glass stands up in front of Paris in the evening. While you scroll, the star goes from app to app, and each row shows the step, the proof that it worked, and what is really there now. Pick the other flight, or say no to the message, and the rows after it change.
 4. **Next time, no AI.** The same table again, with other names, much faster.
 5. **What it will never do, what leaves your Mac, what we measured, download.** Short.
 
-Parts 3 to 5 are not built yet.
+Parts 4 and 5 are not built yet.
 
 ### The trip
 
@@ -37,22 +37,24 @@ Parts 3 to 5 are not built yet.
 
 | | App | Step | Proof |
 |---|---|---|---|
-| 1 | Browser | Search flights to Paris, 3 March | The page is open |
-| 2 | Browser | Read times and prices | 6 flights found |
-| 3 | Friday | Ask you: 9:40 or 14:15? | You said 9:40 |
-| 4 | Browser | Search a hotel near the Seine | The page is open |
-| 5 | Calendar | Add the flight out | It is on 3 March, 9:40 |
-| 6 | Calendar | Add the flight back | It is on 7 March |
-| 7 | Notes | New note "Paris" | The title says Paris |
-| 8 | Notes | Write a plan for each day | 5 days in the note |
-| 9 | Notes | Add the hotels it found | 3 links in the note |
-| 10 | Reminders | Check the passport, 20 February | It is in the list |
-| 11 | Reminders | Check in online, 2 March | It is in the list |
-| 12 | Reminders | *The button has a new name* | Found it, went on |
+| 1 | Browser | Search flights to Paris | The page is open |
+| 2 | Browser | Read times and prices | 6 found |
+| 3 | You | Which flight? 9:40 or 14:15 | You said 9:40 |
+| 4 | Browser | Search hotels by the Seine | 3 found |
+| 5 | Calendar | Look at 3 to 7 March | Nothing in the way |
+| 6 | Calendar | Add the trip | Wednesday to Sunday |
+| 7 | Calendar | Add the flight out | 3 March, 9:40 |
+| 8 | Calendar | Add the flight back | 7 March, 16:30 |
+| 9 | Notes | New note: Paris | The title says Paris |
+| 10 | Notes | Write a plan for each day | 5 days in the note |
+| 11 | Reminders | Check the passport | 20 February |
+| 12 | Reminders | Check in online | 2 March |
 | 13 | WhatsApp | Open Maya's chat | The title says Maya |
 | 14 | WhatsApp | Write the message | The box says exactly that |
-| 15 | Friday | Ask you: send this to Maya? | You said yes |
+| 15 | You | Send it? | You said yes |
 | 16 | WhatsApp | Send it, once | It is in the chat |
+
+The steps are the same ones that run in the apps in the first view. Their words come from `src/tasks.js`, so the two can't say different things.
 
 It books and pays nothing. That stays yours.
 
@@ -92,11 +94,12 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 ## How to work on it
 
 - `cd site/new && bun install && tools/build.sh` puts `src/`, three.js and Lenis into `page.js`. Then open `site/new/` from any small web server.
-- There are two versions. The plain address has a bar with Mac, iPhone and Get Friday. `?plain` has no bar, only the logo and GitHub.
+- There are two versions. The plain address has a bar with Mac, iPhone, Paris and Get Friday. `?plain` has no bar, only the logo and GitHub.
 - `?flat` shows the page as it is without 3D.
 - `src/stage.js` draws, `src/page.js` moves, `src/around.js` holds what floats, `src/tasks.js` has the four tasks. A window that floats and a window on the screen are the same piece, so a half-written note comes along.
 - The apps are real HTML, laid exactly on the 3D screen. `src/wheel.js` scrolls them, because the browser's own scrolling makes tilted text blurry.
+- `src/trip.js` and `trip.css` are the big table. `src/city.js` draws Paris on a canvas, from evening to morning, sharp or out of focus. There is no photo.
 - Nothing is drawn while nothing moves.
 - `bun tools/surfaces.js <folder>` draws the plaster. The wood is drawn while the page runs, in `src/wood.js`.
 - `./mocks room` draws screens of the real app into `assets/`. The first view doesn't use them any more.
-- Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: 60 pictures a second in every part. The code is 225 KB. **Not tried:** Safari, an older Mac, a real phone.
+- Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: 60 pictures a second in every part. In the table, 1,439 of 1,440 came on time in 24 seconds of scrolling; two of eight shorter runs had one stop of about 0.2 seconds in which our code did nothing. The code is 235 KB. **Not tried:** Safari, an older Mac, a real phone.
