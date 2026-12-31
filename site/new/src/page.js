@@ -84,7 +84,7 @@ let from = null; box.addEventListener("pointerdown", e => { from = e.pointerType
 const links = [...document.querySelectorAll(".sections a")], above = (id, much) => $(id).getBoundingClientRect().top < innerHeight * much; function mark() { const at = above("#get", .55) ? "get" : above("#trip", .5) ? "trip" : near.want < .5 ? "" : page.room; for (const a of links) a.toggleAttribute("aria-current", a.dataset.to === at); }
 /// Back to the desk with the open Mac, from wherever you are on the page.
 async function up() { if (scrollY > first.offsetTop + first.offsetHeight - innerHeight) { const to = first.offsetTop + reach() * 1.1; lenis ? lenis.scrollTo(to, { duration: 1.4 }) : scrollTo(0, to); await nap(page.calm ? 160 : 1450); } await closer(); }
-for (const a of links) a.onclick = async e => { const to = a.dataset.to; if (to === "get" || to === "trip") { if (lenis) { e.preventDefault(); lenis.scrollTo("#" + to, { duration: 1.6, offset: to === "trip" ? innerHeight * .12 : 0 }); } return; } e.preventDefault(); await up(); if (!runner.busy) turnTo(to); };
+for (const a of links) a.onclick = async e => { const to = a.dataset.to; if (to === "get" || to === "trip") { if (lenis) { e.preventDefault(); lenis.scrollTo("#" + to, { duration: 1.6, offset: to === "trip" ? Math.max(0, $(".trip h2").offsetTop - innerHeight * .15) : 0 }); } return; } e.preventDefault(); await up(); if (!runner.busy) turnTo(to); };
 $(".logo").onclick = e => { e.preventDefault(); lenis ? lenis.scrollTo(0, { duration: 1.4 }) : scrollTo(0, 0); };
 
 // MARK: Sounds, only when you turn them on
