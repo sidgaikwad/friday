@@ -21,8 +21,8 @@ const learned = [["Calculator", "what is ___"], ["Notes", "make a note: ___"], [
 
 export class Friday {
   /// `go(id)` starts one of the tasks, `ask(words)` is what you typed.
-  constructor({ tasks, go, ask, stop, connect }) {
-    this.act = { go, ask, stop, connect }; this.tasks = tasks; this.canvas = h("canvas.sky"); this.main = h("div.main");
+  constructor({ tasks, go, ask, stop, connect, offer }) {
+    this.act = { go, ask, stop, connect, offer }; this.tasks = tasks; this.canvas = h("canvas.sky"); this.main = h("div.main");
     const item = (id, name, icon) => h("button.tab", { "data-id": id, onclick: () => this.open(id) }, sign(icon), name);
     this.side = h("nav.side", { "aria-label": "Friday's pages" }, h("div.top"), item("home", "Friday", "star"), item("learned", "Learned", "again"), item("activity", "Activity", "clock"), item("usage", "Usage", "gauge"), h("h6", {}, "Settings"), item("look", "Look and feel", "half"), item("voice", "Voice", "wave"), item("brain", "Brain and keys", "brain"), item("iphone", "iPhone", "phone"), item("safety", "Safety", "hand"), item("privacy", "Privacy", "eye"), item("shortcuts", "Shortcuts", "keys"), item("about", "About", "info"), h("p.hey", {}, sign("star"), h("span")));
     this.el = h("div.friday", {}, this.canvas, this.side, this.main); this.sky = new Sky(this.canvas, 730, 476); this.home = this.makeHome(); this.open("home"); this.dress(); this.kept = learned.map(x => [...x]);
@@ -43,7 +43,7 @@ export class Friday {
     this.list = steps(); this.head = h("h3", {}, greeting()); this.sub = h("p", {}, "What can I do for you?"); this.count = h("b");
     this.input = h("input", { placeholder: "Ask or tell Friday anything", "aria-label": "Ask or tell Friday anything", autocomplete: "off", oninput: () => this.box.classList.toggle("full", !!this.input.value) });
     this.box = h("form.box", { onsubmit: e => { e.preventDefault(); const said = this.input.value.trim(); if (said) { this.input.value = ""; this.box.classList.remove("full"); this.act.ask(said); } } }, h("button.mic", { "aria-label": "Talk to Friday", onclick: () => this.input.focus() }, sign("mic")), this.input, h("kbd", {}, "Right ⌘"), h("button.go", { "aria-label": "Ask", type: "submit" }, sign("send")), h("button.halt", { onclick: () => this.act.stop() }, sign("stop"), "Stop")); this.box.querySelector(".go").type = "submit";
-    const cards = h("div.cards", {}, h("h5", {}, "Try one of these"), h("div", {}, this.tasks.map(t => h("button.try", { onclick: () => this.act.go(t.id) }, h("b", {}, t.short), h("span", {}, t.path.map(p => tile(p, 15)), h("small", {}, t.about)), sign("out")))));
+    const cards = h("div.cards", {}, h("h5", {}, "Try one of these"), h("div", {}, this.tries = this.tasks.map((t, i) => h("button.try", { onclick: () => this.act.offer(i) }, h("b", {}, t.short), h("span", {}, t.path.map(p => tile(p, 15)), h("small", {}, t.about)), sign("out")))));
     return h("div.home", {}, h("button.big", { "aria-label": "The star", onclick: () => this.sky.burst() }), h("div.head", {}, this.head, this.sub), h("div.list", {}, h("div.count", {}, this.count, h("button.round", { "aria-label": "Close the list", onclick: () => this.act.go(null) }, sign("cross"))), this.list.el), cards, this.box);
   }
   /// A short answer, when what you typed was not one of the tasks.
