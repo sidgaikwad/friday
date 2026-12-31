@@ -44,6 +44,6 @@ const once = make => { let one; return () => one ??= make(); }, look = name => n
 const looks = once(() => Promise.all([look("screens.css"), look("cards.css")]));
 const steps = once(async () => { const [{ Steps }] = await Promise.all([import("./steps.js"), look("steps.css"), looks()]); page.steps = new Steps(y => goes(y, 1.1), on => on ? lenis?.stop() : lenis?.start()); resize(); });
 const desk = once(async () => { const [{ open }] = await Promise.all([import("./desk.js"), looks()]); page.desk = await open(page); resize(true); root.classList.add("lit"); const first = waits >= 0 ? waits : +(ask.get("task") ?? 0) - 1; if (first >= 0) page.desk.pick(first); });
-/// On a slow or counted connection the rest of the desk waits until somebody picks a task.
-const line = navigator.connection, thrifty = line?.saveData || /2g|3g/.test(line?.effectiveType ?? "");
+/// On a very slow or counted connection the rest of the desk waits until somebody picks a task.
+const line = navigator.connection, thrifty = line?.saveData || /2g/.test(line?.effectiveType ?? "");
 const later = async () => { await steps(); if (!thrifty || ask.has("task")) await desk(); }; if (document.readyState === "complete") later(); else addEventListener("load", () => setTimeout(later, 60), { once: true });
