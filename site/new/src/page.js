@@ -1,4 +1,4 @@
-// The page starts here, and this part is small: the headline, the four tasks and the scrolling. The desk that answers and the big table come after it, when the page is already there to read and to press.
+// The page starts here, and this part is small: the headline, the four tasks and the scrolling. The desk that answers and the trip under it come later, when the page is already there to read and to press.
 import Lenis from "lenis";
 import { Tasks } from "./tasks.js";
 import { clamp, isTall, plan } from "./plan.js";
@@ -15,7 +15,7 @@ const tasks = page.tasks = new Tasks(i => { if (page.desk) return page.desk.pick
 
 // MARK: Scrolling. The table comes up over the desk like a cover.
 const lenis = calm ? null : new Lenis({ lerp: .1 }), next = $("#steps"), goes = page.goes = (to, long = 1.5) => lenis ? lenis.scrollTo(to, { duration: long }) : scrollTo({ top: typeof to === "number" ? to : $(to).offsetTop });
-const links = [...document.querySelectorAll(".sections a")]; function mark() { page.cover = clamp(1 - next.getBoundingClientRect().top / innerHeight); for (const e of [box, next]) e.style.setProperty("--cover", page.cover.toFixed(4)); const above = id => $(id).getBoundingClientRect().top < innerHeight * .5, at = above("#get") ? "get" : above("#steps") ? "steps" : "top"; for (const a of links) a.toggleAttribute("aria-current", a.dataset.to === at); }
+const links = [...document.querySelectorAll(".sections a")]; function mark() { page.cover = clamp(1 - next.getBoundingClientRect().top / innerHeight); for (const e of [box, next]) e.style.setProperty("--cover", page.cover.toFixed(4)); const above = id => $(id).getBoundingClientRect().top < innerHeight * .5, at = above("#get") ? "get" : above("#steps") ? "steps" : "top"; for (const a of links) if (a.dataset.to === at) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }
 addEventListener("scroll", mark, { passive: true }); for (const a of [...links, $(".logo")]) a.onclick = e => { e.preventDefault(); const to = a.dataset.to ?? "top"; goes(to === "top" ? 0 : "#" + to); };
 addEventListener("pointermove", e => { if (e.pointerType !== "touch") page.aim = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
 
@@ -42,7 +42,7 @@ resize(true); addEventListener("resize", () => resize(true)); new ResizeObserver
 // MARK: What comes later
 const once = make => { let one; return () => one ??= make(); }, look = name => new Promise(ok => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = name; l.onload = l.onerror = ok; document.head.append(l); });
 const looks = once(() => Promise.all([look("screens.css"), look("cards.css")]));
-const steps = once(async () => { const [{ Steps }] = await Promise.all([import("./steps.js"), look("steps.css"), looks()]); page.steps = new Steps(y => goes(y, 1.1)); new ResizeObserver(() => page.steps.resize(calm)).observe($(".flow")); resize(); });
+const steps = once(async () => { const [{ Steps }] = await Promise.all([import("./steps.js"), look("steps.css"), looks()]); page.steps = new Steps(y => goes(y, 1.1), on => on ? lenis?.stop() : lenis?.start()); resize(); });
 const desk = once(async () => { const [{ open }] = await Promise.all([import("./desk.js"), looks()]); page.desk = await open(page); resize(true); root.classList.add("lit"); const first = waits >= 0 ? waits : +(ask.get("task") ?? 0) - 1; if (first >= 0) page.desk.pick(first); });
 /// On a slow or counted connection the rest of the desk waits until somebody picks a task.
 const line = navigator.connection, thrifty = line?.saveData || /2g|3g/.test(line?.effectiveType ?? "");

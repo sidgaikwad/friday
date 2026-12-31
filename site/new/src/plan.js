@@ -5,7 +5,7 @@ export const isTall = (w, h) => w / h < 1.05;
 /// `u`: how many points one unit of the room takes. The Mac's screen is 3.2 units wide. It is never so small that a picture would end before the page does.
 export function plan(w, h, { split, share, free }) {
   const tall = isTall(w, h), [top, low, said = 0] = free, room = h - top - low, whole = tall ? h - low * .55 : w, E = whole * share, edge = tall ? E * split : w - E * split;
-  if (!tall) { const left = lerp(w * .315, 0, split), wide = edge - left, u = Math.max(Math.min(wide * .53 / 3.44, room * .222), (left + wide * .5) / 8.5); return { edge, E, desk: { x: left + wide * .50, y: top + room - u * 1.98 - 4, u, left, wide, top, room }, table: { x: edge + E * .5, y: top + room * .50, u: Math.max(Math.min(room * .88 / 1.70, E * .60 / .79), E * .5 / 2.2) } }; }
-  const up = lerp(Math.min(Math.max(top + room * .34, said), h - low - 210), edge + 8, split), high = h - low - up, u = Math.min(w * .97 / lerp(5.06, 3.9, split), high * .40 / 1.8);
-  return { edge, E, desk: { x: w * lerp(.398, .46, split), y: up + high * .60, u, left: 0, wide: w, top: up, room: high }, table: { x: w * .53, y: edge - E * .5 + top * .36, u: Math.max(Math.min((E - top - 14) / 1.62, w * .60 / .79), w * .53 / 2.4) } };
+  if (!tall) { const left = lerp(w * .315, 0, split), wide = edge - left, u = Math.max(Math.min(wide * .53 / 3.44, room * .222), (left + wide * .5) / 8.5, wide * .5 / 4.6, (low + 6) / 1.6); return { edge, E, desk: { x: left + wide * .50, y: top + room - u * 1.98 - 4, u, left, wide, top, room }, table: { x: edge + E * .5, y: top + room * .50, u: Math.max(Math.min(room * .88 / 1.70, E * .60 / .79), E * .5 / 2.2) } }; }
+  const up = lerp(Math.min(Math.max(top + room * .34, said), h - low - 210), edge + 8, split), high = h - low - up, x = w * lerp(.398, .46, split), y = up + high * .60, u = Math.max(Math.min(w * .97 / lerp(5.06, 3.9, split), high * .40 / 1.8), x / 6.2, (w - x) / 7.3, (h - y) / 6.2);
+  return { edge, E, desk: { x, y, u, left: 0, wide: w, top: up, room: high }, table: { x: w * .53, y: edge - E * .5 + top * .36, u: Math.max(Math.min((E - top - 14) / 1.62, w * .60 / .79), w * .53 / 2.4) } };
 }

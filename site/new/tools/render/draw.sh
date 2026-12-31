@@ -5,4 +5,7 @@ draw() { F=$1; shift; "$APP/MacOS/Blender" -b --factory-startup -noaudio --pytho
 draw flight dots=420 samples=64 noise=.05
 draw kitchen dots=700 do=full,empty samples=112 noise=.03
 draw desk dots=304 do=full,empty,glow samples=128 noise=.025
-"$(ls "$APP"/Resources/*/python/bin/python3* | head -1)" -I "$HERE/finish.py" "$OUT" "$HERE/../.."
+trip() { NAME=$1; SHAPE=$2; BOX=$3; DOTS=$4; draw moments do="$NAME" shape="$SHAPE" box="$BOX" dots="$DOTS" samples=144 noise=.022; }
+trip week wide 4.15,1.85,1.75,1.69 430; trip plan wide 2.2,1.05,.95,.95 790; trip message wide 2.45,1.05,1.0,1.0 740
+trip week tall 2.1,1.9,1.9,4.3 310; trip plan tall 1.0,.95,1.15,2.0 640; trip message tall 1.1,1.1,1.1,2.45 564
+PY=$(ls "$APP"/Resources/*/python/bin/python3* | head -1); "$PY" -I "$HERE/trip.py" "$OUT" "$HERE/../.."; "$PY" -I "$HERE/finish.py" "$OUT" "$HERE/../.."

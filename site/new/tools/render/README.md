@@ -4,6 +4,8 @@ The desk, the kitchen and the iPhone in the air are drawn by Blender (5.3 or lat
 
 - `shapes.npz`: the MacBook, the iPhone, its stand and the notebook, as they were in the first, live 3D version of the page (commit `5706f8b`, `src/macbook.js` and its neighbours).
 - `screen-mac.png`, `screen-phone.png`, `keys.png`: what is on the screens without any words, and the letters of the keys.
-- `desk.py`, `kitchen.py`, `flight.py`: the scenes. `finish.py`: lens glow, exact screen colours, cutting and saving, and `src/places.js`, which tells the page where things are.
+- `faces.html`: the calendar and the note, as they are on the pictures of the trip. Photographs of it are `screen-week.png` and `screen-plan.png`; `screen-send.png` is the page's own iPhone at the last question.
+- `moments.py`: the three close pictures of the trip. `trip.py` cuts them, and the two photos.
+- `desk.py`, `kitchen.py`, `flight.py`: the scenes. `cut.py`, `finish.py`: lens glow, exact screen colours, cutting and saving, and `src/places.js`, which tells the page where things are.
 
 `sh draw.sh <folder for the big pictures>` draws everything and puts it into `assets/`. On an M5 with 16 GB that takes about 15 minutes, and no window opens.
