@@ -113,3 +113,11 @@ func secretsAreNeverTyped(name: String) {
     #expect(Screen([Item(.field, "Search", focused: true)]).judgeReturn() == .ordinary)
     #expect(Screen([Item(.button, "Delete", focused: true)]).judgeReturn() == .risky(.delete))
 }
+
+/// The vowel joins the last letter, so the whole letter differs: "भेज" and "भेजें".
+@Test func hindiButtonsAreRiskyWithTheirEndings() {
+    for (name, risk) in [("भेजें", Risk.send), ("संदेश भेजें", .send), ("भेजो", .send), ("खरीदें", .pay)] {
+        let button = Item(.button, name)
+        #expect(Screen([button]).judgePress(button) == .risky(risk), "\(name)")
+    }
+}
