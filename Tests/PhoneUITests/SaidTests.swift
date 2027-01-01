@@ -22,3 +22,10 @@ import Testing
     #expect(PhoneVoices.read("supertonic:F1")?.voice == "F1" && PhoneVoices.read("kokoro:af_heart")?.model == .kokoro)
     #expect(PhoneVoices.read("") == nil && PhoneVoices.read("com.apple.voice.compact.en-IN.Rishi") == nil && PhoneVoices.read("phonon:nobody") == nil)
 }
+
+@Test @MainActor func withoutANumberForSamNobodyElseIsCalled() {
+    let other: Hands.Person = ("Samantha", false, "+1 2")
+    #expect(Hands.meant([("Sam", true, nil), other]) == nil)
+    #expect(Hands.meant([other])?.name == "Samantha" && Hands.meant([("Sam", true, "+1 1"), other])?.number == "+1 1")
+    #expect(Hands.meant([("Sam", true, "+1 1"), ("Sam", true, "+1 3")]) == nil && Hands.meant([("Sam", true, "+1 1"), ("Sam", true, nil)])?.number == "+1 1")
+}
