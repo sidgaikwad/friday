@@ -18,7 +18,7 @@ export const foot = root => {
     ${list("Trust", ["Safety", "docs/safety/"], ["What leaves your Mac", "docs/privacy/"], ["What was tested", "docs/tested/"], ["Compared", "docs/compared/"])}
     ${list("Code", ["GitHub", code], ["All versions", code + "/releases"], ["How it works", "docs/how-it-works/"], ["For AI tools", "llms.txt"])}
   </div>
-  <a class="word11" href="#top" aria-label="Friday. Back to the top">${mark("dim11")}${mark("lit11")}<canvas aria-hidden="true"></canvas></a>
+  <a class="name11" href="#top" aria-label="Friday. Back to the top"><span class="glass11">${["dark", "05"].map(k => `<img src="${root}assets/end/${k}-1.webp" srcset="${root}assets/end/${k}-1.webp 1120w, ${root}assets/end/${k}-2.webp 2100w" sizes="min(122vw, 155vh)" width="2100" height="1230" loading="lazy" decoding="async" alt="">`).join("")}</span><canvas aria-hidden="true"></canvas></a>
   <div class="small11">
     <p>Free and open source, under the MIT licence.</p>
     <p>Friday isn't connected to Apple, OpenAI, Anthropic, Google, WhatsApp, Zepto or Monster Energy. Their names belong to them. Weather by <a href="https://open-meteo.com/">Open-Meteo</a>. <a href="${root}licences.txt">Photos and licences</a></p>
