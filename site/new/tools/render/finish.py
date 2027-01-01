@@ -8,14 +8,13 @@ places = {}
 
 # The desk
 full = lens(src + "/desk-full.png", 2); D = full.shape[1] / (desk["box"][0] + desk["box"][1]); left, right, up, down = desk["box"]
-ex, ey = round((1.25 + left) * D), round((-2.6 + up) * D); p, s = without(src + "/desk-full.png", src + "/desk-empty.png", ex, ey); empty = lens(p, 2)[s]; os.remove(p); (y0, y1, x0, x1), m = patch(full[s], empty, int(D)); save(np.concatenate([empty[y0:y1, x0:x1], m], 2), "stand", 76, round((x1 - x0) * .8), 70); stand = [(ex + x0) / D - left, (ey + y0) / D - up, (x1 - x0) / D, (y1 - y0) / D]
 screen(full, P(desk["mac"], desk["box"], D), "screen-mac.png", *MAC, .35); screen(full, P(desk["phone"], desk["box"], D), "screen-phone.png", *PHONE, .3)
 crops = {"desk": (8.6, 6.0, 7.7, 3.6), "desk-tall": (6.3, 7.4, 7.5, 6.3)}
 for name, (l, r, u, d) in crops.items():
     a = full[round((up - u) * D):round((up + d) * D), round((left - l) * D):round((left + r) * D)]
     for suffix, dots, q in (("-2", D if name == "desk" else 230, 78), ("-1", 160, 80), ("-0", 24, 50)): save(a, name + suffix, q, round((l + r) * dots))
 glow = read(src + "/desk-glow.png").mean(2); GD = D / 2; k, u_, v_ = onto(P(desk["mac"], (3., 0, 2., 0), GD), glow.shape); glow[k] *= 1 - inside(u_, v_, 302.4 + 4, 196.4 + 4, 1., 1.); glow = np.clip(blur(glow, 1) * 1.5, 0, 1); e = np.minimum(np.minimum(np.arange(glow.shape[1])[None], np.arange(glow.shape[1])[::-1][None]), np.minimum(np.arange(glow.shape[0])[:, None], np.arange(glow.shape[0])[::-1][:, None])) / (GD * .3); glow *= np.clip(e, 0, 1); save(np.concatenate([np.ones((*glow.shape, 3), np.float32), glow[..., None]], 2), "glow", 10, 700, 60)
-places["desk"] = {"wide": crops["desk"], "tall": crops["desk-tall"], "mac": desk["mac"], "phone": desk["phone"], "stand": stand, "glow": [-3., -2., 6., 5.4]}
+places["desk"] = {"wide": crops["desk"], "tall": crops["desk-tall"], "mac": desk["mac"], "phone": desk["phone"], "glow": [-3., -2., 6., 5.4]}
 
 # The kitchen
 full = lens(src + "/kitchen-full.png", 2.4); K = full.shape[1] / (kitchen["box"][0] + kitchen["box"][1]); left, right, up, down = kitchen["box"]; ex, ey = round((-.85 + left) * K), round((-1.25 + up) * K); p, s = without(src + "/kitchen-full.png", src + "/kitchen-empty.png", ex, ey); bare = lens(p, 2.4); os.remove(p); (y0, y1, x0, x1), m = patch(full[s], bare[s], int(K))
