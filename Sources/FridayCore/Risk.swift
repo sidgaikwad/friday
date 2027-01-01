@@ -25,7 +25,7 @@ extension Screen {
         let around = items.filter { $0.kind == .text || $0.kind == .title }.map(\.name)
         if around.contains(where: isPermissionQuestion) { return .never("the Mac is asking for a permission, and only you may answer") }
 
-        let name = Words(item.name)
+        let name = Words(item.name.replacing("&", with: " and "))
         if let risk = RiskyWords.risk(ofPressing: name, isMenu: item.kind == .menuitem) { return .risky(risk) }
         if namesAPrice(item.name) { return .risky(.pay) }
         // "Continue" means nothing by itself, so the words around it decide.
@@ -123,15 +123,15 @@ enum RiskyWords {
                 "buy", "purchase", "pay", "place order", "place your order", "place my order", "order now", "order and pay",
                 "submit order", "complete order", "complete purchase", "checkout now", "check out now", "proceed to checkout", "tip", "subscribe", "start subscription",
                 "start free trial", "start trial", "upgrade now", "upgrade to", "book now", "book and pay", "reserve now", "pre order", "preorder", "donate",
-                "rent now", "send money", "transfer", "make payment", "renew", "top up", "add funds",
-                "acheter", "achetez", "payer", "payez", "commander", "passer la commande", "passer commande", "s abonner", "valider la commande",
-                "comprar", "compra", "pagar", "realizar pedido", "hacer pedido", "tramitar pedido", "suscribirse", "suscribirme",
-                "acquista", "compra ora", "paga", "ordina", "effettua ordine", "invia ordine", "abbonati",
+                "rent now", "send money", "transfer", "make payment", "confirm payment", "renew", "top up", "add funds",
+                "acheter", "achetez", "payer", "payez", "commander", "passer la commande", "passer commande", "s abonner", "valider la commande", "confirmer le paiement", "confirmer la commande",
+                "comprar", "compra", "pagar", "realizar pedido", "hacer pedido", "tramitar pedido", "suscribirse", "suscribirme", "confirmar pago", "confirmar pedido", "confirmar pagamento",
+                "acquista", "compra ora", "paga", "ordina", "effettua ordine", "invia ordine", "abbonati", "conferma pagamento", "conferma acquisto", "conferma ordine",
                 "finalizar compra", "finalizar pedido", "fazer pedido", "assinar", "assine",
                 "koop", "kopen", "betaal", "betalen", "bestellen", "bestelling plaatsen", "abonneren",
             ],
             exactly: ["checkout", "check out", "get", "order", "upgrade", "rent", "obtenir", "obtener", "laden", "ottieni", "obter"],
-            anywhere: ["bestellung aufgeben", "kaufen", "bezahlen", "zahlen", "bestellen", "zahlungspflichtig", "abonnieren", "kostenpflichtig"],
+            anywhere: ["bestellung aufgeben", "kaufen", "bezahlen", "zahlen", "bestellen", "zahlungspflichtig", "abonnieren", "kostenpflichtig", "zahlung bestatigen"],
             parts: ["購入", "買う", "支払", "注文を確定", "注文する", "购买", "購買", "付款", "支付", "下单", "下單", "提交订单", "提交訂單", "结账", "結帳", "结算", "結算", "구매", "결제", "주문하기", "купить", "оплатить", "оформить заказ", "заказать", "खरीद", "भुगतान"]),
         List(
             risk: .delete,
@@ -189,13 +189,16 @@ enum RiskyWords {
         parts: ["再起動", "スリープ", "ロック", "重新启动", "重新開機", "重启", "睡眠", "锁定", "재시동", "잠자기", "잠금", "перезагрузить", "сон", "заблокировать"])
 
     /// Words people put before the real verb.
-    private static let lead = ["yes", "ok", "please", "confirm", "confirm and", "review and", "agree and", "accept and", "continue and", "save and", "continue to"]
+    private static let lead = ["yes", "ok", "please", "confirm", "confirm and", "review and", "agree and", "accept and", "continue and", "save and", "continue to",
+        "si", "oui", "sim", "ja", "confirmar", "confirmar y", "confirmar e", "confirmer", "confirmer et", "conferma", "conferma e", "bevestigen en"]
 
     static func risk(ofPressing name: Words, isMenu: Bool) -> Risk? {
         if isMenu, matches(menus, name) { return .system }
-        var names = [name]
-        for words in lead where name.start(with: words) {
-            names.append(Words(String(name.joined.dropFirst(words.count + 1))))
+        var names = [name], place = 0
+        // "Yes, please delete" has two of them.
+        while place < names.count {
+            for words in lead where names[place].start(with: words) { names.append(Words(String(names[place].joined.dropFirst(words.count + 1)))) }
+            place += 1
         }
         for list in presses where names.contains(where: { matches(list, $0) }) { return list.risk }
         return nil
