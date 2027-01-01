@@ -29,3 +29,8 @@ import Testing
     #expect(Glance.hasCardNumber("4242 4242 4242 4242") && Glance.hasCardNumber("Card: 3782-822463-10005 (Amex)"))
     #expect(!Glance.hasCardNumber("4242 4242 4242 4241") && !Glance.hasCardNumber("+91 98200 12345") && !Glance.hasCardNumber("30 December 2026"))
 }
+
+@Test func aCardNumberIsFoundBesideOtherNumbers() {
+    for line in ["4242 4242 4242 4242 12/28", "4242424242424242 123", "No. 7 4242 4242 4242 4242"] { #expect(Glance.hasCardNumber(line), "\(line)") }
+    #expect(!Glance.hasCardNumber("+91 98200 12345 and 30 12 2026") && !Glance.hasCardNumber("4242 4242 4242 4241"))
+}
