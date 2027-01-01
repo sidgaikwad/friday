@@ -422,7 +422,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         if questions.waitsForWords, let question = model.missing { return hear(question, aloud: false) }
         heardName()
         Task {
-            if let heard = await talk.answer(for: 7) { said(heard) } else { heardNothing() }
+            if let heard = await talk.answer(for: 7), !heard.words.isEmpty { said(heard) } else { heardNothing() }
         }
     }
 
