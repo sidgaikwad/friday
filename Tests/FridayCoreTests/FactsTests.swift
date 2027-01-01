@@ -27,7 +27,7 @@ import Testing
         ("Remember that I left my keys at home", nil),
         ("Remember my wife is called Asha and tell her I'm late", nil),
         ("Remember my wife is called Asha. Open Notes", nil),
-        ("remember my wife", nil),
+        ("remember my wife", .nearly(name: "my wife")),
         ("remember that Paris is Lovely", nil),
         ("Tell Maya my sister is Eve", nil),
         ("my sister is Eve", nil),
@@ -59,6 +59,43 @@ import Testing
         ("", nil),
     ]
     #expect(all.count >= 40)
+    for (said, wish) in all { #expect(Facts.read(said) == wish, "\(said)") }
+}
+
+/// Said or heard a little wrong. Nothing is kept by a guess, and no AI makes small talk of it.
+@Test func whatIsNearlyRightIsSeen() {
+    let all: [(String, Facts.Wish?)] = [
+        ("Remembered that my Chirp handle is quiet otter two", .nearly(name: "my Chirp handle")),
+        ("remember that my chirp handle is quiet underscore otter", .nearly(name: "my chirp handle")),
+        ("Remember my Chirp handle quiet otter", .nearly(name: nil)),
+        ("member that my sister is Maya", .nearly(name: "my sister")),
+        ("I want you to remember that my sister is Maya", .nearly(name: "my sister")),
+        ("Remember this: my sister is Maya", .nearly(name: "my sister")),
+        ("Hey Friday, save that my dentist is Dr. Rao", .nearly(name: "my dentist")),
+        ("can you remember my Chirp handle?", .nearly(name: "my Chirp handle")),
+        ("Do you have a memory?", .nearly(name: nil)),
+        ("I want you to remember my password sunshine", .secret),
+        // What is plain to read is told.
+        ("What did you know about me", .list),
+        ("what all do you remember about me?", .list),
+        ("Do you know anything about me?", .list),
+        ("What do you know about my sister?", .about("my sister")),
+        ("do you remember my sister's name", .about("my sister")),
+        ("What do you know about my password?", .secret),
+        // For the AI, or for Reminders, as before.
+        ("What do you know about Paris?", nil),
+        ("Do you remember Paris?", nil),
+        ("What do you know about my meeting tomorrow?", nil),
+        ("do you know my sister is coming?", nil),
+        ("remember my appointment tomorrow", nil),
+        ("remember my mum's birthday on 9 April", nil),
+        ("I want you to remember to call Mum", nil),
+        ("I remember my first bike", nil),
+        ("save my document", nil),
+        ("remember that my car is on level three", nil),
+        ("make a note that my sister is Maya", nil),
+        ("forget that", nil),
+    ]
     for (said, wish) in all { #expect(Facts.read(said) == wish, "\(said)") }
 }
 

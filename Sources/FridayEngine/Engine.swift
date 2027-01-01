@@ -276,6 +276,14 @@ public struct Engine: Sendable {
                 guard memory == .on else { return .cannot("I kept nothing, because remembering is off. You can turn it on in Privacy") }
                 guard try store.remember(fact) else { return .cannot("I know \(Facts.most) things already, so I kept nothing. Tell me one to forget first") }
                 return .answered("I'll remember: \(Fact.yours(fact.name)) is \(fact.thing)", usedAI: false)
+            case .nearly(let name):
+                guard memory == .on else { return .cannot("I kept nothing, because remembering is off. You can turn it on in Privacy") }
+                let what = name.map { "“remember that \($0) is called …”" } ?? "“remember that my … is …”, such as “remember that my sister is called Maya”"
+                return .cannot("I kept nothing just now. Say: \(what). To hear what I know, ask “what do you know about me?”")
+            case .about(let name):
+                let all = try store.facts().named(name)
+                guard all.isEmpty else { return .answered(all.map { "\(Fact.yours($0.name).capitalizedStart) is \($0.thing)." }.joined(separator: " "), usedAI: false) }
+                return .answered("You haven't told me that. Say: “remember that \(name) is called …”. To hear everything I know, ask “what do you know about me?”", usedAI: false)
             case .list:
                 let all = try store.facts().list
                 guard !all.isEmpty else { return .answered("You haven't told me anything to remember", usedAI: false) }

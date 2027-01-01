@@ -66,7 +66,11 @@ extension Facts {
         case unclear(Fact)
         /// It is a password, a code, a card number or a key, or it could be one.
         case secret
+        /// Nearly "remember that ...", but nothing in it can be kept. `name`: what it was about, if that was plain.
+        case nearly(name: String?)
         case list
+        /// "What do you know about my sister?"
+        case about(String)
         /// `thing`: only if you said it too.
         case forget(name: String, thing: String?)
         case forgetAll
@@ -77,21 +81,65 @@ extension Facts {
         let text = bare(said), words = Words(text).list.joined(separator: " ")
         if lists.contains(words) { return .list }
         if forgetsAll.contains(words) { return .forgetAll }
+        if let wish = asked(text, words) { return wish }
         if let rest = text.firstMatch(of: /(?i)^forget (?:about |that |what (?:I told you|you know|you remember) about )?((?:my|our) .+)$/)?.output.1 {
             if let fact = Self.told(String(rest))?.fact { return .forget(name: fact.name, thing: fact.thing) }
             let name = rest.replacing(/(?i)'s name$/, with: "")
             return isName(String(name)) ? .forget(name: String(name), thing: nil) : nil
         }
-        guard let rest = (text.firstMatch(of: /(?i)^(?:remember|don'?t forget|do not forget|keep in mind)[,:]? (?:that )?(.+)$/)?.output.1).map({ String($0) }) else { return nil }
+        guard let rest = (text.firstMatch(of: /(?i)^(?:remember|don'?t forget|do not forget|keep in mind)[,:]? (?:that )?(.+)$/)?.output.1).map({ String($0) }) else {
+            // Heard a little wrong, or said in another way. Then nothing is kept by a guess.
+            return text.firstMatch(of: nearly).flatMap { near(String($0.output.1)) }
+        }
         // Something to do is a reminder.
         guard rest.firstMatch(of: #/(?i)^(?:to|(?:I|we) (?:have to|need to|must|should|want to)) /#) == nil else { return nil }
         let told = Self.told(rest)
         if isSecret(rest, isTold: told != nil) { return .secret }
-        guard let told, let fact = told.fact else { return nil }
+        guard let told, let fact = told.fact else { return near(rest) }
         if isNumber(fact) || fact.thing.contains(where: { !$0.isLetter && !$0.isNumber && !" '-.,&@_+/".contains($0) }) { return .secret }
         if told.isSure { return .remember(fact) }
-        return fact.thing.split(separator: " ").count <= 2 ? .unclear(fact) : nil
+        return fact.thing.split(separator: " ").count <= 2 ? .unclear(fact) : near(rest)
     }
+
+    // MARK: Nearly right
+
+    nonisolated(unsafe) private static let nearly = #/
+        (?i)^(?:(?:I\ (?:want|need)\ you\ to|I(?:'d|\ would)\ like\ you\ to|you\ (?:should|must|have\ to|need\ to)|try\ to|make\ sure\ (?:you|to)|always|never|do\ you)\ )?
+        (?:remember(?:ed|s|ing)?|re\ member|member|rember|remeber|rimember|don'?t\ forget|do\ not\ forget|forget(?=\ that\ )|keep\ in\ mind|bear\ in\ mind|(?:keep|save|store|learn|memori[sz]e)(?=\ that\ ))[,:]?\ (.+)$
+        /#
+
+    /// Something of yours, and nothing else: no appointment, no second wish. Those go on as before.
+    private static func near(_ text: String) -> Wish? {
+        let rest = text.replacing(/(?i)^(?:(?:that|this|me|what|about|the fact)[,:]? )+/, with: "")
+        guard rest.firstMatch(of: /(?i)^(?:my|our) \S/) != nil else { return nil }
+        let words = rest.split(separator: " ").map(String.init), small = words.map { $0.lowercased().filter { $0.isLetter || $0 == "'" } }
+        guard words.count <= 12, !goesOn(words), !isOnAList(rest), !small.contains(where: { notAThing.contains($0) || $0.hasSuffix("ing") || ["left", "has", "was", "were", "birthday"].contains($0) }) else { return nil }
+        if isSecret(rest, isTold: true) { return .secret }
+        let name = String(rest.prefix(upTo: rest.firstRange(of: /(?i)(?:'s)? (?:is|are|called|named)\b/)?.lowerBound ?? rest.endIndex))
+        // "My handle quiet otter": where the name ends isn't plain.
+        return .nearly(name: isName(name) && (name != rest || words.count <= 3) ? name : nil)
+    }
+
+    /// "What do you know about ...", in any other way you may say it.
+    private static func asked(_ text: String, _ words: String) -> Wish? {
+        if memories.contains(words) { return .nearly(name: nil) }
+        let all = #/
+            (?i)^(?:(?:tell|show|give)\ me\ )?(?:what|everything|all|anything)(?:\ all)?(?:\ that)?(?:\ (?:do|did|have|can))?\ you(?:\ (?:still|already|all|even|have))*
+            \ (?:know|knew|known|no|remember|remembered|have|got|kept|keep|saved|stored)(?:\ (?:so\ far|saved|stored))?\ (?:about|of|on)\ (.+)$
+            /#
+        let some = #/(?i)^do you (?:still )?(?:(?:know|remember|have) (?:anything|something|things?) (?:about|of|on)|remember) (.+)$/#
+        guard let about = text.firstMatch(of: all)?.output.1 ?? text.firstMatch(of: some)?.output.1 else { return nil }
+        let name = about.replacing(/(?i)'s name$/, with: ""), small = Words(String(name)).list
+        if ["me", "myself", "us"].contains(name.lowercased()) { return .list }
+        // "What do you know about Paris?" is for the AI.
+        guard isName(String(name)), !isOnAList(String(name)), !small.contains(where: { notAThing.contains($0) || ["is", "are", "was", "were", "has", "last", "question", "message"].contains($0) }) else { return nil }
+        return isSecret(String(name), isTold: true) ? .secret : .about(String(name))
+    }
+
+    private static let memories: Set = [
+        "do you have a memory", "do you remember things", "do you remember anything", "can you remember things", "can you remember something", "remember things", "remember something", "what can you remember", "what s in your memory", "what is in your memory", "show me your memory",
+        "how do i make you remember something", "how do i make you remember things",
+    ]
 
     private static let lists: Set = [
         "what do you know about me", "what do you remember about me", "what do you remember", "what have you remembered", "what have you remembered about me", "what did i tell you to remember", "what have i told you to remember",

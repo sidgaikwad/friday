@@ -64,6 +64,22 @@ extension Engine {
     #expect(engine.files.isEmpty)
 }
 
+@Test func whatIsNearlyRightGetsHelpAndNoSmallTalk() async {
+    var engine = quiet()
+    defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+    #expect(await engine.says("remember that my chirp handle is quiet underscore otter") == "no: I kept nothing just now. Say: “remember that my chirp handle is called …”. To hear what I know, ask “what do you know about me?”")
+    #expect(await engine.says("Remember my Chirp handle quiet otter").contains("Say: “remember that my … is …”"))
+    #expect(await engine.says("What do you know about my chirp handle?").hasPrefix("You haven't told me that. Say: “remember that my chirp handle is called"))
+    #expect(engine.files.isEmpty)
+    // Said that way, it is kept, and told again.
+    _ = await engine.says("remember that my chirp handle is called quiet underscore otter")
+    #expect(await engine.says("What do you know about my Chirp handle?") == "Your chirp handle is quiet underscore otter.")
+    engine.memory = .closed("not you")
+    for said in ["What do you know about my chirp handle?", "remember my wife"] { #expect(await engine.says(said) == "no: not you") }
+    engine.memory = .off
+    #expect(await engine.says("remember my wife").hasPrefix("no: I kept nothing, because remembering is off"))
+}
+
 @Test func switchedOffNothingNewIsKept() async {
     var engine = quiet()
     defer { try? FileManager.default.removeItem(at: engine.store.folder) }
