@@ -104,6 +104,10 @@ private func read(_ said: String) -> Order { Order.read(said, now: now, calendar
         ("remind me in 2 hours and 15 minutes to leave", .remind("Leave", day(30, 12, 15))), ("remind me to leave in one hour and a half", .remind("Leave", day(30, 11, 30))), ("remind me to leave in two and a half hours", .remind("Leave", day(30, 12, 30))),
         ("remind me to leave in 1.5 hours", .remind("Leave", day(30, 11, 30))), ("remind me in a quarter of an hour to leave", .remind("Leave", day(30, 10, 15))), ("wake me up in 2 and a half hours", .alarm(day(30, 12, 30))),
         ("schedule a meeting with Sam tomorrow at 3 for an hour and a half", .event("Meeting with Sam", day(31, 15), minutes: 90)), ("schedule a meeting with Sam tomorrow at 3 for 1 hour and 15 minutes", .event("Meeting with Sam", day(31, 15), minutes: 75)),
+        ("schedule a meeting with Sam tomorrow at 3 for just 15 minutes", .event("Meeting with Sam", day(31, 15), minutes: 15)), ("schedule a meeting with Sam tomorrow at 3 for at least an hour and a half", .event("Meeting with Sam", day(31, 15), minutes: 90)),
+        ("set a three quarter hour timer", .timer(seconds: 2700)), ("set a timer for three-quarters of an hour", .timer(seconds: 2700)),
+        // The first "in" is when. The other one belongs to what you want to do.
+        ("remind me in a week to check in 2 hours before the flight", .remind("Check in 2 hours before the flight", day(6, 9, month: 1, year: 2027))), ("remind me in 2 hours to book a room in 3 days", .remind("Book a room in 3 days", day(30, 12))),
     ]
     for (said, order) in tests { #expect(read(said) == order, "\(said)") }
 }
