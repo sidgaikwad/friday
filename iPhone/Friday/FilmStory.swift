@@ -51,7 +51,7 @@ import UIKit
         private var said: [String]
         init(_ said: [String]) { self.said = said }
         private var talking: Task<Void, Never>?
-        func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error> {
+        func listen(_ language: String, withSound: Bool, _ span: Span) -> AsyncThrowingStream<Heard, any Error> {
             let (stream, go) = AsyncThrowingStream.makeStream(of: Heard.self)
             let words = said.isEmpty ? [] : said.removeFirst().split(separator: " ")
             talking = Task {
@@ -69,6 +69,7 @@ import UIKit
             return stream
         }
         func stop() { talking?.cancel() }
+        func close() { stop() }
         var isAllowed: Bool { true }
     }
 

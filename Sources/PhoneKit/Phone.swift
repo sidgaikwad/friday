@@ -54,19 +54,34 @@ public struct PhoneTrouble: Error, Equatable, CustomStringConvertible {
     public init(_ why: String) { description = why }
 }
 
-/// `ready`: the microphone is open now.
+/// `ready`: the microphone is open now. `at`: when the sound came in, or the words were known. That can be a while before somebody looks.
 public enum Heard: Equatable, Sendable {
-    case ready, words(String), loud(Double)
+    case ready, words(String, at: ContinuousClock.Instant = .now), loud(Double, at: ContinuousClock.Instant = .now)
     /// For a moment no sound came in, such as when headphones come or go. Something may have been said then.
     case missed
+    /// How loud it was behind the sentence before, while nobody listened.
+    case before(Double)
     /// All of it, once it is over, to tell whose voice it was. Only if it was asked for.
     case sound([Float])
 }
 
+/// How long the microphone is open for one sentence.
+public enum Span: Sendable {
+    /// It closes with the sentence.
+    case sentence
+    /// It stays open for two seconds at most, for a "stop" right behind a yes that sends. What comes in then is kept in memory for the next one.
+    case andBehind
+    /// First what was kept, and then what comes. If that is gone already, it says `missed`.
+    case fromBehind
+}
+
 @MainActor public protocol PhoneEars {
     /// Ends by itself when you stop talking.
-    func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error>
+    func listen(_ language: String, withSound: Bool, _ span: Span) -> AsyncThrowingStream<Heard, any Error>
+    /// What was heard so far counts.
     func stop()
+    /// Nobody waits any more: the microphone closes, and what it kept is gone.
+    func close()
     /// You let it use the microphone before, so nothing pops up.
     var isAllowed: Bool { get }
     /// You said no to the microphone, or to turning speech into text.
@@ -221,6 +236,7 @@ public final class Phone {
     private var whole: String?
     private var work: Task<Void, Never>?
     @ObservationIgnored private var hearing: Task<Void, Never>?
+    @ObservationIgnored private var warming: Task<Void, Never>?
     @ObservationIgnored private var call: LinkGuest.Call?
     @ObservationIgnored private var onMac: (id: Int, turn: UUID, think: Planner.Sent?, go: CheckedContinuation<Void, Never>)?
     @ObservationIgnored private var count = 0
@@ -389,27 +405,32 @@ public final class Phone {
         (isListening, wasStopped) = (true, false)
         if settings.speaks { getVoiceReady() }
         let isYesOrNo = agreeing != nil, looks = (byItself || agreeing != nil || isCalled) && settings.onlyMyVoice
+        let sends = agreeing.map { $0.ask.sends && !$0.byHand } ?? false
+        if looks { getPrintReady() }
         if isYesOrNo { hears(agreeing?.ears == .notYou ? .notYou : .open) } else { show(.listening("")) }
         hearing = Task {
             // Stopped before it began: then the microphone stays closed.
             guard !Task.isCancelled else { return }
             var last = "", isWell = true, sound: [Float] = []
             do {
-                for try await heard in ears.listen(settings.language, withSound: looks) {
+                for try await heard in ears.listen(settings.language, withSound: looks, sends ? .andBehind : .sentence) {
                     switch heard {
                     case .ready: if settings.sounds { mouth.play(.listen) }
-                    case .words(let words): last = words; if !isYesOrNo { show(.listening(words)) }
-                    case .loud(let loud): voice = loud
+                    case .words(let words, _): last = words; if !isYesOrNo { show(.listening(words)) }
+                    case .loud(let loud, _): voice = loud
                     case .sound(let all): sound = all
-                    case .missed: break
+                    case .missed, .before: break
                     }
                 }
             } catch is CancellationError {} catch { tell(Self.plain(error)); (last, isWell) = ("", false) }
+            // Only behind a yes may a "stop" still come.
+            if !Task.isCancelled, WakeWord.answer(in: last) != true { ears.close() }
             var isYours = true
             if looks, !last.isEmpty, !Task.isCancelled { isYours = await isYou(Overheard(last, sound: sound), isAnswer: true) }
             deafUntil = .now
             // Cut off, and by now it may listen again already.
             guard !Task.isCancelled else { return }
+            defer { if agreeing?.ears != .soon { ears.close() } }
             (isListening, voice) = (false, 0)
             hearing = nil
             let said = last.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -504,19 +525,27 @@ public final class Phone {
     /// It sends in two seconds, unless you say "stop" or press ✕.
     private func lastMoment() {
         hears(.soon)
-        isListening = true
+        (isListening, wasStopped) = (true, false)
+        // From right behind the yes on. It begins here, so that whoever cuts it off closes the microphone too.
+        let sound = ears.listen(settings.language, withSound: false, .fromBehind)
         hearing = Task {
-            var last = "", loudAt: Date?, levels: [Double] = [], since: Date?, hasGap = false, hasEnded = false
+            var last = "", saidAt: ContinuousClock.Instant?, loudAt: ContinuousClock.Instant?, since: ContinuousClock.Instant?, newest: ContinuousClock.Instant?
+            // `at` is `nil` for what waited behind the yes.
+            var pieces: [(loud: Double, at: ContinuousClock.Instant?)] = [], hasGap = false, hasEnded = false
             let hear = Task {
                 do {
-                    for try await heard in ears.listen(settings.language, withSound: false) {
+                    for try await heard in sound {
                         switch heard {
-                        case .words(let words):
-                            last = words
+                        case .words(let words, let at):
+                            (last, saidAt) = (words, at)
                             if WakeWord.answer(in: words) == false { agree(false) }
-                        case .loud(let loud):
-                            since = since ?? .now
-                            levels.append(loud)
+                        case .loud(let loud, let at):
+                            (since, newest) = (since ?? at, at)
+                            pieces.append((loud, at))
+                            if loud > 0.15 { loudAt = at }
+                        // It counts as loud or not, but the two seconds are still to come.
+                        case .before(let loud):
+                            pieces.append((loud, nil))
                             if loud > 0.15 { loudAt = .now }
                         case .missed: hasGap = true
                         case .ready, .sound: break
@@ -525,39 +554,39 @@ public final class Phone {
                 } catch {}
                 hasEnded = true
             }
-            defer { hear.cancel() }
-            // The moment begins when the microphone hears: some start late. One more piece of sound proves that it still does.
-            @MainActor func wait(atMost seconds: Double, until isOver: @MainActor () -> Bool) async {
-                let latest = Date.now.addingTimeInterval(seconds)
-                while !Task.isCancelled, !hasEnded, !isOver(), .now < latest { try? await Task.sleep(for: .milliseconds(20)) }
-            }
-            await wait(atMost: moment + 3) { since.map { $0.timeIntervalSinceNow <= -moment } ?? false }
-            let before = levels.count
-            await wait(atMost: 1) { levels.count > before }
+            defer { hear.cancel(); if !Task.isCancelled { ears.close() } }
+            // The moment begins when the microphone hears: some start late. Only a sound made after its end proves that it heard all of it.
+            @MainActor func isOver() -> Bool { if let since, let newest { newest - since >= .seconds(moment) } else { false } }
+            let latest = Date.now.addingTimeInterval(moment + 3)
+            while !Task.isCancelled, !hasEnded, !isOver(), .now < latest { try? await Task.sleep(for: .milliseconds(20)) }
             // Somebody is just saying something. It takes a moment until that is a word.
-            if last.isEmpty, let loudAt, loudAt.timeIntervalSinceNow > -0.7 { try? await Task.sleep(for: .seconds(0.9)) }
-            // Only silence sends. It isn't silent if the microphone is gone, or if something was loud and never became a word.
-            let isSilent = !hasEnded && !hasGap && levels.count > before && !Self.stoodOut(levels)
+            if last.isEmpty, let loudAt, .now - loudAt < .seconds(0.7) { try? await Task.sleep(for: .seconds(0.9)) }
+            let isWhole = !hasEnded && isOver()
             if !last.isEmpty || loudAt != nil, !Task.isCancelled { ears.stop(); await hear.value }
             guard !Task.isCancelled, agreeing?.ears == .soon else { return }
-            if last.isEmpty, isSilent { return agree(true) }
-            // You said something else. Is it still a yes? Better ask again.
-            if let clear = WakeWord.answer(in: last) { return agree(clear) }
-            (isListening, hearing) = (false, nil)
-            hears(.off)
-            askAgain("Please say yes or no.")
+            // Only silence sends: heard to the end, without a hole, and nothing loud that never became a word. Behind a second yes, too.
+            let levels = pieces.map(\.loud), rest = pieces.filter { one in saidAt.map { said in one.at.map { $0 > said } ?? true } ?? true }.map(\.loud)
+            if isWhole, !hasGap, !wasStopped, last.isEmpty || WakeWord.answer(in: last) == true, !Self.stoodOut(rest, in: levels) { return agree(true) }
+            doubt()
         }
     }
 
+    /// Was that still a yes? Better ask again.
+    private func doubt() {
+        cancelListening()
+        hears(.off)
+        askAgain("Please say yes or no.")
+    }
+
     /// Whether something was louder than the room, and longer than a click. A street is loud all the time.
-    static func stoodOut(_ levels: [Double]) -> Bool {
-        let limit = max(0.15, 2 * (levels.sorted().dropFirst(levels.count / 2).first ?? 0))
-        return zip(levels, levels.dropFirst()).contains { min($0, $1) > limit }
+    static func stoodOut(_ some: [Double], in all: [Double]) -> Bool {
+        let limit = max(0.15, 2 * (all.sorted().dropFirst(all.count / 2).first ?? 0))
+        return zip(some, some.dropFirst()).contains { min($0, $1) > limit }
     }
 
     private func cancelListening() {
         hearing?.cancel(); hearing = nil
-        ears.stop()
+        ears.close()
         (isListening, voice) = (false, 0)
     }
 
@@ -665,6 +694,12 @@ public final class Phone {
 
     private func overheard(_ one: Overheard) async {
         if let pupil { self.pupil = nil; return pupil.resume(returning: one.sound) }
+        // Right behind "Hey Friday, send it" these ears may hear the "stop", before the others are open. Anybody may say it, and anything but another yes is doubt.
+        if agreeing?.ears == .soon {
+            let clear = WakeWord.answer(in: one.words)
+            if clear == false { agree(false) } else if clear == nil, one.since > deafUntil { doubt() }
+            return
+        }
         // Without any words it was a noise, or they aren't sure. Then the iPhone may be right.
         other = one.words.isEmpty || WakeWord.isNamed(in: one.words, anywhere: true) ? nil : (one.since, .now)
         // "Hey Friday", a breath, "open WhatsApp": the second half came while it was still getting ready to listen.
@@ -688,6 +723,12 @@ public final class Phone {
         guard request.isEmpty else { return say(request, bySpeech: true) }
         listen()
         called = (one.since, .now.addingTimeInterval(4))
+    }
+
+    /// The first look at a voice takes seconds, and behind a "send it" it has only two.
+    private func getPrintReady() {
+        guard settings.onlyMyVoice, mine != nil, warming == nil else { return }
+        warming = Task { await waker?.ready(); warming = nil }
     }
 
     private func isYou(_ one: Overheard, isAnswer: Bool = false) async -> Bool {
@@ -1604,8 +1645,14 @@ public final class Phone {
     /// What the star says while something goes on: in a list, with the place in it.
     private func busy(_ words: String) -> BarState { line.map { .working("\($0.place): \(words)", proven: $0.over, of: $0.all) } ?? .working(words, proven: 0, of: 1) }
 
-    private func letGo() {
+    /// The question is over, and not by an answer from here. So nobody listens for one any more.
+    private func endQuestion() {
+        if agreeing != nil || missing != nil { cancelListening() }
         (agreeing, missing) = (nil, nil)
+    }
+
+    private func letGo() {
+        endQuestion()
         let one = onMac
         onMac = nil
         one?.go.resume()
@@ -1636,7 +1683,7 @@ public final class Phone {
         case .hello, .plan, .voices, .sound, .said: break
         case .doing(let id, let words) where id == onMac.id:
             // Answered on the Mac itself, or too late.
-            (agreeing, missing) = (nil, nil)
+            endQuestion()
             if macList == nil { show(busy(words)) }
         case .step(let id, let words) where id == onMac.id:
             change(onMac.turn) { $0.steps.append(words) }
@@ -1650,15 +1697,17 @@ public final class Phone {
         case .locked(let id) where id == onMac.id:
             if let think = onMac.think, let call { call.send(.think(id: id, system: think.system, prompt: think.prompt, png: nil)) } else { end(onMac.turn, "Your Mac is locked, so I can't use its apps", .failed); letGo() }
         case .agree(let id, let question, let title, let words, let yes, let byHand) where id == onMac.id:
+            endQuestion()
             let new = hold(question, title, words, yes, byHand)
             show(waiting)
             ask((words.map { yes == "Send" ? "\(title) It says: \($0)" : "\(title) \($0)" } ?? title) + (new.byHand ? " You have to press that one yourself." : ""))
         case .missing(let id, let number, let question) where id == onMac.id:
+            endQuestion()
             (asked, missing) = (number, question)
             show(waiting)
             ask(question)
         case .ended(let id, let words, let went) where id == onMac.id:
-            (agreeing, missing) = (nil, nil)
+            endQuestion()
             if macPlan?.id == id { macPlan = (id, words, went); return letGo() }
             let turn = turns.first { $0.id == onMac.turn }
             end(onMac.turn, went ? words : words.sentence, went ? (turn?.steps.isEmpty != false && turn?.list == nil ? .answered : .done) : .failed)
@@ -1750,6 +1799,7 @@ public final class Phone {
     private func ask(_ words: String) {
         askedAgain = false
         guard bySpeech || agreeing != nil && hearsTyped else { return }
+        getPrintReady()
         Task {
             guard await speak(words) else { return }
             if agreeing?.byHand == false || missing != nil, !isListening { listen(byItself: true) }

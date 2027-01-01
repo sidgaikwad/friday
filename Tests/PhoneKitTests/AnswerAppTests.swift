@@ -15,7 +15,8 @@ import Testing
     func number(of who: String) async -> (name: String, number: String)? { nil }
     func open(_ url: URL) async -> Bool { opened.append(url); return opens }
     var isAllowed: Bool { false }
-    func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error> { AsyncThrowingStream { $0.finish() } }
+    func listen(_ language: String, withSound: Bool, _ span: Span) -> AsyncThrowingStream<Heard, any Error> { AsyncThrowingStream { $0.finish() } }
+    func close() {}
     func stop() {}
     func say(_ words: String, voice: String, speed: Double) async {}
     func hush() {}
