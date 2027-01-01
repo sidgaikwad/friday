@@ -179,3 +179,8 @@ import Testing
     }
     #expect(model.lines.map(\.place) == ["Notes"], "the words are the same, but the app isn't")
 }
+
+@Test @MainActor func anAnswerWithShortLinesIsShownWhole() {
+    let model = after(1, .thinking("what do I need for tea"), .done("Water\nTea leaves\nMilk"))
+    #expect(model.isPage && model.size.height >= 3 * 15, "one line would show only the first")
+}

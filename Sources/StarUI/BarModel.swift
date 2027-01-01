@@ -152,7 +152,7 @@ public final class BarModel {
 
     var light: Light { Light(r: red.value, g: green.value, b: blue.value) }
     /// An end with more to say than one line holds, or a question with a line below it.
-    var isPage: Bool { state.kind == 7 || state.kind >= 5 && Self.measure(state.words) > longest }
+    var isPage: Bool { state.kind == 7 || state.kind >= 5 && (state.words.contains(where: \.isNewline) || Self.measure(state.words) > longest) }
     /// Your turn to speak.
     var isYourTurn: Bool { if case .needing(_, true) = state { true } else { false } }
     static let noteHeight = 17.0
