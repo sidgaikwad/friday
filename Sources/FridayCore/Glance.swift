@@ -10,6 +10,8 @@ public enum Glance {
         guard !has(#" (don t|dont|do not|never|stop|without) "#), !has(#" screen time "#) else { return false }
         // Something to do besides answering is a task.
         guard !has(#" (and|then) (then |please )?(send|message|text|whatsapp|open|save|add|remind|make|create|delete|click|press|submit|post|email) "#) else { return false }
+        // "Remind me to check my website" is about later, and "tell Maya to look at this page" is for Maya.
+        guard !has(#"^ ((hey|ok|okay|please|friday|can|could|would|will|you|just) )*(remind|add|note|text|message|whatsapp|email|mail|send|schedule|tell (?!me )|ask (?!me )|(make|take|write|create|set) (me )?(a|an) (?!look |screenshot ))"#) else { return false }
         let place = #"(screen|window|page|web ?page|website|site|tab|form|input|inputs|field|fields|input field|box|text box|error|popup|dialog)"#
         let this = #"(my|the|this|that|these|current)( current| whole| open| browser)?"#
         return [

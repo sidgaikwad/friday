@@ -29,3 +29,13 @@ import Testing
     #expect(Glance.hasCardNumber("4242 4242 4242 4242") && Glance.hasCardNumber("Card: 3782-822463-10005 (Amex)"))
     #expect(!Glance.hasCardNumber("4242 4242 4242 4241") && !Glance.hasCardNumber("+91 98200 12345") && !Glance.hasCardNumber("30 December 2026"))
 }
+
+/// The looking is what the reminder or the message is about. A picture would go out without a question.
+@Test(arguments: [
+    "Remind me to check my website tomorrow", "Can you remind me to read this page tonight?", "Make a note to look at this page later", "Tell Maya to check my site", "WhatsApp Maya: what do you see here?",
+    "Add check my website to my list",
+]) func aWishAboutLookingIsNoLook(said: String) { #expect(!Glance.asked(said)) }
+
+@Test func tellingYouIsStillALook() {
+    for said in ["Tell me what's on my screen", "Can you tell me what you can see: look at my screen", "Please read this page"] { #expect(Glance.asked(said), "\(said)") }
+}
