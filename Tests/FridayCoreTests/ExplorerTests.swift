@@ -105,7 +105,9 @@ private let addMilk = [
 /// Its attach button has no name until a picture gives it one.
 private final class Iconic: TargetApp {
     var name = "Unnamed button 1", pressed = 0, pictures = 0
-    func look() -> Screen { Screen([Item(.button, name, id: 1), Item(.text, pressed > 0 ? "Attachment" : "Empty")]) }
+    /// What is in its only box, if it has one.
+    var box: Item?
+    func look() -> Screen { Screen([Item(.button, name, id: 1), Item(.text, pressed > 0 ? "Attachment" : "Empty")] + [box].compactMap(\.self)) }
     func open(_ name: String) {}
     func press(_ id: Int) { pressed += 1 }
     func type(_ text: String, into id: Int) {}
@@ -145,4 +147,15 @@ func aNameFromAPictureIsAlwaysAskedAbout(press: String) async {
     var questions = 0
     _ = await Explorer(brain: brain, app: "Blobby", said: "in Blobby attach a file", ownNames: []).run(in: app, agree: { _ in questions += 1; return false })
     #expect(questions == 1 && app.pressed == 0)
+}
+
+/// It may be the arrow that sends them, and one "May I press it?" doesn't say so.
+@Test func aNameFromAPictureIsNotPressedWhileABoxHoldsWords() async {
+    for (box, presses) in [(Item(.field, "Message", value: "I'm late", id: 2), 0), (Item(.field, "Message", value: "", id: 2), 1), (Item(.field, "Search", value: "milk", id: 2), 1)] {
+        let app = Iconic()
+        app.box = box
+        let brain = Seeing(script: Script("cannot \"no button for it\"", "press button \"Attach (from a picture)\"\nsee text \"Attachment\"\ndone \"Attached\""))
+        _ = await Explorer(brain: brain, app: "Blobby", said: "in Blobby attach a file", ownNames: []).run(in: app, agree: { _ in true })
+        #expect(app.pressed == presses, "\(box)")
+    }
 }
