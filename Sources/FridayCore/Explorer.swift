@@ -110,10 +110,20 @@ public struct Explorer: Sendable {
                     case .plan(let read): plan = read
                     }
                     try mustProve(plan)
-                    if let guess = plan.lines.lazy.compactMap({ line -> String? in
-                        if case .press(let target) = line.step, target.name.hasSuffix(Helper.mark) { return target.name }
-                        return nil
-                    }).first {
+                    var guesses: [String] = [], written = screen.holdsWords
+                    for line in plan.lines {
+                        // Found whatever its capitals, like every name.
+                        switch line.step {
+                        case .type(let field, let text): if !text.isEmpty, !RiskyWords.isSearch(Words(field)) { written = true }
+                        case .press(let target), .maybePress(let target):
+                            guard folded(target.name).hasSuffix(Helper.mark) else { break }
+                            // Sending is never allowed here, so a yes couldn't help.
+                            if written { return .stopped("a button there has no name, and it may send what is written in a box. Please press it yourself") }
+                            if !guesses.contains(target.name) { guesses.append(target.name) }
+                        default: break
+                        }
+                    }
+                    for guess in guesses {
                         let name = String(guess.dropLast(Helper.mark.count))
                         guard await agree(Question(risk: nil, description: "A button in \(app) has no name. From a picture it looks like \(quoted(name)). May I press it?")) else {
                             return .stopped("I left that button alone")

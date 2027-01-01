@@ -336,11 +336,12 @@ public enum Order: Equatable, Sendable {
         return .several(things.map { .remind($0.sentence, nil) })
     }
 
+    /// No app may switch these, only show you the page.
+    private static let pages: [(String, SettingsPage)] = [("wi-?fi", .wifi), ("bluetooth", .bluetooth), ("(?:mobile|cellular) data|airplane mode|flight mode|hotspot", .mobile), ("do not disturb|dnd|focus(?: mode)?", .focus), ("brightness|dark mode|light mode|display", .display), ("low power mode|battery saver|battery", .battery), ("sounds?|ringtone|silent mode", .sounds)]
+
     private static func readSmall(_ text: String, _ said: String, _ now: Date, _ calendar: Calendar) -> Order? {
         let plain = text.trimmingCharacters(in: CharacterSet(charactersIn: " .!"))
         if let found = plain.first(#"^(?:turn|switch|put) (on|off) (?:the |my )?(?:flash ?light|torch|light)$|^(?:turn|switch|put) (?:the |my )?(?:flash ?light|torch|light) (on|off)$|^(?:flash ?light|torch) (on|off)$"#) { return .light(found.parts.dropFirst().contains { $0?.lowercased() == "on" }) }
-        // No app may switch these, only show you the page.
-        let pages: [(String, SettingsPage)] = [("wi-?fi", .wifi), ("bluetooth", .bluetooth), ("(?:mobile|cellular) data|airplane mode|flight mode|hotspot", .mobile), ("do not disturb|dnd|focus(?: mode)?", .focus), ("brightness|dark mode|light mode|display", .display), ("low power mode|battery saver|battery", .battery), ("sounds?|ringtone|silent mode", .sounds)]
         for (names, page) in pages where plain.first("^(?:turn|switch|put|set|open|show|go to|connect|disconnect|enable|disable|increase|lower|raise|change)\\b.*\\b(?:\(names))\\b(?: (?:on|off|settings?|page|up|down|to .+))*$") != nil && plain.first(#"\b(timer|alarm|remind|message|text)\b"#) == nil { return .settings(page) }
         if plain.first(#"\bvolume\b"#) != nil, plain.first(#"^(turn|set|raise|lower|increase|decrease|make|volume|mute)\b"#) != nil { return .no("An iPhone lets no app change the volume. The buttons on its side do that") }
         if plain.first(#"^(read|check|show)(?: me)? (?:my |the )?(?:new |last |latest |unread )?(messages?|whatsapps?|whatsapp messages?|emails?|mails?|notifications?)$"#) != nil { return .no("An iPhone lets no app read your messages. Say \u{201C}open WhatsApp\u{201D} or \u{201C}open Mail\u{201D}, and I'll take you there") }
@@ -425,8 +426,10 @@ public enum Order: Equatable, Sendable {
     static func opening(_ said: String) -> String {
         var text = said.trimmingCharacters(in: .whitespacesAndNewlines)
         while let found = text.first(#"^(hey|hi|hello|ok|okay|friday|please|now|can you|could you|would you|will you|i want you to|i need you to|just)\b[ ,.!]*"#), !found.range.isEmpty { text.removeSubrange(found.range) }
-        // Not the words you want to send: "text Mum saying thank you".
-        while let found = text.first(#"(?<!saying|says|that|:)[ ,]+(please|friday|thanks|thank you)[.!?]*$"#) { text.removeSubrange(found.range) }
+        // Not the words you want to send: "text Mum saying thank you". And not the day: "on Friday", but "turn the light on Friday" is the name.
+        let names = pages.map(\.0).joined(separator: "|"), switches = text.first("^(?:turn|switch|put) (?:the |my )?(?:\(names))\\b") == nil ? "" : pages.map { "\\b(?:\($0.0)) |" }.joined()
+        let name = #"(?<!\b(?:(?<!\#(switches)light |torch |it )on|to|by|this|next|last|coming|until|till|for|every|before|after|from|and|or|of) )friday"#
+        while let found = text.first(#"(?<!saying|says|that|:)[ ,]+(please|\#(name)|thanks|thank you)[.!?]*$"#) { text.removeSubrange(found.range) }
         return text
     }
 
@@ -451,10 +454,17 @@ public enum Order: Equatable, Sendable {
             if let when = When.read(text, now: now, calendar: calendar), when.hasTime { return .alarm(when.date) }
             return .missing("At what time?", whole: text + " at ")
         }
-        guard !clock.isSure, clock.hour < 12, text.first(#"\b(tonight|afternoon|evening|night)\b"#) == nil else { return When.read(text, now: now, calendar: calendar).map { .alarm($0.date) } }
-        let isTomorrow = text.first(#"\btomorrow\b"#) != nil
-        guard var date = calendar.date(bySettingHour: clock.hour, minute: clock.minute, second: 0, of: now) else { return nil }
-        if date <= now || isTomorrow { date = calendar.date(byAdding: .day, value: 1, to: date)! }
+        guard clock.hour < 12, text.first(#"\b(tonight|afternoon|evening|night)\b"#) == nil else { return When.read(text, now: now, calendar: calendar).map { .alarm($0.date) } }
+        // "On Monday at 7": the day is in what is left without the time.
+        func at(_ day: Date) -> Date? { calendar.date(bySettingHour: clock.hour, minute: clock.minute, second: 0, of: day) }
+        // "Morning" has a time of its own, and it may be over already.
+        plain = plain.replacingOccurrences(of: #"\b(?:in the |this )?morning\b"#, with: " ", options: [.regularExpression, .caseInsensitive])
+        var day = When.read(plain, now: now, calendar: calendar)?.date ?? now
+        // "On Monday at 7", said on a Monday at 1 in the morning, is today.
+        let today = When.days[calendar.component(.weekday, from: now) - 1]
+        if plain.first("(?<!next )\\b\(today)\\b") != nil, let date = at(now), date > now { day = now }
+        guard var date = at(day) else { return nil }
+        if date <= now { date = calendar.date(byAdding: .day, value: 1, to: date)! }
         return .alarm(date)
     }
 
@@ -487,7 +497,7 @@ public enum Order: Equatable, Sendable {
             guard let found = text.first(pattern) else { continue }
             var words = found.parts.dropFirst().compactMap { $0 }.joined(separator: " ")
             var minutes = 60
-            if let long = words.first(#"\bfor (.+?(?:hours?|hrs?|minutes?|mins?|hour and a half))\b"#), let seconds = When.length(long.parts[1] ?? "") {
+            if let long = words.first(#"\bfor (?:(?:just|only|exactly|roughly|approximately|about|around|like|maybe|almost|nearly|at least|at most|up to|another|the next|a total of) )*\#(When.span)"#), let seconds = When.length(long.parts[0] ?? "") {
                 minutes = max(5, seconds / 60)
                 words.replaceSubrange(long.range, with: " ")
             }
