@@ -203,7 +203,7 @@ More in [Safety](docs/safety.md) and [What leaves your Mac](docs/privacy.md).
 ./release           # make dist/Friday-macOS.dmg
 ```
 
-All Swift, one program, about 15,600 lines. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
+All Swift, about 28,000 lines: the Mac app, the iPhone app and the tools to try them. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
 
 ## What comes next
 
