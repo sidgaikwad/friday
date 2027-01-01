@@ -202,6 +202,16 @@ private func calm(_ answer: String? = nil, _ shown: Shown = Shown()) -> Engine.Y
     #expect(await engine.use("tell my sister hi", with: calm("Ana")).words == "tell Ana hi")
 }
 
+/// It knows that there is a memory and how you use it, and nothing of what is in it.
+@Test func theAIIsToldOfTheMemoryAndNothingOfIt() async throws {
+    let engine = try knowing(mine, Parrot("Hm."))
+    defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+    _ = await engine.perform("why is the sky blue", stop: StopSignal(), with: calm())
+    let sent = try String(contentsOf: engine.store.lastSent, encoding: .utf8)
+    #expect(sent.contains("remember that my ... is ...") && sent.contains("what do you know about me?") && sent.contains("never say that you remember"))
+    for (name, thing) in mine { #expect(!sent.contains(name) && !sent.contains(thing), "\(name)") }
+}
+
 /// Neither your words nor the real name may make a page, a search or a message to Claude Code of it.
 @Test func aPageOrASearchGetsNoFact() async throws {
     let engine = try knowing([("my usual page", "github.com"), ("my usual song", "Blue on YouTube"), ("my favourite helper", "Claude Code"), ("my usual question", "what is on my screen")], Parrot(""))

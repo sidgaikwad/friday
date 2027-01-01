@@ -48,6 +48,15 @@ public struct Facts: Codable, Equatable, Sendable {
     private static func same(_ a: Fact, _ b: Fact) -> Bool { sameName(a.name, b.name) && sameName(a.thing, b.thing) }
 }
 
+// MARK: What the AI is told of it
+
+extension Facts {
+    /// How you use it, and nothing of what is in it.
+    public static let toldToTheAI = """
+        Friday has a memory of its own, and you have none. A plain program keeps what the user says with the words "remember that my ... is ...", and tells it to them when they ask "what do you know about me?". You never see what is in it. So never say that you remember, know, noted or have kept something about the user, nor that you will, and never say that Friday can't remember things. If they want something about them remembered, or ask what is remembered, say that nothing was kept just now, and tell them which of those words to say.
+        """
+}
+
 // MARK: Reading what you said
 
 extension Facts {
