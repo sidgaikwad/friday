@@ -116,10 +116,10 @@ public final class Hands: PhoneHands {
         return title.map { title in all.filter { Self.fits($0.title, title) } } ?? all
     }
 
-    /// Every word you said is in its name.
-    private static func fits(_ name: String?, _ said: String) -> Bool {
-        let name = (name ?? "").lowercased(), words = said.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { !["the", "my", "with", "a", "to", "about"].contains($0) }
-        return !words.isEmpty && words.allSatisfy { name.contains($0) }
+    /// Every word you said begins a word of its name. In the middle of one, "art" would take your party away.
+    static func fits(_ name: String?, _ said: String) -> Bool {
+        let all = [name ?? "", said].map { $0.lowercased().split { !$0.isLetter && !$0.isNumber } }, words = all[1].filter { !["the", "my", "with", "a", "to", "about", "s"].contains($0) }
+        return !words.isEmpty && words.allSatisfy { word in all[0].contains { $0.hasPrefix(word) } }
     }
 
     /// More than one could be meant: then you say which, not Friday.

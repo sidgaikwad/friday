@@ -22,3 +22,8 @@ import Testing
     #expect(PhoneVoices.read("supertonic:F1")?.voice == "F1" && PhoneVoices.read("kokoro:af_heart")?.model == .kokoro)
     #expect(PhoneVoices.read("") == nil && PhoneVoices.read("com.apple.voice.compact.en-IN.Rishi") == nil && PhoneVoices.read("phonon:nobody") == nil)
 }
+
+@Test @MainActor func aNameFitsByWholeWords() {
+    #expect(!Hands.fits("Party", "the art") && !Hands.fits("Annual review", "Al"))
+    #expect(Hands.fits("Lunch with Sam", "lunch with Sam") && Hands.fits("Dentists", "my dentist") && Hands.fits("Moms birthday", "Mom's birthday"))
+}
