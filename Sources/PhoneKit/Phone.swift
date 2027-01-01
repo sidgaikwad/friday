@@ -692,10 +692,10 @@ public final class Phone {
 
     private func overheard(_ one: Overheard) async {
         if let pupil { self.pupil = nil; return pupil.resume(returning: one.sound) }
-        // Right behind "Hey Friday, send it" these ears may hear the "stop", before the others are open. Anybody may say it.
+        // Right behind "Hey Friday, send it" these ears may hear the "stop", before the others are open. Anybody may say it, and anything but another yes is doubt.
         if agreeing?.ears == .soon {
             let clear = WakeWord.answer(in: one.words)
-            if clear == false { agree(false) }
+            if clear == false { agree(false) } else if clear == nil, one.since > deafUntil { doubt() }
             return
         }
         // Without any words it was a noise, or they aren't sure. Then the iPhone may be right.

@@ -1041,8 +1041,8 @@ extension Stage {
     }
 }
 
-/// "Hey Friday, send it", and then "stop", before its other ears are open.
-@Test(.timeLimit(.minutes(1)), arguments: [("Stop", false), ("Send it", true)] as [(String, Bool?)]) @MainActor func whatComesBehindHeyFridaySendItCounts(said: String, answer: Bool?) async throws {
+/// "Hey Friday, send it", and then "stop", before its other ears are open. Anything but another yes is doubt.
+@Test(.timeLimit(.minutes(1)), arguments: [("Stop", false), ("Hold on", nil), ("", nil), ("Send it", true)] as [(String, Bool?)]) @MainActor func whatComesBehindHeyFridaySendItCounts(said: String, answer: Bool?) async throws {
     try await answers(["Maybe", "Maybe"]) { one, mac in
         await one.until { one.ears.listened == 2 && !one.phone.isListening }
         (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
