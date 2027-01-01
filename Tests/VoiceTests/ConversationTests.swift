@@ -29,7 +29,7 @@ private struct Hears: Ears {
 
 /// A microphone that works, in a silent room.
 @MainActor private func silence(_ talk: Conversation) async throws {
-    for _ in 0..<40 { talk.listenedAt = .now; try await Task.sleep(for: .milliseconds(50)) }
+    for _ in 0..<40 { talk.listened = (talk.listened.seconds + 0.05, .now); try await Task.sleep(for: .milliseconds(50)) }
 }
 
 @Test @MainActor func silenceSends() async {
@@ -40,6 +40,21 @@ private struct Hears: Ears {
 @Test @MainActor func aMicrophoneThatGoesAwaySendsNothing() async {
     #expect(await sends { _ in } == nil)
     #expect(await sends { talk in talk.reopen(); try await silence(talk) } == nil)
+}
+
+/// Headphones may need a second until they hear. A "stop" has its whole time from then on.
+@Test @MainActor func theMomentBeginsWhenTheMicrophoneHears() async {
+    #expect(await sends(hearing: "Stop") { talk in
+        try await Task.sleep(for: .seconds(1))
+        talk.listened = (0.2, .now)
+        try await Task.sleep(for: .seconds(0.2))
+        talk.finishWait([0])
+    } == false)
+}
+
+/// Somebody was talking when the microphone went away: the end of that never comes, and the wait ends all the same.
+@Test(.timeLimit(.minutes(1))) @MainActor func aSentenceWithoutAnEndIsNotWaitedForForEver() async {
+    #expect(await sends { talk in talk.isHearing = true; talk.listened = (1, .now) } == nil)
 }
 
 @Test @MainActor func aWaitThatTheKeyEndsIsNotSilence() async {
