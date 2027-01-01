@@ -71,13 +71,14 @@ public struct Settings: Codable, Equatable, Sendable {
 
     public init() {}
 
-    /// A file from an older version lacks what is new, so that keeps its usual value.
+    /// A file from an older version lacks what is new, so that keeps its usual value. So does a choice that can't be read, such as one from a newer version.
     public static func read(_ data: Data) -> Settings {
         guard let usual = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(Settings())) as? [String: Any],
-            let yours = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let both = try? JSONSerialization.data(withJSONObject: usual.merging(yours) { $1 })
+            let yours = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return Settings() }
-        guard var settings = try? JSONDecoder().decode(Settings.self, from: both) else { return Settings() }
+        func settings(_ all: [String: Any]) -> Settings? { (try? JSONSerialization.data(withJSONObject: all)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } }
+        let readable = yours.filter { name, value in settings(usual.merging([name: value]) { $1 }) != nil }
+        guard var settings = settings(usual.merging(readable) { $1 }) else { return Settings() }
         // Nobody chose the old usual key, and it opens Raycast.
         if yours["ignoreBelow"] == nil, settings.talkKey == .oldTalk { settings.talkKey = .usualTalk }
         // Until 30 December 2026 there was only snow.
