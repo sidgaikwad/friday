@@ -136,3 +136,13 @@ private struct Seeing: Brain {
         if case .done = result { #expect(yes) } else { #expect(!yes, "\(result)") }
     }
 }
+
+/// However the AI writes the press, and for each such button.
+@Test(arguments: ["maybe press button \"Attach (from a picture)\"", "press button \"attach (From a picture)\""])
+func aNameFromAPictureIsAlwaysAskedAbout(press: String) async {
+    let app = Iconic()
+    let brain = Seeing(script: Script("cannot \"no button for it\"", "\(press)\nsee text \"Attachment\"\ndone \"Attached\""))
+    var questions = 0
+    _ = await Explorer(brain: brain, app: "Blobby", said: "in Blobby attach a file", ownNames: []).run(in: app, agree: { _ in questions += 1; return false })
+    #expect(questions == 1 && app.pressed == 0)
+}
