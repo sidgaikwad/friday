@@ -62,3 +62,10 @@ func aDeadButtonNeverGivesAnAnswer(button: String) async throws {
         #expect(AppGuide.meant(by: words).app == "Chat", "\(words)")
     }
 }
+
+@Test func oneNumberIsNoSum() {
+    for words in ["add 2 eggs to my shopping list", "set the volume to 50%", "set brightness to fifty five percent", "add this one to my favourites", "play it 3 times", "add 2 eggs and 3 apples to my list"] {
+        #expect(AppGuide.meant(by: words).app != "Calculator", "\(words)")
+    }
+    for words in ["add 5 and 7", "5+3", "what is twenty percent of two hundred", "add up 10, 20 and 30", "2.5 times 4", "add two to five", "100 divided by four"] { #expect(AppGuide.meant(by: words).app == "Calculator", "\(words)") }
+}
