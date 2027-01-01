@@ -170,3 +170,8 @@ import Testing
     #expect(Ask("Pay?", yes: "Pay").hint == nil, "it doesn't listen, so it doesn't say that it does")
     #expect(Ask("Send to Maya?", yes: "Send", sends: true, ears: .soon).line == "Sending")
 }
+
+@Test @MainActor func anAnswerWithShortLinesIsShownWhole() {
+    let model = after(1, .thinking("what do I need for tea"), .done("Water\nTea leaves\nMilk"))
+    #expect(model.isPage && model.size.height >= 3 * 15, "one line would show only the first")
+}
