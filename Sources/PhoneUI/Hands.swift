@@ -79,12 +79,15 @@ public final class Hands: PhoneHands {
         (new.title, new.startDate, new.endDate, new.calendar) = (title, date, date.addingTimeInterval(Double(minutes) * 60), calendar)
         let days = Order.days(from: date, minutes: minutes)
         if days != nil { (new.isAllDay, new.endDate) = (true, date.addingTimeInterval(Double(minutes) * 60 - 3600)) }
-        let clash = days != nil ? nil : events.events(matching: events.predicateForEvents(withStart: new.startDate, end: new.endDate, calendars: nil)).first { !$0.isAllDay }
+        let clash = days != nil ? nil : events.events(matching: events.predicateForEvents(withStart: new.startDate, end: new.endDate, calendars: nil)).first { !$0.isAllDay && Self.meet((new.startDate, new.endDate), ($0.startDate, $0.endDate)) }
         try events.save(new, span: .thisEvent, commit: true)
         guard let id = new.eventIdentifier, events.event(withIdentifier: id) != nil else { throw PhoneTrouble("The calendar didn't keep it") }
         let words = "\(title) is in your calendar \(days.map { Said.days(date, $0) } ?? Said.when(date))" + (clash.map { ". \($0.title ?? "Something else") is at the same time" } ?? "")
         return Did(words) { [events] in if let old = events.event(withIdentifier: id) { try? events.remove(old, span: .thisEvent, commit: true) } }
     }
+
+    /// The calendar also gives what only touches: one thing ends at 9, the next begins then.
+    static func meet(_ one: (start: Date, end: Date), _ other: (start: Date, end: Date)) -> Bool { one.start < other.end && other.start < one.end }
 
     public func agenda(_ day: Order.Day) async throws -> String {
         guard (try? await events.requestFullAccessToEvents()) == true else { throw PhoneTrouble(refused("Calendars")) }
