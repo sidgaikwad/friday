@@ -60,6 +60,18 @@ private struct Hears: Ears {
     #expect(await talk.answer(for: 5)?.words == "Stop")
 }
 
+/// You answer, and at once the page that learns your voice listens. After that nobody needs the microphone.
+@Test(.timeLimit(.minutes(1))) @MainActor func theMicrophoneNeverStaysOpenForNobody() async throws {
+    let talk = Conversation(volume: 0, room: NoMicrophone())
+    talk.ears = Hears(words: "Yes")
+    Task { try await Task.sleep(for: .seconds(0.1)); talk.finishWait([0]) }
+    #expect(await talk.answer(for: 5)?.words == "Yes" && talk.stays)
+    Task { try await Task.sleep(for: .seconds(1)); talk.behind = [0]; talk.stopListening() }
+    #expect(await talk.sound(for: 5) == nil)
+    for _ in 0..<50 where talk.stays { try await Task.sleep(for: .milliseconds(100)) }
+    #expect(!talk.stays && talk.behind == nil)
+}
+
 /// Somebody was talking when the microphone went away: the end of that never comes, and the wait ends all the same.
 @Test(.timeLimit(.minutes(1))) @MainActor func aSentenceWithoutAnEndIsNotWaitedForForEver() async {
     #expect(await sends { talk in talk.isHearing = true; talk.listened = (1, .now) } == nil)
