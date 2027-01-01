@@ -89,10 +89,11 @@ extension Errand {
         // "In Reminders, add milk" only says where.
         for place in parts.indices.dropLast().reversed() {
             let words = Words(parts[place]).list
-            guard words.count <= 5, ["in", "on", "with", "using"].contains(words.first), app(parts[place]) != nil else { continue }
+            guard ["in", "on", "with", "using"].contains(words.first), let name = app(parts[place]), !Errands.dependsOnToday(parts[place]),
+                words.dropFirst().filter({ !["the", "my", "app"].contains($0) }) == Words(name).list
+            else { continue }
             parts[place] += " " + parts.remove(at: place + 1)
         }
-        parts.removeAll { Words($0).list.allSatisfy(["please", "hey", "friday", "ok", "okay"].contains) }
         guard parts.count > 1 else { return false }
         let apps = parts.map(app)
         if Set(apps.compactMap(\.self)).count > 1 { return true }
