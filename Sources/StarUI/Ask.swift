@@ -57,12 +57,15 @@ public struct Ask: Codable, Hashable, Sendable {
 /// Where everything in the question's pill goes. The buttons stand beside the words, or below them if there is much to read.
 @MainActor struct AskPlan {
     static let widest = 400.0, start = 38.0, button = 28.0, gap = 6.0, end = 9.0, bars = 19.0
-    static let small = 11.5, line = 14.5, mostLines = 8
+    static let small = 11.5, line = 14.5, mostLines = 8, titleLine = 16.0, highest = 200.0
     /// The message is quiet, and what you can do is lit.
     var texts: [(words: String, isHint: Bool, height: Double)] = []
     var width = 0.0, height = 0.0, starY = 0.0
     /// How far the title stands above the star.
     var lift = 0.0
+    /// A long question takes more than one line.
+    var titleLines = 1
+    var titleMore: Double { Double(titleLines - 1) * Self.titleLine }
     var textWidth = 0.0
     var isRow = true
     /// What you can say stands beside the buttons, if those are below the words.
@@ -95,6 +98,11 @@ public struct Ask: Codable, Hashable, Sendable {
             width = Self.start + textWidth + 16
             height = 13 + high + 9 + Self.button + Self.end
             starY = 21
+            if title > textWidth {
+                let wanted = Int(BarModel.high(ask.line, size: BarModel.textSize, width: textWidth - tile) / Self.line)
+                titleLines = max(1, min(wanted, 1 + Int((Self.highest - height) / Self.titleLine)))
+                height += titleMore
+            }
         }
     }
 
