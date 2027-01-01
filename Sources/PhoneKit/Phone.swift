@@ -489,10 +489,11 @@ public final class Phone {
         hears(.soon)
         isListening = true
         hearing = Task {
-            var last = "", loudAt = Date.distantPast
+            var last = "", loudAt: Date?, heardAt = Date.distantPast, hasEnded = false
             let hear = Task {
                 do {
                     for try await heard in ears.listen(settings.language, withSound: false) {
+                        heardAt = .now
                         switch heard {
                         case .words(let words):
                             last = words
@@ -502,14 +503,17 @@ public final class Phone {
                         }
                     }
                 } catch {}
+                hasEnded = true
             }
             defer { hear.cancel() }
             try? await Task.sleep(for: .seconds(moment))
             // Somebody is just saying something. It takes a moment until that is a word.
-            if last.isEmpty, loudAt.timeIntervalSinceNow > -0.7 { try? await Task.sleep(for: .seconds(0.9)) }
-            if !last.isEmpty, !Task.isCancelled { ears.stop(); await hear.value }
+            if last.isEmpty, let loudAt, loudAt.timeIntervalSinceNow > -0.7 { try? await Task.sleep(for: .seconds(0.9)) }
+            // Only silence sends. It isn't silent if the microphone is gone, or if something was loud and never became a word.
+            let isSilent = !hasEnded && heardAt.timeIntervalSinceNow > -1 && loudAt == nil
+            if !last.isEmpty || loudAt != nil, !Task.isCancelled { ears.stop(); await hear.value }
             guard !Task.isCancelled, agreeing?.ears == .soon else { return }
-            if last.isEmpty { return agree(true) }
+            if last.isEmpty, isSilent { return agree(true) }
             // You said something else. Is it still a yes? Better ask again.
             if let clear = WakeWord.answer(in: last) { return agree(clear) }
             (isListening, hearing) = (false, nil)

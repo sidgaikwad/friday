@@ -26,10 +26,12 @@ import Testing
 }
 @MainActor private final class FakeEars: PhoneEars {
     var says: [String] = [], waits = false
+    /// What it hears while nobody says anything. `nil`: it ends at once.
+    var quiet: [Heard]?
     private var open: AsyncThrowingStream<Heard, any Error>.Continuation?
     private(set) var listened = 0
     var isAllowed = false, isRefused = false
-    func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error> { listened += 1; return AsyncThrowingStream { go in open = go; if waits { return }; if !says.isEmpty { go.yield(.words(says.removeFirst())) }; go.finish() } }
+    func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error> { listened += 1; return AsyncThrowingStream { go in open = go; if waits { return }; if says.isEmpty, let quiet { for one in quiet { go.yield(one) }; return }; if !says.isEmpty { go.yield(.words(says.removeFirst())) }; go.finish() } }
     func stop() { open?.finish() }
 }
 @MainActor private final class FakeMouth: PhoneMouth {
@@ -800,13 +802,13 @@ private let trip = """
 }
 
 /// `says`: what is heard, one after another. `spoken`: whether the wish was spoken, too.
-@MainActor private func answers(_ says: [String], spoken: Bool = true, isMine: Bool = true, onlyMe: Bool = false, yes: String = "Send", byHand: Bool? = false, _ then: (Stage, AskingMac) async -> Void) async throws {
+@MainActor private func answers(_ says: [String], spoken: Bool = true, isMine: Bool = true, onlyMe: Bool = false, yes: String = "Send", byHand: Bool? = false, quiet: [Heard]? = [.ready], _ then: (Stage, AskingMac) async -> Void) async throws {
     let pairing = Pairing(mac: "Mac"), mac = try await AskingMac(pairing) { .agree(id: $0, question: 4, title: yes == "Send" ? "Send to Sam?" : "May I delete?", message: "Hi", yes: yes, byHand: byHand) }
     defer { mac.host.close() }
     let one = Stage(voice: true)
     (one.phone.macPort, one.phone.moment, one.phone.settings.onlyMyVoice, one.waker.isMine, one.ears.isAllowed) = (mac.host.port, 0.15, onlyMe, isMine, true)
     try one.phone.pair(pairing.code)
-    one.ears.says = says
+    (one.ears.says, one.ears.quiet) = (says, quiet)
     one.phone.say("on my Mac, WhatsApp Sam hi", bySpeech: spoken)
     // A quick answer may be there before anybody looks.
     await one.until { one.phone.agreeing != nil || mac.answer != nil }
@@ -828,6 +830,14 @@ private let trip = """
 
 @Test(.timeLimit(.minutes(1))) @MainActor func stopStillStopsIt() async throws {
     try await answers(["Send", "Stop"]) { one, mac in await one.until { mac.answer == false } }
+}
+
+/// A cough may have been a "stop", and without a microphone nobody could say one.
+@Test(.timeLimit(.minutes(1)), arguments: [[.ready, .loud(0.5)], [], nil] as [[Heard]?]) @MainActor func onlySilenceSendsFromTheIPhone(quiet: [Heard]?) async throws {
+    try await answers(["Send"], quiet: quiet) { one, mac in
+        await one.until { mac.answer != nil || one.mouth.said.count >= 2 }
+        #expect(mac.answer == nil && one.phone.agreeing != nil && one.mouth.said.last?.hasPrefix("Please say yes or no.") == true)
+    }
 }
 
 @Test(.timeLimit(.minutes(1))) @MainActor func anotherVoiceCantSendFromTheIPhone() async throws {
