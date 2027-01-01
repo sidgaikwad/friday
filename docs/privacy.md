@@ -25,7 +25,7 @@ What each company keeps, and for how long, is in its own terms.
 |---|---|---|
 | Reminders, events, timers, alarms | nobody else; Apple's own apps keep them | |
 | A question, with Apple's AI | nobody. It runs on the iPhone | |
-| A question about news, prices or scores, such as "who won yesterday", with Apple's AI, your own key or the Claude app. And "search for..." | Google, in your browser. No AI here can look it up | Your words, as if you had typed them there |
+| A question about news, prices or scores, such as "who won yesterday", with Apple's AI or your own key. And "search for..." | Google, in your browser. No AI here can look it up | Your words, as if you had typed them there |
 | A question or photo, with your own key | that company | Your words, the date, what you two said just before, and the photo |
 | A question, when the Claude app answers | Apple's Shortcuts on the iPhone, then that app, so Anthropic | Your words, the date and what you two said just before. Of a photo, only its words. That app may keep it as a chat |
 | "On my Mac..." or "Your Mac" answers | your Mac, over an encrypted line with no server in between | Your words, or the photo. From there, the first table counts |
