@@ -59,11 +59,10 @@ struct When: Equatable {
         } else if let parts = take(#"\b(?:on )?(?:the )?(\d{1,2})(?:st|nd|rd|th)?(?: of)? (\#(months.joined(separator: "|")))\b"#) { day = date(parts[1], parts[2], now, calendar) }
         else if let parts = take(#"\b(?:on )?(\#(months.joined(separator: "|"))) (?:the )?(\d{1,2})(?:st|nd|rd|th)?\b"#) { day = date(parts[2], parts[1], now, calendar) }
 
-        if part == nil, let parts = take(#"\bin the (morning|afternoon|evening)\b"#) { part = parts[1] }
         part = part?.lowercased()
         let clock = time(&text)
-        guard day != nil || clock != nil || part != nil else { return nil }
         if part == nil, let parts = take(#"\bin the (morning|afternoon|evening)\b"#) { part = parts[1]?.lowercased() }
+        guard day != nil || clock != nil || part != nil else { return nil }
 
         guard let clock else {
             // "Tomorrow evening" has a time that is good enough.
@@ -115,6 +114,11 @@ struct When: Equatable {
             guard minute < 60 else { return nil }
             hour = hour % 12 + (parts[3]?.lowercased().hasPrefix("p") == true ? 12 : 0)
             return (hour, minute, true)
+        }
+        if let parts = take(#"\b(?:(?:at|by|for|from) \#(hours)|(?:at |by |for |from )?(\d{1,2}):(\d{2}))(?: o'?clock)? (?:in the (morning|afternoon|evening)|at night)\b"#), let hour = number(parts[1] ?? parts[2]), (1...12).contains(hour) {
+            // "2 at night" is after midnight.
+            let isLate = parts[4].map { $0.lowercased() != "morning" } ?? (5...11).contains(hour)
+            return (hour % 12 + (isLate ? 12 : 0), Int(parts[3] ?? "0") ?? 0, true)
         }
         if let parts = take(#"\b(?:at |by |for |from )?(\d{1,2}):(\d{2})\b"#), let hour = Int(parts[1] ?? ""), let minute = Int(parts[2] ?? ""), hour < 24, minute < 60 { return (hour, minute, hour > 12 || hour == 0 || parts[1]?.first == "0") }
         if let parts = take(#"\b(?:at|by|from) \#(hours)(?: o'?clock)?(?! (?:minutes?|hours?|days?|people|percent)\b)\b"#), let hour = number(parts[1]), hour < 24 { return (hour, 0, hour > 12 || hour == 0) }

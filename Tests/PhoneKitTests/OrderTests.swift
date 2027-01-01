@@ -243,3 +243,14 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     ]
     for (said, order) in tests { #expect(read(said) == order, "\(said)") }
 }
+
+/// "An alarm for 6 in the morning" rang at 9, and "tomorrow at 8 at night" was 8 in the morning.
+@Test func theTimeOfDayAfterTheHour() {
+    let tests: [(String, Order)] = [
+        ("set an alarm for 6 in the morning", .alarm(day(31, 6))), ("set an alarm for six in the morning", .alarm(day(31, 6))), ("set an alarm for 5 in the evening", .alarm(day(30, 17))), ("wake me up at 5 in the morning", .alarm(day(31, 5))),
+        ("remind me tomorrow at 8 at night to pack", .remind("Pack", day(31, 20))), ("remind me at 8 at night to pack", .remind("Pack", day(30, 20))), ("remind me at 9:30 at night to pack", .remind("Pack", day(30, 21, 30))), ("remind me at 2 at night to pack", .remind("Pack", day(31, 2))),
+        ("remind me tomorrow at 8 in the evening to pack", .remind("Pack", day(31, 20))), ("remind me in the morning at 8 to pack", .remind("Pack", day(31, 8))), ("remind me at 6 o'clock in the morning to run", .remind("Run", day(31, 6))),
+        ("remind me to take 2 in the morning", .remind("Take 2", day(31, 9))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+}
