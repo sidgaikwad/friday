@@ -53,6 +53,9 @@ public final class Conversation {
     var listened = (seconds: 0.0, at: Date.distantPast)
     /// Something was missed in this wait: the microphone went away, or nothing came from it.
     private var missed = false
+    /// It works out what you said, and stays open for a "stop" right behind it. That sentence waits here.
+    private var stays = false, lingering: Task<Void, Never>?
+    var behind: [Float]?
     public private(set) var isSpeaking = false
     /// Which `say` is the newest.
     private var saying = 0
@@ -85,10 +88,12 @@ public final class Conversation {
     public func release() {
         guard let sound = held else { return }
         held = nil
-        update()
         // A tap is not a sentence.
-        guard sound.count > 16000 * 3 / 10 else { return nothing() }
+        guard sound.count > 16000 * 3 / 10 else { update(); return nothing() }
+        lingering?.cancel()
+        stays = true
         Task {
+            defer { linger() }
             let words = await understand(sound)
             guard !words.isEmpty else { return nothing() }
             asked(Spoken(WakeWord.request(in: words).flatMap { $0.isEmpty ? nil : $0 } ?? words, isYours: await isMine(sound)))
@@ -112,9 +117,26 @@ public final class Conversation {
 
     /// The answer to a question, and whether it was your voice. Without words if it couldn't be understood. `nil`: nobody said anything in time.
     public func answer(for seconds: Double) async -> Spoken? {
+        lingering?.cancel()
+        stays = true
+        defer { linger() }
         guard let sound = await sound(for: seconds) else { return missed ? Spoken("", isYours: false) : nil }
         let words = await understand(sound)
         return words.isEmpty ? Spoken("", isYours: false) : Spoken(words, isYours: await isMine(sound))
+    }
+
+    /// The next wait begins in a moment, or there is none.
+    private func linger() {
+        lingering?.cancel()
+        lingering = Task {
+            try? await Task.sleep(for: .seconds(0.5))
+            // A wait that is going on does this itself when it ends.
+            guard !Task.isCancelled, waiting == nil else { return }
+            let sound = behind
+            (stays, behind) = (false, nil)
+            update()
+            if let sound, isAwake { await wake(sound, since: hearingSince) }
+        }
     }
 
     /// Everybody counts as you while it follows any voice.
@@ -132,6 +154,7 @@ public final class Conversation {
         finishWait(nil)
         (missed, listened.seconds) = (false, 0)
         guard room.mayOpen else { return nil }
+        if let sound = behind { behind = nil; return sound }
         lastWait += 1
         let id = lastWait
         let limit = Task {
@@ -222,7 +245,7 @@ public final class Conversation {
 
     /// The microphone is open only while there is a reason.
     private func update() {
-        let needed = isAwake || held != nil || waiting != nil
+        let needed = isAwake || held != nil || waiting != nil || stays
         guard needed != room.isOpen else { return }
         if !needed {
             room.close()
@@ -274,7 +297,7 @@ public final class Conversation {
                 case .began: (isHearing, hearingSince) = (true, .now)
                 case .sentence(let sound):
                     isHearing = false
-                    if waiting != nil { finishWait(sound) } else if isAwake { await wake(sound, since: hearingSince) }
+                    if waiting != nil { finishWait(sound) } else if stays { behind = sound } else if isAwake { await wake(sound, since: hearingSince) }
                 }
             }
         } catch {

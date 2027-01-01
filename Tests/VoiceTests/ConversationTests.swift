@@ -52,6 +52,14 @@ private struct Hears: Ears {
     } == false)
 }
 
+/// "Send it. No, stop!": the second one comes while the first is still being turned into words.
+@Test @MainActor func aStopRightBehindTheYesCounts() async {
+    let talk = Conversation(volume: 0, room: NoMicrophone())
+    talk.ears = Hears(words: "Stop")
+    talk.behind = [0]
+    #expect(await talk.answer(for: 5)?.words == "Stop")
+}
+
 /// Somebody was talking when the microphone went away: the end of that never comes, and the wait ends all the same.
 @Test(.timeLimit(.minutes(1))) @MainActor func aSentenceWithoutAnEndIsNotWaitedForForEver() async {
     #expect(await sends { talk in talk.isHearing = true; talk.listened = (1, .now) } == nil)
