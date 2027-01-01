@@ -97,13 +97,14 @@ struct When: Equatable {
         if take(#"\b(?:at )?(?:noon|midday)\b"#) != nil { return (12, 0, true) }
         if take(#"\b(?:at )?midnight\b"#) != nil { return (0, 0, true) }
         let hours = #"(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"#
-        if let parts = take(#"\b(?:at |by |for )?(half past|quarter past|quarter to) \#(hours)\b"#), let hour = number(parts[2]), (1...12).contains(hour) {
-            switch parts[1]?.lowercased() {
-            case "half past": return (hour, 30, false)
-            case "quarter past": return (hour, 15, false)
-            default: return (hour == 1 ? 12 : hour - 1, 45, false)
-            }
-        }
+        // "Ten past five", "a quarter to nine", "five thirty" and "5.30" become 5:10, 8:45 and 5:30, and are read like those.
+        let isTime = #"(?! (?:minutes?|hours?|days?|people|percent|dollars?|euros?|rupees?|kilos?|kg)\b)\b"#
+        if let found = text.first(#"\b(half(?= past)|(?:a )?quarter|(?<=\b(?:at|by) )(?:five|ten|twenty(?:[ -]five)?|5|10|20|25)) (past|to) \#(hours)\#(isTime)"#), let hour = number(found.parts[3]), (1...12).contains(hour), let word = found.parts[1]?.lowercased() {
+            let minute = word == "half" ? 30 : word.hasSuffix("quarter") ? 15 : number(word) ?? 0, isPast = found.parts[2]?.lowercased() == "past"
+            text.replaceSubrange(found.range, with: "\(isPast ? hour : hour == 1 ? 12 : hour - 1):" + String(format: "%02d", isPast ? minute : 60 - minute))
+        } else if let found = text.first(#"(?<=\b(?:at|by|for) )\#(hours) (fifteen|thirty|forty[ -]five|15|30|45)\#(isTime)"#), let hour = number(found.parts[1]), let minute = number(found.parts[2]), hour < 24 {
+            text.replaceSubrange(found.range, with: "\(hour):\(minute)")
+        } else if let found = text.first(#"(?<=\b(?:at|by) )(\d{1,2})\.([0-5]\d)\#(isTime)"#) { text.replaceSubrange(found.range, with: "\(found.parts[1]!):\(found.parts[2]!)") }
         // A number alone may be anything, so it needs "at", "am" or minutes.
         if let parts = take(#"\b(?:at |by |for |from )?\#(hours)(?:[:.](\d{2}))? ?(a\.?m\b\.?|p\.?m\b\.?)"#), var hour = number(parts[1]), (1...12).contains(hour) {
             let minute = Int(parts[2] ?? "0") ?? 0
