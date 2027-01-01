@@ -21,15 +21,15 @@ public struct Store: Sendable {
             let data: Data
             do { data = try Data(contentsOf: file) } catch {
                 // It may be fine, and only shut now.
-                trouble("I can't open \(Self.plain(name)), so I leave \(name) as it is and save nothing new in it")
+                trouble(name == Self.voice ? Self.lostVoice : "I can't open \(Self.plain(name)), so I leave \(name) as it is and save nothing new in it")
                 throw error
             }
             do { return try JSONDecoder().decode(type, from: data) } catch {
                 guard let bad = try? SetAside.move(file) else {
-                    trouble("I couldn't read \(Self.plain(name)), and I can't move \(name) aside, so I save nothing new in it")
+                    trouble(name == Self.voice ? Self.lostVoice : "I couldn't read \(Self.plain(name)), and I can't move \(name) aside, so I save nothing new in it")
                     throw error
                 }
-                trouble("I couldn't read \(Self.plain(name)), so I started again. The old file is kept as \(bad)")
+                trouble(name == Self.voice ? Self.lostVoice : "I couldn't read \(Self.plain(name)), so I started again. The old file is kept as \(bad)")
                 return nil
             }
         }
@@ -58,7 +58,6 @@ public struct Store: Sendable {
         switch name {
         case "history.json": "your history"
         case "settings.json": "your settings"
-        case "voice.json": "how your voice sounds"
         case "spending.json", "plan-use.json": "what your brains used"
         default: "what I learned"
         }
@@ -89,8 +88,24 @@ public struct Store: Sendable {
     public func save(_ use: PlanUse) throws { try write(use, "plan-use.json") }
 
     /// Your voice as 256 numbers.
-    public func voicePrint() -> [Float]? { (try? read([Float].self, "voice.json")) ?? nil }
-    public func save(voicePrint: [Float]) throws { try write(voicePrint, "voice.json") }
+    public func voicePrint() -> [Float]? { (try? read([Float].self, Self.voice)) ?? nil }
+    private static let voice = "voice.json"
+    static let lostVoice = "I can't read your saved voice. While \u{201C}only my voice\u{201D} is on, I follow nobody by voice. You can teach it to me again in my window, under Voice"
+    /// Whom Friday follows by voice: `nil` is everybody. Without your print it is an empty one, which fits nobody.
+    public func follows(onlyMine: Bool) -> [Float]? {
+        guard onlyMine else { return nil }
+        if let print = voicePrint(), !print.isEmpty { return print }
+        trouble(Self.lostVoice)
+        return []
+    }
+    /// You taught it again, so what couldn't be read isn't needed any more.
+    public func save(voicePrint: [Float]) throws {
+        try Self.turn.withLock {
+            let file = folder.appending(path: Self.voice)
+            try save(JSONEncoder().encode(voicePrint), file)
+            for old in SetAside.all(file) { try FileManager.default.removeItem(at: old) }
+        }
+    }
 
     public func spending() -> [Spent] { ((try? read([Spent].self, "spending.json")) ?? nil) ?? [] }
     public func save(_ spending: [Spent]) throws { try write(spending, "spending.json") }

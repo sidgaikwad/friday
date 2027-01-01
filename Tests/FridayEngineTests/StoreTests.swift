@@ -119,6 +119,23 @@ private func recipe(_ said: String) throws -> Recipe { try #require(Recipe(said:
     }
 }
 
+/// An empty print fits nobody. `nil` would be everybody.
+@Test func onlyYourVoiceWithoutAPrintIsNobodys() throws {
+    try inARoom { store, heard in
+        #expect(store.follows(onlyMine: false) == nil && heard.words.isEmpty)
+        #expect(store.follows(onlyMine: true) == [] && heard.words == [Store.lostVoice])
+        try store.put("[0.1,", "voice.json")
+        #expect(store.follows(onlyMine: true) == [] && store.text("voice.json.bad") == "[0.1,")
+        #expect(Set(heard.words) == [Store.lostVoice])
+        // Teaching again takes the place of one that is shut, and cleans up.
+        try store.put("[1]", "voice.json")
+        try store.allow(0, "voice.json")
+        #expect(store.follows(onlyMine: true) == [])
+        try store.save(voicePrint: [2])
+        #expect(store.follows(onlyMine: true) == [2] && store.text("voice.json.bad") == nil)
+    }
+}
+
 @Test func twoThatSaveAtOnceBothStay() throws {
     try inARoom { store, _ in
         DispatchQueue.concurrentPerform(iterations: 40) { _ = try? store.add(entry("\($0)")) }

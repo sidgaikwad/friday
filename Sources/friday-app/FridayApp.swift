@@ -320,7 +320,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         talk.microphone = new.microphone
         talk.speed = new.speed
         talk.voice = model.settings.voice
-        talk.mine = new.onlyMyVoice ? store.voicePrint() : nil
+        talk.mine = store.follows(onlyMine: new.onlyMyVoice)
         if old?.ears != new.ears || old?.language != new.language { talk.ears = LocalEars(rawValue: new.ears.rawValue).map { ParakeetEars($0) } ?? AppleEars(language: new.language) }
         setMouth()
         talk.service = switch new.mouth {
@@ -1294,7 +1294,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
                 try store.save(voicePrint: try await talk.learnVoice(sounds))
                 model.knowsMyVoice = true
                 model.settings.onlyMyVoice = true
-                talk.mine = store.voicePrint()
+                talk.mine = store.follows(onlyMine: true)
                 show(.done("I know your voice now"))
             } catch { show(.stopped("That didn't work: \(error)")) }
         }

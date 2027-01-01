@@ -462,7 +462,7 @@ struct VoicePage: View {
                 }
             }
             Part("Only my voice", note: "This helps against the TV and other people. It isn't a lock: a good recording of you could pass. One short word is hard to know you by, so say \u{201C}yes, send it\u{201D}.") {
-                if model.knowsMyVoice { SwitchRow("Follow only my voice", isOn: $model.settings.onlyMyVoice) }
+                if model.knowsMyVoice || model.settings.onlyMyVoice { SwitchRow("Follow only my voice", isOn: $model.settings.onlyMyVoice) }
                 Row(model.knowsMyVoice ? "Your voice is saved" : "Teach it your voice", "Read a few sentences, about 20 seconds. It is kept as numbers on this Mac; the sound isn't.") {
                     if let part = model.learningVoice { ProgressView(value: part).tint(theme.glow).frame(width: 110) } else {
                         Button(model.knowsMyVoice ? "Do it again" : "Start", action: model.act.learnMyVoice).buttonStyle(SoftButton())
