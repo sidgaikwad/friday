@@ -59,6 +59,8 @@ public enum Heard: Equatable, Sendable {
     case ready, words(String), loud(Double)
     /// For a moment no sound came in, such as when headphones come or go. Something may have been said then.
     case missed
+    /// How loud it was behind the sentence before, while nobody listened.
+    case before(Double)
     /// All of it, once it is over, to tell whose voice it was. Only if it was asked for.
     case sound([Float])
 }
@@ -75,8 +77,11 @@ public enum Span: Sendable {
 
 @MainActor public protocol PhoneEars {
     /// Ends by itself when you stop talking.
-    func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error>
+    func listen(_ language: String, withSound: Bool, _ span: Span) -> AsyncThrowingStream<Heard, any Error>
+    /// What was heard so far counts.
     func stop()
+    /// Nobody waits any more: the microphone closes, and what it kept is gone.
+    func close()
     /// You let it use the microphone before, so nothing pops up.
     var isAllowed: Bool { get }
     /// You said no to the microphone, or to turning speech into text.
@@ -385,27 +390,31 @@ public final class Phone {
         (isListening, wasStopped) = (true, false)
         if settings.speaks { getVoiceReady() }
         let isYesOrNo = agreeing != nil, looks = (byItself || agreeing != nil || isCalled) && settings.onlyMyVoice && mine != nil
+        let sends = agreeing.map { $0.ask.sends && !$0.byHand } ?? false
         if isYesOrNo { hears(agreeing?.ears == .notYou ? .notYou : .open) } else { show(.listening("")) }
         hearing = Task {
             // Stopped before it began: then the microphone stays closed.
             guard !Task.isCancelled else { return }
             var last = "", isWell = true, sound: [Float] = []
             do {
-                for try await heard in ears.listen(settings.language, withSound: looks) {
+                for try await heard in ears.listen(settings.language, withSound: looks, sends ? .andBehind : .sentence) {
                     switch heard {
                     case .ready: if settings.sounds { mouth.play(.listen) }
                     case .words(let words): last = words; if !isYesOrNo { show(.listening(words)) }
                     case .loud(let loud): voice = loud
                     case .sound(let all): sound = all
-                    case .missed: break
+                    case .missed, .before: break
                     }
                 }
             } catch is CancellationError {} catch { tell(Self.plain(error)); (last, isWell) = ("", false) }
+            // Only behind a yes may a "stop" still come.
+            if !Task.isCancelled, WakeWord.answer(in: last) != true { ears.close() }
             var isYours = true
             if looks, !last.isEmpty, !Task.isCancelled { isYours = await isYou(Overheard(last, sound: sound), isAnswer: true) }
             deafUntil = .now
             // Cut off, and by now it may listen again already.
             guard !Task.isCancelled else { return }
+            defer { if agreeing?.ears != .soon { ears.close() } }
             (isListening, voice) = (false, 0)
             hearing = nil
             let said = last.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -501,17 +510,23 @@ public final class Phone {
     private func lastMoment() {
         hears(.soon)
         isListening = true
+        // From right behind the yes on. It begins here, so that whoever cuts it off closes the microphone too.
+        let sound = ears.listen(settings.language, withSound: false, .fromBehind)
         hearing = Task {
             var last = "", loudAt: Date?, levels: [Double] = [], since: Date?, hasGap = false, hasEnded = false
             let hear = Task {
                 do {
-                    for try await heard in ears.listen(settings.language, withSound: false) {
+                    for try await heard in sound {
                         switch heard {
                         case .words(let words):
                             last = words
                             if WakeWord.answer(in: words) == false { agree(false) }
                         case .loud(let loud):
                             since = since ?? .now
+                            levels.append(loud)
+                            if loud > 0.15 { loudAt = .now }
+                        // It counts as loud or not, but the two seconds are still to come.
+                        case .before(let loud):
                             levels.append(loud)
                             if loud > 0.15 { loudAt = .now }
                         case .missed: hasGap = true
@@ -521,7 +536,7 @@ public final class Phone {
                 } catch {}
                 hasEnded = true
             }
-            defer { hear.cancel() }
+            defer { hear.cancel(); if !Task.isCancelled { ears.close() } }
             // The moment begins when the microphone hears: some start late. One more piece of sound proves that it still does.
             @MainActor func wait(atMost seconds: Double, until isOver: @MainActor () -> Bool) async {
                 let latest = Date.now.addingTimeInterval(seconds)
@@ -553,7 +568,7 @@ public final class Phone {
 
     private func cancelListening() {
         hearing?.cancel(); hearing = nil
-        ears.stop()
+        ears.close()
         (isListening, voice) = (false, 0)
     }
 
@@ -1740,6 +1755,8 @@ public final class Phone {
     private func ask(_ words: String) {
         askedAgain = false
         guard bySpeech || agreeing != nil && hearsTyped else { return }
+        // Its first look at a voice takes seconds, and behind a "send it" it has only two.
+        if settings.onlyMyVoice, mine != nil { Task { await waker?.ready() } }
         Task {
             guard await speak(words) else { return }
             if agreeing?.byHand == false || missing != nil, !isListening { listen(byItself: true) }

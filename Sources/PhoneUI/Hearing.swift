@@ -11,7 +11,9 @@ import UIKit
 /// Apple's speech to text, on this iPhone. The sound never leaves it. It stops when you stop talking.
 @MainActor
 public final class Hearing: PhoneEars {
-    private var isOpen = false
+    private let mic = OpenMic()
+    /// Which sentence it listens to. The phone's answers about an older one come too late.
+    private var turn = 0, span = Span.sentence
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var out: AsyncThrowingStream<Heard, any Error>.Continuation?
@@ -30,29 +32,32 @@ public final class Hearing: PhoneEars {
         SFSpeechRecognizer.supportedLocales().filter { SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition == true }.map { ($0.identifier, Locale.current.localizedString(forIdentifier: $0.identifier) ?? $0.identifier) }.sorted { $0.1 < $1.1 }
     }
 
-    public func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error> {
-        close()
+    public func listen(_ language: String, withSound: Bool, _ span: Span) -> AsyncThrowingStream<Heard, any Error> {
+        // What waits behind the sentence before is only for whoever goes on from there.
+        if span == .fromBehind { quit() } else { close() }
+        turn += 1
+        self.span = span
         kept = withSound ? Kept() : nil
         let (stream, out) = AsyncThrowingStream.makeStream(of: Heard.self)
         self.out = out
         heard = ""
-        Task { do { try await open(language) } catch { end(error) } }
+        Task { [turn] in do { try await open(language, turn) } catch { if turn == self.turn { end(error) } } }
         return stream
     }
 
     /// Takes what was said so far.
     public func stop() {
-        guard let request else { return end(nil) }
-        PhoneMic.shared.close(.ears); isOpen = false
+        guard let request else { if out != nil { end(nil) }; return }
+        mic.over(isAll: true)
         request.endAudio()
         wait(0.8)
     }
 
-    private func open(_ language: String) async throws {
+    private func open(_ language: String, _ mine: Int) async throws {
         guard await AVCaptureDevice.requestAccess(for: .audio) else { throw PhoneTrouble("I'm not allowed to use the microphone yet. You can turn it on in the Settings app, under Friday") }
         guard await withCheckedContinuation({ go in SFSpeechRecognizer.requestAuthorization(answer(go)) }) else { throw PhoneTrouble("I'm not allowed to turn speech into text yet. You can turn it on in the Settings app, under Friday") }
         // You may have changed your mind while you were asked.
-        guard out != nil else { return }
+        guard out != nil, turn == mine else { return }
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)) ?? SFSpeechRecognizer(), recognizer.isAvailable else { throw PhoneTrouble("I can't hear that language yet") }
         guard recognizer.supportsOnDeviceRecognition else { throw PhoneTrouble("This iPhone can't hear that language without the internet yet. Add it under Settings, General, Keyboard, Dictation, or pick another one") }
         let request = SFSpeechAudioBufferRecognitionRequest()
@@ -60,14 +65,15 @@ public final class Hearing: PhoneEars {
         request.contextualStrings = ["Friday", "Hey Friday", "WhatsApp", "on my Mac"]
         request.addsPunctuation = true
         guard let out else { return }
-        try PhoneMic.shared.open(.ears, tap(request, out, kept))
-        (isOpen, self.request) = (true, request)
-        out.yield(.ready)
+        self.request = request
+        // Before the microphone: what waited behind the sentence before comes at once.
         task = recognizer.recognitionTask(with: request, resultHandler: result { [weak self, mine = ObjectIdentifier(request)] words, isFinal, error in
             // The one before may still have something to say.
             guard let self, self.request.map(ObjectIdentifier.init) == mine else { return }
             got(words, isFinal, error)
         })
+        try mic.open(span, tap(request, out, kept))
+        out.yield(.ready)
         wait(7)
     }
 
@@ -80,7 +86,7 @@ public final class Hearing: PhoneEars {
             wait(1.3)
         }
         // "No speech" is no trouble.
-        if isFinal || error != nil { end(heard.isEmpty && error != nil && (error as? NSError)?.code != 1110 ? PhoneTrouble("I couldn't hear that. Please try again") : nil) }
+        if isFinal || error != nil { end(heard.isEmpty && error != nil && (error as? NSError)?.code != 1110 ? PhoneTrouble("I couldn't hear that. Please try again") : nil, isAll: true) }
     }
 
     private func wait(_ seconds: Double) {
@@ -88,21 +94,21 @@ public final class Hearing: PhoneEars {
         quiet = Task { try? await Task.sleep(for: .seconds(seconds)); if !Task.isCancelled { end(nil) } }
     }
 
-    private func end(_ error: (any Error)?) {
-        let out = out, kept = kept
-        close()
+    private func end(_ error: (any Error)?, isAll: Bool = false) {
         if let kept, error == nil { out?.yield(.sound(kept.voice)) }
-        if let error { out?.finish(throwing: error) } else { out?.finish() }
+        if let error { out?.finish(throwing: error) }
+        if error == nil { mic.over(isAll: isAll) } else { mic.close() }
+        quit()
     }
 
-    private func close() {
+    public func close() { quit(); mic.close() }
+
+    private func quit() {
         quiet?.cancel(); quiet = nil
-        let old = task
-        (task, out) = (nil, nil)
-        old?.cancel()
-        kept = nil
-        if isOpen { PhoneMic.shared.close(.ears) }
-        (isOpen, request) = (false, nil)
+        let old = (task, out)
+        (task, out, kept, request) = (nil, nil, nil, nil)
+        old.0?.cancel()
+        old.1?.finish()
     }
 }
 
@@ -132,19 +138,17 @@ final class Kept: Sendable {
 
 // Made outside of the main actor, because the phone calls them on its own threads.
 private func answer(_ go: CheckedContinuation<Bool, Never>) -> @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void { { go.resume(returning: $0 == .authorized) } }
-private func tap(_ request: SFSpeechAudioBufferRecognitionRequest, _ out: AsyncThrowingStream<Heard, any Error>.Continuation, _ kept: Kept?) -> PhoneMic.Hear {
+private func tap(_ request: SFSpeechAudioBufferRecognitionRequest, _ out: AsyncThrowingStream<Heard, any Error>.Continuation, _ kept: Kept?) -> OpenMic.Take {
     nonisolated(unsafe) let request = request
-    // Only the sound thread uses it.
-    nonisolated(unsafe) var last: ContinuousClock.Instant?
     let keep = kept.map { kept in Waker.samples { kept.add($0) } }
-    return { buffer in
+    return { buffer, isBefore, isMissed in
         request.append(buffer)
-        if let gap = last.map({ ContinuousClock.now - $0 }), gap > .seconds(0.5) { out.yield(.missed) }
-        last = .now
+        if isMissed { out.yield(.missed) }
         keep?(buffer)
         guard let data = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
         let sum = UnsafeBufferPointer(start: data, count: Int(buffer.frameLength)).reduce(0) { $0 + $1 * $1 }
-        out.yield(.loud(min(1, Double((sum / Float(buffer.frameLength)).squareRoot()) * 9)))
+        let loud = min(1, Double((sum / Float(buffer.frameLength)).squareRoot()) * 9)
+        out.yield(isBefore ? .before(loud) : .loud(loud))
     }
 }
 private func result(_ got: @escaping @MainActor @Sendable (String?, Bool, (any Error)?) -> Void) -> @Sendable (SFSpeechRecognitionResult?, (any Error)?) -> Void {
