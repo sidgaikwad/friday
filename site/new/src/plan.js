@@ -5,6 +5,7 @@ export const isTall = (w, h) => w / h < 1.05;
 export const isLow = (w, h) => !isTall(w, h) && h <= 520;
 /// `split`: 0 is the desk alone, 1 is both. `share`: how much the kitchen takes. The Mac is at the left and the kitchen with the iPhone at the right, because most people hold their phone in the right hand; on a tall page the kitchen is above. `edge`: where the wall between them stands. `free`: what the bar at the top, the pill at the bottom and, on a tall page, the headline need.
 /// `solo`: the task needs nothing but the iPhone, so the kitchen takes the whole page. There the iPhone stands on the counter, with the can at its left; both together are in the middle.
+/// While nothing runs, the Mac and the iPhone stand a little closer. From there the scrolling pushes them back: see `mark` in src/page.js.
 /// `u`: how many points one unit of the room takes. The Mac's screen is 3.2 units wide. It is never so small that a picture would end before the page does, but for the left side of a low and very wide page, where the wall fades into the dark.
 export function plan(w, h, { split, share, free, solo, near = 0, needs = 360 }) {
   if (isLow(w, h)) return lying(w, h, { split, share, free, solo, near, needs });
@@ -15,7 +16,7 @@ export function plan(w, h, { split, share, free, solo, near = 0, needs = 360 }) 
     return { edge, E: tall ? h : w, desk: all.desk, table: tall ? { x, y: edge - h + y, u } : { x: edge + x, y, u } };
   }
   const E = whole * share, edge = tall ? E * split : w - E * split;
-  if (!tall) { const left = lerp(w * .315, 0, split), wide = edge - left, u = Math.max(Math.min(wide * .53 / 3.44, room * .222), (left + wide * .5) / 13, wide * .5 / 5.9, (low + 6) / 1.6); return { edge, E, desk: { x: left + wide * .50, y: top + room - u * 1.98 - 4, u, left, wide, top, room }, table: { x: edge + E * .5, y: top + room * .50, u: Math.max(Math.min(room * .88 / 1.70, E * .60 / .79), E * .5 / 2.2) } }; }
+  if (!tall) { const left = lerp(w * .315, 0, split), wide = edge - left, u = Math.max(Math.min(wide * lerp(.555, .53, split) / 3.44, room * lerp(.238, .222, split)), (left + wide * .5) / 13, wide * .5 / 5.9, (low + 6) / 1.6); return { edge, E, desk: { x: left + wide * .50, y: top + room - u * 1.98 - 4, u, left, wide, top, room }, table: { x: edge + E * .5, y: top + room * .50, u: Math.max(Math.min(room * .88 / 1.70, E * .60 / .79), E * .5 / 2.2) } }; }
   const up = lerp(Math.min(Math.max(top + room * .34, said), h - low - 210), edge + 8, split), high = h - low - up, x = w * lerp(.398, .46, split), y = up + high * .60, u = Math.max(Math.min(w * .97 / lerp(5.06, 3.9, split), high * .40 / 1.8), x / 6.2, (w - x) / 7.3, (y - edge) / 7.4, (h - y) / 6.2);
   return { edge, E, desk: { x, y, u, left: 0, wide: w, top: up, room: high }, table: closer({ x: w * .53, y: edge - E * .5 + top * .36, u: Math.max(Math.min((E - top - 14) / 1.62, w * .60 / .79), w * .53 / 2.4) }, { near, needs, w, high: E - top - 4, low: edge - 16 }) };
 }
