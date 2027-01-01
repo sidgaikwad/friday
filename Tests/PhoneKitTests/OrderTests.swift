@@ -254,3 +254,13 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     ]
     for (said, order) in tests { #expect(read(said) == order, "\(said)") }
 }
+
+/// At the end, "Friday" is the day after "on" or "next", and the name after anything else.
+@Test func fridayIsADayToo() {
+    let friday = day(1, 9, month: 1, year: 2027)
+    for end in ["on Friday", "on Friday.", "next Friday", "this Friday", "by Friday", "on friday please"] { #expect(read("remind me to water the plants \(end)") == .remind("Water the plants", friday), "\(end)") }
+    #expect(read("move dentist to Friday") == .move("dentist", friday, hasTime: false) && read("move the dentist until Friday") == .move("dentist", friday, hasTime: false))
+    #expect(read("schedule lunch with Sam at 1 on Friday") == .event("Lunch with Sam", day(1, 13, month: 1, year: 2027), minutes: 60) && read("wake me up at 6 am on Friday") == .alarm(day(1, 6, month: 1, year: 2027)))
+    for said in ["what's the time, Friday", "what's the time Friday?", "what time is it Friday"] { #expect(read(said) == .clock(isDate: false), "\(said)") }
+    #expect(read("remind me to buy milk, Friday") == .remind("Buy milk", nil) && read("open WhatsApp, Friday") == .open(PhoneApp.named("WhatsApp")!) && read("turn the torch on Friday") == .light(true))
+}
