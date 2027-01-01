@@ -170,3 +170,17 @@ import Testing
     #expect(Ask("Pay?", yes: "Pay").hint == nil, "it doesn't listen, so it doesn't say that it does")
     #expect(Ask("Send to Maya?", yes: "Send", sends: true, ears: .soon).line == "Sending")
 }
+
+@Test @MainActor func theNextAppBringsItsOwnPicture() {
+    let model = BarModel()
+    for place in ["Calendar", "Notes"] {
+        model.show(.working("\(place): Going on", proven: 0, of: 2), trail: Trail([.going, .waiting], place: place))
+        for _ in 0..<60 { model.step(1 / 60) }
+    }
+    #expect(model.lines.map(\.place) == ["Notes"], "the words are the same, but the app isn't")
+}
+
+@Test @MainActor func anAnswerWithShortLinesIsShownWhole() {
+    let model = after(1, .thinking("what do I need for tea"), .done("Water\nTea leaves\nMilk"))
+    #expect(model.isPage && model.size.height >= 3 * 15, "one line would show only the first")
+}
