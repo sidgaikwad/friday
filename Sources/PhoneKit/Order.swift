@@ -485,7 +485,9 @@ public enum Order: Equatable, Sendable {
             what = what.tidy
             guard !what.isEmpty else { return .missing("What should I remind you of?", whole: text + " to ") }
             // It keeps its time when you named only a day: the list shows it all day.
-            return .remind(what.sentence, when?.date)
+            // "Today at 7 am", said at 10, is over. Then it is tomorrow, and you hear that.
+            let date = when.flatMap { $0.hasTime && $0.date <= now ? calendar.date(byAdding: .day, value: 1, to: $0.date) : $0.date }
+            return .remind(what.sentence, date)
         }
         return nil
     }

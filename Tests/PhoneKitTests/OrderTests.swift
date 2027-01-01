@@ -295,7 +295,7 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
 /// "At 3 to prepare for tonight" was 3 in the night.
 @Test func tonightCountsOnlyBesideTheTime() {
     let tests: [(String, Order)] = [
-        ("remind me at 3 to prepare for tonight", .remind("Prepare", day(30, 15))), ("remind me at 3 to cook for 2 tonight", .remind("Cook for 2", day(30, 15))),
+        ("remind me at 3 to prepare for tonight", .remind("Prepare for tonight", day(30, 15))), ("remind me at 3 to cook for 2 tonight", .remind("Cook for 2", day(30, 15))),
         ("remind me at 12 tonight to pack", .remind("Pack", day(31, 0))), ("remind me tonight at half past 12 to pack", .remind("Pack", day(31, 0, 30))), ("remind me at half past 12 tonight to pack", .remind("Pack", day(31, 0, 30))),
         ("remind me at 2 am tonight to pack", .remind("Pack", day(31, 2))), ("remind me at 8 tonight to pack", .remind("Pack", day(30, 20))), ("remind me on Friday night at 12 to pack", .remind("Pack", day(2, 0, month: 1, year: 2027))),
         ("remind me tonight to pack at 12", .remind("Pack", day(31, 0))), ("remind me to pack at 12, tonight", .remind("Pack", day(31, 0))), ("remind me tonight to take my pill at 1", .remind("Take my pill", day(31, 1))), ("remind me tonight to take my pill at 2 am", .remind("Take my pill", day(31, 2))),
@@ -345,4 +345,15 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
 @Test func aTimerIsCancelledInOtherWordsToo() {
     for said in ["cancelthe timer", "kill the timer", "get rid of the timer"] { #expect(read(said) == read("cancel the timer"), "\(said)") }
     #expect(read("cancel the timer") != .ask("cancel the timer"))
+}
+
+/// No reminder is for a time that is over.
+@Test func aReminderIsNeverInThePast() {
+    func at(_ said: String, _ now: Date) -> Order { Order.read(said, now: now, calendar: calendar) }
+    #expect(at("remind me at 1:30 am to prepare for tonight", day(30, 1, 57)) == .remind("Prepare for tonight", day(31, 1, 30)))
+    #expect(at("remind me at 3 to prepare for tonight", day(30, 16)) == .remind("Prepare for tonight", day(31, 15)))
+    #expect(at("remind me today at 7 am to run", now) == .remind("Run", day(31, 7)) && at("remind me today at 11 am to run", now) == .remind("Run", day(30, 11)))
+    #expect(at("remind me about the party tonight at 8", now) == .remind("The party", day(30, 20)))
+    // What was before may still go into the calendar.
+    #expect(at("add lunch today at 9 am to my calendar", now) == .event("Lunch", day(30, 9), minutes: 60))
 }

@@ -54,10 +54,12 @@ struct When: Equatable {
         let night = #"\b(?:tonight|(?:tomorrow|\#(days.joined(separator: "|"))) night)\b"#
         var isNight = text.first(clock + #",? (?:\#(night)|at night\b)"#) != nil || text.first(night + #",? (?:at |by |from )?(?:(?:half|(?:a )?quarter|\#(count)) (?:past|to) \#(hours)\b|\#(clock))"#) != nil
         if let one = text.first(#"(?<!\b(?:for|about|of|before|until|till) )"# + night), let time = text.first(clock), one.range.lowerBound < time.range.lowerBound { isNight = true }
+        // There it is a part of what you want to do, and no day.
+        let isTopic = !isNight && text.first(clock + #".*\b(?:for|about|of) tonight\b"#) != nil
         var day: Date?, part: String?
         if take(#"\bday after tomorrow\b"#) != nil { day = calendar.date(byAdding: .day, value: 2, to: now) }
         else if let parts = take(#"\btomorrow(?: (morning|afternoon|evening|night))?\b"#) { (day, part) = (calendar.date(byAdding: .day, value: 1, to: now), parts[1]) }
-        else if let parts = take(#"\b(?:(?:later )?today|tonight|this (morning|afternoon|evening))\b"#) { (day, part) = (now, parts[1] ?? (parts[0]?.lowercased() == "tonight" ? "evening" : nil)) }
+        else if let parts = take(#"\b(?:(?:later )?today|\#(isTopic ? "(?!)" : "tonight")|this (morning|afternoon|evening))\b"#) { (day, part) = (now, parts[1] ?? (parts[0]?.lowercased() == "tonight" ? "evening" : nil)) }
         else if let parts = take(#"\b(?:on |this |next |coming )*(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?: (morning|afternoon|evening|night))?\b"#), let name = parts[1]?.lowercased(), let wanted = days.firstIndex(of: name) {
             // Always the next one, never today: "on Friday", said on a Friday, is in a week.
             let ahead = (wanted + 1 - calendar.component(.weekday, from: now) + 7) % 7
