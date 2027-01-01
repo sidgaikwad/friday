@@ -141,3 +141,11 @@ private struct Seeing: Brain {
     #expect(AppName.named(in: "Remind me to work from home tomorrow", among: ["Home", "Reminders"]) == nil)
     #expect(AppName.named(in: "open Home", among: ["Home", "Reminders"]) == "Home")
 }
+
+@Test func aTaskAboutTodayIsNotRepeatedTomorrow() throws {
+    let plan = try Plan(reading: "press button \"2 January\"\nsee text \"2 January\"\ndone \"ok\"")
+    #expect(Recipe(said: "show tomorrow in Planner", app: "Planner", plans: [plan]) == nil)
+    // The day is only in the words that were typed.
+    let typed = try Plan(reading: "type field \"New\" \"call mum tomorrow\"\nsee field \"New\" = \"call mum tomorrow\"\ndone \"ok\"")
+    #expect(Recipe(said: "In Planner, add call mum tomorrow", app: "Planner", plans: [typed])?.shown == "In Planner, add ___")
+}
