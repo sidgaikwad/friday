@@ -43,10 +43,12 @@ import Testing
 }
 
 @Test @MainActor func withoutANumberForSamNobodyElseIsCalled() {
-    let other: Hands.Person = ("Samantha", false, "+1 2")
-    #expect(Hands.meant([("Sam", true, nil), other]) == nil)
-    #expect(Hands.meant([other])?.name == "Samantha" && Hands.meant([("Sam", true, "+1 1"), other])?.number == "+1 1")
-    #expect(Hands.meant([("Sam", true, "+1 1"), ("Sam", true, "+1 3")]) == nil && Hands.meant([("Sam", true, "+1 1"), ("Sam", true, nil)])?.number == "+1 1")
+    let other: Hands.Person = ("Samantha", false, "+1 2", true)
+    #expect(Hands.meant([("Sam", true, nil, false), other]) == nil)
+    #expect(Hands.meant([other])?.name == "Samantha" && Hands.meant([("Sam", true, "+1 1", true), other])?.number == "+1 1")
+    #expect(Hands.meant([("Sam", true, "+1 1", true), ("Sam", true, "+1 3", true)]) == nil && Hands.meant([("Sam", true, "+1 1", true), ("Sam", true, nil, false)])?.number == "+1 1")
+    // One Sam has two numbers, none of them marked: then it isn't the other Sam.
+    #expect(Hands.meant([("Sam", true, "+1 1", true), ("Sam", true, nil, true)]) == nil && Hands.meant([("Sam", true, nil, true), other]) == nil)
 }
 
 @Test @MainActor func aNameFitsByWholeWords() {

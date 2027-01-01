@@ -261,15 +261,16 @@ public final class Hands: PhoneHands {
             let numbers = one.phoneNumbers
             let mobile = numbers.first { [CNLabelPhoneNumberMobile, CNLabelPhoneNumberiPhone].contains($0.label) } ?? (numbers.count == 1 ? numbers.first : nil)
             let full = CNContactFormatter.string(from: one, style: .fullName) ?? who, wanted = who.lowercased()
-            return (full, [full, one.givenName, one.nickname].contains { $0.lowercased() == wanted }, mobile?.value.stringValue)
+            return (full, [full, one.givenName, one.nickname].contains { $0.lowercased() == wanted }, mobile?.value.stringValue, !numbers.isEmpty)
         }
         return Self.meant(people)
     }
 
-    typealias Person = (name: String, exact: Bool, number: String?)
+    /// `number`: none also if there are several and none is marked as the mobile one.
+    typealias Person = (name: String, exact: Bool, number: String?, hasAny: Bool)
     static func meant(_ people: [Person]) -> (name: String, number: String)? {
         // Two people called Sam: then you choose, not Friday. And Samantha isn't called because Sam has no number.
-        let exact = people.filter(\.exact), best = (exact.isEmpty ? people : exact).filter { $0.number != nil }
+        let exact = people.filter(\.exact), best = (exact.isEmpty ? people : exact).filter(\.hasAny)
         return best.count == 1 ? best[0].number.map { (best[0].name, $0) } : nil
     }
 
