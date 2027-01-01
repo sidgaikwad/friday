@@ -169,10 +169,16 @@ extension AppGuide {
         var rest = said.joined
         for asking in ["tell me", "let me know", "say me"] { rest = rest.replacing(" \(asking) ", with: " ") }
         if SendingWords.ask(for: rest) { return .chat }
-        let hasNumber = said.list.contains { $0.contains(where: \.isNumber) || numbers.contains($0) }
-        let hasSign = said.list.contains(where: sums.contains) || words.contains(where: { "+*/×÷−%".contains($0) }) || words.contains(" - ")
+        // One number is no sum: "set the volume to 50 percent". "Fifty five" is one.
+        let isNumber = said.list.map { $0.contains(where: \.isNumber) || numbers.contains($0) }
+        let hasNumber = said.list.indices.count { isNumber[$0] && ($0 == 0 || !isNumber[$0 - 1] || said.list[$0].contains(where: \.isNumber)) } > 1
+        // "Add 2 eggs" is for a list.
+        let addsThings = said.list.indices.contains { ["add", "added"].contains(said.list[$0]) && said.list[($0 + 1)...].drop(while: isSmall).first.map { !["and", "to", "plus", "percent"].contains($0) } ?? false }
+        let hasSign = said.list.contains { sums.contains($0) && !(addsThings && ["add", "added"].contains($0)) } || words.contains(where: { "+*/×÷−%".contains($0) }) || words.contains(" - ")
         return hasNumber && hasSign ? .calculator : .chat
     }
+
+    private static func isSmall(_ word: String) -> Bool { ["up", "together", "the", "numbers"].contains(word) || word.contains(where: \.isNumber) || numbers.contains(word) }
 
     private static let numbers: Set = [
         "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
