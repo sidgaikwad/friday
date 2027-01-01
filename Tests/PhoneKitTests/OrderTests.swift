@@ -95,6 +95,19 @@ private func read(_ said: String) -> Order { Order.read(said, now: now, calendar
     #expect(search.url.absoluteString.contains("cheap%20flights%20to%20Goa") && page.url.host() == "github.com")
 }
 
+/// "At ten past five" was ten in the evening.
+@Test func clockTimesInWords() {
+    let tests: [(String, Order)] = [
+        ("remind me at ten past five to leave", .remind("Leave", day(30, 17, 10))), ("remind me at 20 to 6 to leave", .remind("Leave", day(30, 17, 40))), ("remind me to leave at twenty past six", .remind("Leave", day(30, 18, 20))), ("remind me to leave at twenty five to seven", .remind("Leave", day(30, 18, 35))),
+        ("remind me to leave at five thirty", .remind("Leave", day(30, 17, 30))), ("remind me to leave at 5 30", .remind("Leave", day(30, 17, 30))), ("remind me to leave at 5.30", .remind("Leave", day(30, 17, 30))), ("remind me to leave at 17.30", .remind("Leave", day(30, 17, 30))),
+        ("remind me to leave at a quarter to nine", .remind("Leave", day(30, 20, 45))), ("remind me to leave at half past five", .remind("Leave", day(30, 17, 30))), ("wake me up at six thirty", .alarm(day(31, 6, 30))), ("wake me up at ten to seven", .alarm(day(31, 6, 50))),
+        ("remind me to leave at six thirty pm", .remind("Leave", day(30, 18, 30))), ("wake me up at quarter past six am", .alarm(day(31, 6, 15))),
+        // Numbers of something else.
+        ("remind me at 5 to pay 20 people", .remind("Pay 20 people", day(30, 17))), ("remind me at 5 to 6 people", .remind("6 people", day(30, 17))), ("remind me at ten to call Mum", .remind("Call Mum", day(30, 22))), ("remind me at 5 30 minutes of yoga", .remind("30 minutes of yoga", day(30, 17))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+}
+
 /// A question must never do something.
 @Test(arguments: ["Why is the sky blue?", "how do I set an alarm", "don't remind me", "should I call Mum", "what is a timer", "who was the first person on the moon", "what is the capital of Australia", "tell me a joke", "write a poem about rain", "call it a day", "what's the meaning of schedule", "book a table", "did I set a timer", "what's on my Mac", "how are you"])
 func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) }
