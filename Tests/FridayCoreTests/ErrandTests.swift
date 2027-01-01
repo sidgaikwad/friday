@@ -135,3 +135,9 @@ private let trip = """
     for said in ["in Reminders, add buy bread", "In my Notes app, write down the address.", "Please, in Calendar, add lunch at noon", "in Reminders, add milk and eggs"] { #expect(!Errand.maybe(said, app: app), "\(said)") }
     for said in ["in Reminders, add buy bread and in Calendar, add lunch", "in Reminders, add buy bread, then text Maya", "open Music, text Maya", "in WhatsApp tell Maya hi and in Slack tell Ben bye", "in Notes write hello and open Safari", "On Friday, remind me to call Maya"] { #expect(Errand.maybe(said, app: app), "\(said)") }
 }
+
+@Test func aListOfOneIsNoList() {
+    #expect(Router.read("look \"What does this cost?\"") == .look)
+    #expect(Router.read("site \"github.com\" \"The website GitHub\"") == .site("github.com"))
+    #expect(Router.read("ask \"Which day?\"") == .need("Which day?"))
+}
