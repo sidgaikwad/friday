@@ -904,6 +904,7 @@ Friday has no server and no account, and it reports nothing to us. Things go out
 | Live line on, in an unknown app | OpenAI or Google | The same words and names as above. No picture |
 | **Live talk** on | OpenAI or Google | **Your voice,** what was said in the last 10 minutes, and how each task ended, with the names in it |
 | A voice from ElevenLabs or Hugging Face | ElevenLabs, or Hugging Face and fal.ai | What Friday says. Not your voice |
+| "Tell Claude Code to..." | Claude Code in the Claude app, so Anthropic | Your message, which may stay there as a session |
 | "Open YouTube", "search for..." | that website, in your browser | As if you had typed it |
 | Downloading a voice model | Hugging Face | A normal download |
 | Friday asks you something, and your iPhone is connected | your iPhone, over an encrypted line with no server in between | The question, **with the name and the message in it,** also for a task you started on the Mac. To stop it, turn off **iPhone > Take requests from my iPhone** |
