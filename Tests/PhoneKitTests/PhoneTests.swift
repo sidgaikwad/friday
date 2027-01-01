@@ -30,9 +30,12 @@ import Testing
     var quiet: [Heard]?
     private var open: AsyncThrowingStream<Heard, any Error>.Continuation?
     private(set) var listened = 0
+    private var room: Task<Void, Never>?
     /// Whether its microphone is open, for what, and what it heard while nobody listened.
     private(set) var isOpen = false, spans: [Span] = []
     private var behind: [Heard] = []
+    /// The real one closes its microphone when told to stop, and still has something to say for a moment.
+    var endsLate = false
     var isAllowed = false, isRefused = false
     func listen(_ language: String, withSound: Bool, _ span: Span) -> AsyncThrowingStream<Heard, any Error> {
         let kept = span == .fromBehind ? behind : []
@@ -44,19 +47,25 @@ import Testing
         open = go
         for one in kept { go.yield(one) }
         if waits { return stream }
-        guard says.isEmpty, let quiet else { if !says.isEmpty { go.yield(.words(says.removeFirst())) }; stop(); return stream }
-        let room = Task { @MainActor in
-            for one in quiet { go.yield(one) }
-            while !Task.isCancelled, let last = quiet.last, last != .ready { try? await Task.sleep(for: .milliseconds(10)); go.yield(last) }
+        guard says.isEmpty, let quiet else { if !says.isEmpty { go.yield(.words(says.removeFirst())) }; end(); return stream }
+        room = Task { @MainActor in
+            for one in quiet { go.yield(one.now) }
+            while !Task.isCancelled, let last = quiet.last, last != .ready { try? await Task.sleep(for: .milliseconds(10)); go.yield(last.now) }
         }
-        go.onTermination = { _ in room.cancel() }
+        go.onTermination = { [room] _ in room?.cancel() }
         return stream
     }
     /// Somebody says it, whether it listens or not.
     func hears(_ one: Heard) { if let open { open.yield(one) } else if isOpen { behind.append(one) } }
-    func stop() { let keeps = open != nil && spans.last == .andBehind; if open != nil { close() }; isOpen = isOpen || keeps }
+    func stop() {
+        guard endsLate, let now = open else { return end() }
+        room?.cancel()
+        Task { try? await Task.sleep(for: .milliseconds(600)); now.finish() }
+    }
+    private func end() { let keeps = open != nil && spans.last == .andBehind; if open != nil { close() }; isOpen = isOpen || keeps }
     func close() { open?.finish(); open = nil; (isOpen, behind) = (false, []) }
 }
+extension Heard { fileprivate var now: Heard { if case .loud(let loud, _) = self { .loud(loud) } else { self } } }
 @MainActor private final class FakeMouth: PhoneMouth {
     var said: [String] = [], isSlow = false, voice = ""
     func say(_ words: String, voice: String, speed: Double) async { self.voice = voice; said.append(words); if isSlow { try? await Task.sleep(for: .milliseconds(40)) } }
@@ -84,7 +93,8 @@ import Testing
     }
     func close() { room?.finish(); room = nil }
     func learn(_ sentences: [[Float]]) async throws -> [Float] { [Float(sentences.count)] }
-    func ready() async {}
+    var warmed = 0
+    func ready() async { warmed += 1 }
     func isSame(_ sound: [Float], as mine: [Float], isAnswer: Bool) async -> Bool {
         compared += 1
         let mine = compared
@@ -976,17 +986,72 @@ private let trip = """
     }
 }
 
+/// "Send it" was said, and now the two seconds run, here 0.15. What is heard in them is made up piece by piece.
+@MainActor private func inTheMoment(_ then: (Stage, AskingMac) async -> Void) async throws {
+    try await answers(["Send"], onlyMe: true, isSlow: true) { one, mac in
+        await one.until { one.waker.compared == 1 }
+        (one.ears.waits, one.waker.mayEnd) = (true, 1)
+        await one.until { one.ears.spans.last == .fromBehind }
+        await then(one, mac)
+    }
+}
+extension Stage {
+    /// A room as quiet or loud as that, live, until after the end of the moment.
+    fileprivate func room(_ loud: Double = 0.01, pieces: Int = 30) async { for _ in 0..<pieces { ears.hears(.loud(loud)); try? await Task.sleep(for: .milliseconds(10)) } }
+    fileprivate func asksAgain(_ mac: AskingMac) async {
+        for _ in 0..<600 where mac.answer == nil && mouth.said.count < 2 { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(mac.answer == nil && phone.agreeing != nil && mouth.said.count == 2)
+    }
+}
+
+/// The app stood still past the end. What waits from before it is no proof that the microphone still lives.
+@Test(.timeLimit(.minutes(1))) @MainActor func soundFromBeforeTheEndIsNoSilence() async throws {
+    try await inTheMoment { one, mac in
+        let start = ContinuousClock.now
+        one.ears.hears(.loud(0.01, at: start))
+        try? await Task.sleep(for: .milliseconds(300))
+        for part in 1...4 { one.ears.hears(.loud(0.01, at: start + .milliseconds(part * 20))) }
+        await one.asksAgain(mac)
+    }
+}
+
+/// You tapped the star: then it isn't heard to the end, whatever is still on its way.
+@Test(.timeLimit(.minutes(1))) @MainActor func aTapInTheMomentIsNoSilence() async throws {
+    try await inTheMoment { one, mac in
+        one.ears.endsLate = true
+        one.ears.hears(.loud(0.01))
+        one.phone.listen()
+        await one.room()
+        await one.asksAgain(mac)
+    }
+}
+
+/// A second yes needs a quiet and whole moment too.
+@Test(.timeLimit(.minutes(1)), arguments: ["quiet", "hole", "loud", "loud before", "cut off"]) @MainActor func aSecondYesIsNotEnough(way: String) async throws {
+    try await inTheMoment { one, mac in
+        if way == "loud before" { for _ in 0..<3 { one.ears.hears(.before(0.5)) } }
+        await one.room(pieces: 3)
+        for _ in 0..<3 { one.ears.hears(.loud(0.5)) }
+        one.ears.hears(.words("Send it"))
+        if way == "hole" { one.ears.hears(.missed) }
+        if way == "loud" { for _ in 0..<3 { one.ears.hears(.loud(0.5)) } }
+        if way == "cut off" { one.ears.stop() }
+        await one.room()
+        if way == "quiet" { await one.until { mac.answer == true } } else { await one.asksAgain(mac) }
+    }
+}
+
 /// "Hey Friday, send it", and then "stop", before its other ears are open.
-@Test(.timeLimit(.minutes(1))) @MainActor func stopBehindHeyFridaySendItCounts() async throws {
+@Test(.timeLimit(.minutes(1)), arguments: [("Stop", false), ("Send it", true)] as [(String, Bool?)]) @MainActor func whatComesBehindHeyFridaySendItCounts(said: String, answer: Bool?) async throws {
     try await answers(["Maybe", "Maybe"]) { one, mac in
         await one.until { one.ears.listened == 2 && !one.phone.isListening }
         (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
         one.phone.updateWaking()
         await one.until { one.waker.room != nil }
         one.waker.hears("Hey Friday, send it")
-        one.waker.hears("Stop")
-        await one.until { mac.answer != nil }
-        #expect(mac.answer == false)
+        one.waker.hears(said)
+        await one.until { mac.answer != nil || answer == nil && one.ears.listened == 3 && !one.phone.isListening }
+        #expect(mac.answer == answer && (answer != nil || one.phone.agreeing != nil && !one.ears.isOpen))
     }
 }
 
