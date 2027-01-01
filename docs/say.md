@@ -14,7 +14,7 @@ Use your own words. These are examples, not commands to learn. **Tried?** says h
 
 ## Notes, sums and messages
 
-The first time, the AI writes the plan. After that, Friday does a note or a sum with other words and no AI. In WhatsApp it still asks the AI each time.
+The AI writes the plan each time. Friday doesn't repeat these without it yet.
 
 | Say or type | What happens | Tried? |
 |---|---|---|

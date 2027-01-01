@@ -110,7 +110,7 @@ Without a brain, Friday still does the small things and what it has already lear
 | "how is my Mac doing" | Memory, processor, battery and disk |
 | "whatsapp myself: buy milk" | It types the message, then asks before it sends |
 
-Then say one of them again with other words in it, such as "make a note: call the bank". If it was saved, **Activity** shows "no AI" next to it.
+Then say the one for Reminders again with other words in it: "in Reminders, add call the bank". If it was saved, **Activity** shows "no AI" next to it.
 
 More of them, for the Mac and the iPhone: [What you can say](say.md).
 
@@ -183,7 +183,7 @@ Use your own words. These are examples, not commands to learn. **Tried?** says h
 
 ## Notes, sums and messages
 
-The first time, the AI writes the plan. After that, Friday does a note or a sum with other words and no AI. In WhatsApp it still asks the AI each time.
+The AI writes the plan each time. Friday doesn't repeat these without it yet.
 
 | Say or type | What happens | Tried? |
 |---|---|---|
@@ -536,7 +536,7 @@ sequenceDiagram
 
 ## The next time (LLD)
 
-This is how it went with the chat app of the practice window. Notes and Calculator repeat in the same way, without the question. In the real WhatsApp, Friday doesn't use a saved plan yet and asks the AI each time.
+This is how it went with the chat app of the practice window. In Notes, Calculator and the real WhatsApp, Friday doesn't use a saved plan yet and asks the AI each time.
 
 ```mermaid
 sequenceDiagram
