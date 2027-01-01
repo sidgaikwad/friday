@@ -129,3 +129,9 @@ private let trip = """
     lines[1].state = .failed
     #expect(Errand.count(lines) == "1 of 3 done, 1 for you")
 }
+
+@Test func namingTheAppFirstIsOneTask() {
+    func app(_ words: String) -> String? { AppName.named(in: words, among: ["Reminders", "Notes", "Calendar", "Music"]) }
+    for said in ["in Reminders, add buy bread", "In my Notes app, write down the address.", "Please, in Calendar, add lunch at noon", "in Reminders, add milk and eggs"] { #expect(!Errand.maybe(said, app: app), "\(said)") }
+    for said in ["in Reminders, add buy bread and in Calendar, add lunch", "in Reminders, add buy bread, then text Maya", "open Music, text Maya"] { #expect(Errand.maybe(said, app: app), "\(said)") }
+}
