@@ -102,7 +102,37 @@ public struct Store: Sendable {
     public func checkSettings() throws { _ = try read([String: Anything].self, "settings.json") }
     private struct Anything: Decodable { init(from decoder: any Decoder) {} }
 
-    // MARK: Forgetting
+    // MARK: Learning and forgetting
+
+    /// `before` is what was known when the task began. What you made Friday forget since then stays forgotten. `nil` if nothing was learned.
+    func learn(_ said: String, plan: Plan, app: String, replacing old: SavedTask?, before: SavedTasks) throws -> SavedTask? {
+        try change(SavedTasks(), "tasks.json") { now in
+            var new = now
+            guard let task = new.learn(said, plan: plan, app: app, replacing: old) else { return nil }
+            func known(_ all: SavedTasks) -> Bool { all.list.contains { $0.words == task.words && $0.app == app } }
+            guard old.map(now.list.contains) ?? true, !known(before) || known(now) else { return nil }
+            now = new
+            return task
+        }
+    }
+
+    /// False if you made Friday forget it since the task began.
+    public func learn(_ recipe: Recipe, before: Recipes) throws -> Bool {
+        try change(Recipes(), "recipes.json") { now in
+            func known(_ all: Recipes) -> Bool { all.list.contains { $0.words.lowercased() == recipe.words.lowercased() && $0.app == recipe.app } }
+            guard !known(before) || known(now) else { return false }
+            now.learn(recipe)
+            return true
+        }
+    }
+
+    /// False if it can't be repeated, or if you made Friday forget it since the task began.
+    func learn(_ said: String, _ errand: Errand, before: Errands) throws -> Bool {
+        try change(Errands(), "errands.json") { now in
+            guard before.find(said) == nil || now.find(said) != nil else { return false }
+            return now.learn(said, errand)
+        }
+    }
 
     public func forgetTask(_ place: Int) throws { try change(SavedTasks(), "tasks.json") { _ = $0.forget(place + 1) } }
     public func forgetRecipe(_ place: Int) throws { try change(Recipes(), "recipes.json") { $0.forget(place) } }

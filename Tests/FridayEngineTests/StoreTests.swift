@@ -28,6 +28,9 @@ extension Store {
 }
 
 private func entry(_ said: String) -> Entry { Entry(said: said, app: "Notes", ending: .done, words: "ok", seconds: 1, usedAI: true) }
+private func plan() throws -> Plan { try Plan(reading: "press button \"New\"\nsee button \"Done\"\ndone \"ok\"") }
+private func chat() throws -> Plan { try Plan(reading: "open \"Chat\"\nsee field \"Search\"\npress row \"Maya\"\nsee title \"Maya\"\ndone \"ok\"") }
+private func recipe(_ said: String) throws -> Recipe { try #require(Recipe(said: said, app: "Reminders", plans: [plan()])) }
 
 @Test func aHalfWrittenHistoryIsKeptAndSaidOnce() throws {
     try inARoom { store, heard in
@@ -40,6 +43,15 @@ private func entry(_ said: String) -> Entry { Entry(said: said, app: "Notes", en
         // The next one doesn't take the place of the first.
         try store.put("", "history.json")
         #expect(store.history().isEmpty && store.text("history.json.bad") == half && store.text("history.json.2.bad") == "")
+    }
+}
+
+@Test func oneMoreRecipeDoesntWipeThoseThatCantBeRead() throws {
+    try inARoom { store, _ in
+        try store.put("{", "recipes.json")
+        #expect(try store.learn(recipe("show my lists"), before: Recipes()))
+        #expect(store.text("recipes.json.bad") == "{")
+        #expect(try store.recipes().list.map(\.words) == ["show my lists"])
     }
 }
 
@@ -81,6 +93,29 @@ private func entry(_ said: String) -> Entry { Entry(said: said, app: "Notes", en
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: store.folder.path) }
         #expect(throws: (any Error).self) { try store.add(entry("new")) }
         #expect(store.text("history.json") == "{" && heard.words.first?.contains("can't move") == true)
+    }
+}
+
+@Test func whatYouForgetDuringATaskStaysForgotten() throws {
+    try inARoom { store, _ in
+        // The recipe of one app.
+        _ = try store.learn(recipe("show my lists"), before: Recipes())
+        let recipes = try store.recipes()
+        try store.forgetLearned()
+        #expect(try store.learn(recipe("show my day"), before: recipes))
+        #expect(try store.recipes().list.map(\.words) == ["show my day"])
+        #expect(try !store.learn(recipe("show my lists"), before: recipes))
+        // A saved task.
+        func learn(_ said: String, replacing old: SavedTask? = nil, before: SavedTasks) throws -> String? {
+            try store.learn(said, plan: chat(), app: "Chat", replacing: old, before: before)?.words
+        }
+        #expect(try learn("open Maya's chat", before: SavedTasks()) == "open ‹who›'s chat")
+        let tasks = try store.tasks()
+        try store.forgetTask(0)
+        #expect(try learn("show me Maya", before: tasks) == "show me ‹who›")
+        #expect(try learn("open Maya's chat", before: tasks) == nil)
+        #expect(try learn("go to Maya", replacing: tasks.list.first, before: tasks) == nil)
+        #expect(try store.tasks().list.map(\.words) == ["show me ‹who›"])
     }
 }
 

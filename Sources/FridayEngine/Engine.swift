@@ -114,7 +114,8 @@ public struct Engine: Sendable {
         let quick = Quick.read(said, apps: installed.map(\.name))
         let looks = quick == nil && Glance.asked(said)
         // If it may need several apps, the AI says which. A list that worked before is known already.
-        let old = quick == nil && !looks ? (try? store.errands())?.find(said) : nil
+        let lists = quick == nil && !looks ? try? store.errands() : nil
+        let old = lists?.find(said)
         let isSeveral = old != nil || quick == nil && !looks && Errand.maybe(said) { Self.app(for: $0, among: installed)?.name }
         let known = quick == nil && !looks && !isSeveral ? Self.app(for: said, among: installed) : nil
         if quick == nil, !isSeveral, known == nil, !looks, let reply = SmallTalk.reply(to: said) { return (.answered(reply, usedAI: false), "") }
@@ -155,7 +156,7 @@ public struct Engine: Sendable {
                 }
                 func several(_ errand: Errand, _ words: String) async throws -> Outcome {
                     used.withLock { $0 = errand.apps.joined(separator: ", ") }
-                    return try await perform(errand, for: words, knownAs: words == said ? said : nil, usedAI: old == nil, among: installed, stop: stop, takeMouse: takeMouse, with: yours)
+                    return try await perform(errand, for: words, knownAs: words == said ? said : nil, before: lists, usedAI: old == nil, among: installed, stop: stop, takeMouse: takeMouse, with: yours)
                 }
                 if let old { return try await several(old, said) }
                 var wish = Planner.Wish(said), app = known
@@ -258,7 +259,7 @@ public struct Engine: Sendable {
 
     /// `said`: your own words. What a job may do comes from them and your answers, never from the AI's words for the job.
     func perform(
-        _ errand: Errand, for said: String, knownAs: String?, usedAI: Bool, among installed: [InstalledApp], stop: StopSignal, takeMouse: @escaping @Sendable () -> Void, with you: You
+        _ errand: Errand, for said: String, knownAs: String?, before: Errands? = nil, usedAI: Bool, among installed: [InstalledApp], stop: StopSignal, takeMouse: @escaping @Sendable () -> Void, with you: You
     ) async throws -> Outcome {
         let yours = Mutex(said), lines = Mutex(errand.lines), saidNo = Mutex(false)
         var inside = you
@@ -329,8 +330,7 @@ public struct Engine: Sendable {
         let (words, went) = Errand.ending(end)
         if Task.isCancelled || stop.why != nil { return .stopped(Self.stopped + words) }
         guard went else { return .stopped(words) }
-        if learns, let knownAs, end.allSatisfy({ $0.state == .done }), var known = try? store.errands(), known.learn(knownAs, errand) {
-            try? store.save(known)
+        if learns, let knownAs, end.allSatisfy({ $0.state == .done }), (try? store.learn(knownAs, errand, before: before ?? Errands())) == true {
             you.tell(.learned(knownAs))
         }
         return .done(words, usedAI: usedAI)
@@ -440,8 +440,7 @@ public struct Engine: Sendable {
                 let words = Planner.Wish(yours ?? said, added).words
                 hands.asked = plan.people
                 let result = await run(plan, Permit(yourWords: words, plan: plan, app: name), hands, with: you)
-                if case .done = result, learns, added.isEmpty, var tasks, let task = tasks.learn(said, plan: plan, app: name, replacing: old) {
-                    try? store.save(tasks)
+                if case .done = result, learns, added.isEmpty, let tasks, let task = try? store.learn(said, plan: plan, app: name, replacing: old, before: tasks) {
                     you.tell(.learned(task.words))
                 }
                 return outcome(of: result, usedAI: true)
@@ -513,10 +512,7 @@ public struct Engine: Sendable {
             switch result {
             case .done(let summary, let recipe, let usedAI):
                 if !usedAI { you.tell(.way(.memory)) }
-                if let recipe, learns {
-                    var recipes = recipes
-                    recipes.learn(recipe)
-                    try? store.save(recipes)
+                if let recipe, learns, (try? store.learn(recipe, before: recipes)) == true {
                     you.tell(.learned(recipe.shown))
                 }
                 return .done(summary, usedAI: usedAI)

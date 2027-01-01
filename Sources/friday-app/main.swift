@@ -4,6 +4,7 @@
 import AppKit
 import Brains
 import FridayCore
+import FridayEngine
 import MacHands
 import Voice
 import Synchronization
@@ -244,8 +245,6 @@ func seconds(since start: ContinuousClock.Instant) -> String {
 
 // MARK: Any other app
 
-let recipesFile = tasksFile.deletingLastPathComponent().appending(path: "recipes.json")
-
 /// Works in an app nobody prepared. False if you named none.
 func exploreIfNamed(_ said: String) async -> Bool {
     let apps = InstalledApp.all()
@@ -257,10 +256,12 @@ func exploreIfNamed(_ said: String) async -> Bool {
         return true
     }
     do {
-        var recipes = (try? JSONDecoder().decode(Recipes.self, from: Data(contentsOf: recipesFile))) ?? Recipes()
+        var store = Store()
+        store.trouble = { print("  \($0).") }
+        let known = (try? store.recipes()) ?? Recipes()
         let explorer = Explorer(brain: try await brain(), app: name, said: said, ownNames: app.ownNames())
         print("  I don't know \(name) yet, so I'll look and work it out. To stop me, move the mouse or press Esc twice.\n")
-        let known = recipes, start = ContinuousClock.now
+        let start = ContinuousClock.now
         var log = ""
         watch.takeMouse()
         let task = Task.detached {
@@ -275,10 +276,7 @@ func exploreIfNamed(_ said: String) async -> Bool {
         switch result {
         case .done(let summary, let recipe, let usedAI):
             print("\nDone: \(summary)  (\(seconds(since: start))\(usedAI ? "" : ", no AI used"))")
-            if let recipe {
-                recipes.learn(recipe)
-                try JSONEncoder().encode(recipes).write(to: recipesFile, options: .atomic)
-                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: recipesFile.path)
+            if let recipe, try store.learn(recipe, before: known) {
                 print("Next time I can do this without AI: \(recipe.shown)")
             }
         case .need(let question): print("\nI need to know: \(question)\nPlease say it again with that in it.")
