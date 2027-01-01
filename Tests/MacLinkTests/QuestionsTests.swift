@@ -119,3 +119,20 @@ private let own = ToPhone.macsOwn
     #expect(await !desk.ask { _ in desk.questions.stop() } && desk.told.last == .ended(id: own, words: "Your Mac has stopped", went: true))
     #expect(await desk.askWords({ _ in desk.questions.stop() }) == nil)
 }
+
+/// Esc twice ends the task that asks. Its question ends with it, and doesn't stay until the time is up.
+@Test(.timeLimit(.minutes(1))) @MainActor func aTaskThatIsStoppedNoLongerAsks() async {
+    let desk = Desk()
+    let one = Task { await desk.send(within: 4) }
+    await desk.until { desk.questions.waitsForYes }
+    one.cancel()
+    #expect(await !one.value && desk.told.last == .ended(id: own, words: "Your Mac has stopped", went: true))
+    let words = Task { await desk.questions.words("Which list?") { desk.questions.leave(after: 4) } }
+    await desk.until { desk.questions.waitsForWords }
+    words.cancel()
+    #expect(await words.value == nil && desk.told.last == .ended(id: own, words: "Your Mac has stopped", went: true))
+    // One that is asked after the stop ends at once too.
+    let late = Task { await desk.send(within: 4) }
+    late.cancel()
+    #expect(await !late.value && desk.told.last == .ended(id: own, words: "Your Mac has stopped", went: true))
+}

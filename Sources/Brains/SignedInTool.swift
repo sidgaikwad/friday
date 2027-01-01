@@ -24,6 +24,9 @@ enum SignedInTool {
         process.standardOutput = out
         process.standardError = FileHandle.nullDevice
 
+        // A tool that ends before it has read everything must not end Friday too.
+        _ = fcntl(into.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+
         // Not `waitUntilExit`: on a thread like this one it can wait forever for a program that is already gone.
         let (ended, end) = AsyncStream.makeStream(of: Void.self)
         process.terminationHandler = { _ in end.finish() }
@@ -35,8 +38,8 @@ enum SignedInTool {
                 process.terminate()
             }
             defer { timer.cancel() }
-            into.fileHandleForWriting.write(Data(input.utf8))
-            try into.fileHandleForWriting.close()
+            try? into.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+            try? into.fileHandleForWriting.close()
             let data = await withCheckedContinuation { done in
                 DispatchQueue.global().async { done.resume(returning: out.fileHandleForReading.readDataToEndOfFile()) }
             }

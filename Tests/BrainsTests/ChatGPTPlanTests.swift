@@ -27,3 +27,9 @@ private let warning = #"{"type":"item.completed","item":{"id":"0","type":"error"
     for tool in ["shell_tool", "unified_exec", "computer_use", "browser_use", "apps", "plugins", "hooks", "code_mode_host"] { #expect(zip(all, all.dropFirst()).contains { $0 == ("--disable", tool) }, "\(tool)") }
     #expect(all.last == "-" && !ChatGPTPlan.arguments(in: URL(filePath: "/tmp/x"), model: "a", picture: false).contains("--image"))
 }
+
+/// A tool that ends at once never reads what it gets. That must be no answer, and not the end of Friday.
+@Test func aToolThatReadsNothingDoesNotEndFriday() async throws {
+    let said = try await SignedInTool.run(URL(filePath: "/bin/sh"), who: "ChatGPT", input: String(repeating: "a", count: 1_000_000)) { _ in ["-c", "echo no"] }
+    #expect(String(decoding: said, as: UTF8.self) == "no\n")
+}
