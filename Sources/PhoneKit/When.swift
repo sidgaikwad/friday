@@ -34,7 +34,7 @@ struct When: Equatable {
         }
 
         // "In 20 minutes", "in an hour and a half", "in half an hour".
-        let short = #"\b(?:in|after) (?!(?:an?|one) second\b)\#(span)(?: from now)?\b"#, long = #"\b(?:in|after) \#(count) (days?|weeks?)(?: from now)?\b"#
+        let short = #"\b(?:in|after) (?!(?:an?|one) second\b(?! *(?:$|[,.!?]|(?:to|from|and|that|about)\b)))\#(span)(?: from now)?\b"#, long = #"\b(?:in|after) \#(count) (days?|weeks?)(?: from now)?\b"#
         // "Hand in a second copy" is no time. The first one counts: "in a week to check in 2 hours before the flight".
         let daysAt = text.first(long)?.range.lowerBound ?? text.endIndex
         if let first = text.first(short), first.range.lowerBound < daysAt, let seconds = length(first.parts[0] ?? "") {

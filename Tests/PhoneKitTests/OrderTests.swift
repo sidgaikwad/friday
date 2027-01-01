@@ -314,7 +314,7 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     let tests: [(String, Order)] = [
         ("set a timer for two and half hours", .timer(seconds: 9000)), ("set a timer for one and three quarter hours", .timer(seconds: 6300)), ("set a timer for two and three quarters hours", .timer(seconds: 9900)), ("set a timer for 2 and a quarter hours", .timer(seconds: 8100)),
         ("set a timer for one hour and half an hour", .timer(seconds: 5400)),
-        ("remind me tomorrow at 9 to hand in a second copy", .remind("Hand in a second copy", day(31, 9))), ("remind me in 30 seconds to look", .remind("Look", now.addingTimeInterval(30))),
+        ("remind me tomorrow at 9 to hand in a second copy", .remind("Hand in a second copy", day(31, 9))), ("remind me in a second to look", .remind("Look", now.addingTimeInterval(1))), ("remind me in 30 seconds to look", .remind("Look", now.addingTimeInterval(30))),
     ]
     for (said, order) in tests { #expect(read(said) == order, "\(said)") }
 }
