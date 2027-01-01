@@ -10,6 +10,7 @@ final class OneTask: Sendable {
     private struct State {
         var calls = 0
         var brief: String?
+        var sent: [String: Int] = [:]
     }
     private let state = Mutex(State()), now: @Sendable () -> Duration, began: Duration
 
@@ -25,6 +26,13 @@ final class OneTask: Sendable {
         if let why = enough() { throw Enough(description: why) }
         state.withLock { $0.calls += 1 }
     }
+
+    // MARK: What was sent
+
+    /// Your yes may have sent it, whatever is seen after that. So it counts from then on.
+    func agreed(_ question: Question) { if question.risk == .send { state.withLock { $0.sent[folded(question), default: 0] += 1 } } }
+    func sent(_ question: Question) -> Int { state.withLock { $0.sent[folded(question), default: 0] } }
+    private func folded(_ question: Question) -> String { (question.who ?? "").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
 
     /// What History may hold of the end, if what was said may have something in it that was read.
     var brief: String? {
@@ -65,10 +73,11 @@ struct LimitedLive: LiveSteps {
 
 /// What one line did, for the AI that writes the next ones. Why a step failed can hold words from the screen, so only what the AI may know gets in here.
 final class Trace: Sendable {
-    private let state = Mutex<(steps: [String], why: String?, isOver: Bool)>(([], nil, false))
+    private let state = Mutex<(steps: [String], why: String?, isSure: Bool, isOver: Bool)>(([], nil, false, false))
 
     func did(_ step: String) { state.withLock { $0.steps.append(step) } }
-    func why(_ why: String) { state.withLock { $0.why = why } }
+    /// `isSure`: the real reason, and what follows from it says less.
+    func why(_ why: String, isSure: Bool = false) { state.withLock { if !$0.isSure { ($0.why, $0.isSure) = (why, isSure) } } }
     /// You said no, or something may have been sent. Then no other way is looked for.
     func agreed(_ question: Question, _ yes: Bool) { if !yes || question.risk != nil { state.withLock { $0.isOver = true } } }
     var isOver: Bool { state.withLock { $0.isOver } }
@@ -76,7 +85,7 @@ final class Trace: Sendable {
 
     /// `didWork`: then only its steps are of use.
     func told(didWork: Bool) -> String? {
-        let (steps, why, _) = state.withLock { $0 }
+        let (steps, why, _, _) = state.withLock { $0 }
         if didWork { return nil }
         // The last ones say best how far it got, and what was kept is among them.
         let shown = steps.suffix(80).filter { !$0.hasPrefix("look ") && !$0.hasPrefix("see ") }

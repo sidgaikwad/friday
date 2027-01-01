@@ -78,6 +78,7 @@ enum SendingWords {
         return notSend.contains { words.hold(folded($0)) }
     }
 
+    static var starts: [String] { send.map(folded) }
     static var all: [String] { Array(send) + notSend.flatMap { $0.split(separator: " ").map(String.init) } }
 
     static func ask(for words: String) -> Bool {

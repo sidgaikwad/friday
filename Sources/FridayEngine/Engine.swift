@@ -116,6 +116,8 @@ public struct Engine: Sendable {
     /// The task that is going, and the line of it.
     var task = OneTask()
     private var trace: Trace?
+    /// For a line that was written along the way: the sentences that say who may get a message.
+    private var writesOnlyIn: [String]?
     /// A test puts its own clock here.
     var makeTask: @Sendable () -> OneTask = { OneTask() }
 
@@ -260,6 +262,7 @@ public struct Engine: Sendable {
                 noting.agree = { question in
                     let yes = await yours.agree(question)
                     trace.agreed(question, yes)
+                    if yes { self.task.agreed(question) }
                     return yes
                 }
                 let outcome = try await one.run(wish, in: app, stop: stop, with: noting)
@@ -423,9 +426,12 @@ public struct Engine: Sendable {
         }
         inside.agree = { question in
             let agreed = await you.agree(question)
-            if !agreed { saidNo.withLock { $0 = true } }
+            if agreed { task.agreed(question) } else { saidNo.withLock { $0 = true } }
             return agreed
         }
+        // The first list was written before anything was read. What comes later can't add an address, a message or somebody who gets one.
+        let addresses = errand.jobs.compactMap { if case .site(let address) = $0.place { address } else { nil } }
+        let messages = errand.jobs.compactMap { if case .app(let name) = $0.place, Permit.sends(in: name) { $0.words } else { nil } }
         // What you add belongs to your words, also for the jobs after this one.
         inside.answer = { question in
             guard let answer = await you.answer(question) else { return nil }
@@ -461,6 +467,19 @@ public struct Engine: Sendable {
                 if case .site = job.place { pageOpened = true } else { pageOpened = false }
                 keepWhatWasSent()
             }
+            var asking = asking
+            if turn.isLater {
+                inner.writesOnlyIn = [yours.withLock { $0 }] + messages
+                let agree = asking.agree
+                asking.agree = { question in
+                    // One that went out isn't sent again in other words.
+                    if question.risk == .send, let who = question.who, task.sent(question) >= max(1, Permit.messages(to: who, in: messages)) {
+                        trace.why("a message to \(who) went out already", isSure: true)
+                        return false
+                    }
+                    return await agree(question)
+                }
+            }
             func failed(_ why: String) -> Errand.Came {
                 trace.why(why)
                 told[turn.number] = trace.told(didWork: false)
@@ -472,6 +491,9 @@ public struct Engine: Sendable {
                 case .ask: return await asking.choose(job.words).map { .got($0) } ?? .left("No answer")
                 case .site(let address):
                     guard let url = Site.address(address) else { return failed("I don't know that website") }
+                    if turn.isLater, !Addresses(first: addresses, yours: yours.withLock { $0 }).mayOpen(address) {
+                        guard await asking.agree(Question(risk: nil, description: "May I open this page? \(url.absoluteString). You didn't name it, and an address can carry away what I read")) else { return .left("You said no") }
+                    }
                     outcome = .done(try await openSite(Site(url: url, name: url.host() ?? address), installed, blocked), usedAI: false)
                 case .look:
                     if pageOpened { try await Task.sleep(for: pageLoads) }
@@ -634,7 +656,9 @@ public struct Engine: Sendable {
                 // What you answered counts as your words too. The AI's question doesn't.
                 let words = Planner.Wish(yours ?? said, added).words
                 (hands as? AppHands)?.asked = plan.people
-                let result = await run(plan, Permit(yourWords: words, plan: plan, app: name), hands, with: you)
+                var permit = Permit(yourWords: words, plan: plan, app: name)
+                if let writesOnlyIn, Permit.sends(in: name) { permit = permit.only(writtenToIn: writesOnlyIn + added.map(\.answer)) }
+                let result = await run(plan, permit, hands, with: you)
                 if case .done = result, learns, added.isEmpty, let tasks, let task = try? store.learn(said, plan: plan, app: name, replacing: old, before: tasks) {
                     you.tell(.learned(task.words))
                 }

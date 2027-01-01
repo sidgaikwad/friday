@@ -12,7 +12,7 @@ public final class StrangeApp: TargetApp {
         /// What was kept, so a test can look at it.
         public var kept: [String] = []
 
-        public init(page: String = "home", typed: [String: String] = [:], on: Set<String> = []) { (self.page, self.typed, self.on) = (page, typed, on) }
+        public init(page: String = "home", typed: [String: String] = [:], on: Set<String> = [], kept: [String] = []) { (self.page, self.typed, self.on, self.kept) = (page, typed, on, kept) }
     }
 
     public let name: String

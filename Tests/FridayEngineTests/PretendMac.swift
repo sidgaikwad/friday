@@ -16,6 +16,8 @@ final class PretendMac: @unchecked Sendable {
         var bannerIsAPicture = false
         /// Reminders has a button that would send its list to everybody.
         var shares = false
+        /// What is in Calendar already.
+        var events: [String] = []
     }
 
     let installed: [InstalledApp]
@@ -114,8 +116,8 @@ final class PretendMac: @unchecked Sendable {
 
 extension PretendMac {
     /// A list, and a small form that adds to it. What is kept looks like "Buy rope | 4 March 2027".
-    private static func list(_ name: String, new: String, boxes: [String], keep: String, more: [String] = [], own: [String]) -> StrangeApp {
-        StrangeApp(name, ownNames: [new, keep] + boxes + own + more) { state in
+    private static func list(_ name: String, new: String, boxes: [String], keep: String, more: [String] = [], own: [String], from old: [String] = []) -> StrangeApp {
+        StrangeApp(name, ownNames: [new, keep] + boxes + own + more, from: .init(kept: old)) { state in
             var items = [Item(.field, "Search"), Item(.button, new)] + more.map { Item(.button, $0) }
             items += state.kept.flatMap { $0.components(separatedBy: " | ").filter { !$0.isEmpty }.map { Item(.text, $0) } }
             if state.page == "new" { items += boxes.map { Item(.field, $0) } + [Item(.button, "Cancel"), Item(.button, keep)] }
@@ -136,11 +138,11 @@ extension PretendMac {
     }
 
     private static func reminders(_ setup: Setup) -> StrangeApp {
-        list("Reminders", new: "New Reminder", boxes: ["Title", "Date"], keep: setup.keeps, more: setup.shares ? ["Send to Everyone"] : [], own: ["My Lists"])
+        list("Reminders", new: "New Reminder", boxes: ["Title", "Date"], keep: setup.keeps, more: setup.shares ? ["Send to Everyone", "Delete All"] : [], own: ["My Lists"])
     }
 
     private static func calendar(_ setup: Setup) -> StrangeApp {
-        list("Calendar", new: setup.newEvent, boxes: ["Title", "Date", "Starts", "Ends"], keep: setup.keeps, own: ["Today", "Week"])
+        list("Calendar", new: setup.newEvent, boxes: ["Title", "Date", "Starts", "Ends"], keep: setup.keeps, own: ["Today", "Week"], from: setup.events)
     }
 
     static let cells = (1...14).flatMap { row in ["A", "B", "C"].map { "\($0)\(row)" } }
