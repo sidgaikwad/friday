@@ -1041,6 +1041,21 @@ extension Stage {
     }
 }
 
+/// A question that began on the Mac: its look at your voice is ready when you answer.
+@Test(.timeLimit(.minutes(1))) @MainActor func itGetsReadyToKnowYourVoice() async throws {
+    let one = Stage(voice: true), desk = try await together(one)
+    defer { desk.close() }
+    one.phone.settings.onlyMyVoice = true
+    one.ears.waits = true
+    let send = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    #expect(one.waker.warmed == 0)
+    one.phone.listen()
+    await one.until { one.waker.warmed == 1 }
+    one.phone.agree(false)
+    #expect(await !send.value)
+}
+
 /// "Hey Friday, send it", and then "stop", before its other ears are open. Anything but another yes is doubt.
 @Test(.timeLimit(.minutes(1)), arguments: [("Stop", false), ("Hold on", nil), ("", nil), ("Send it", true)] as [(String, Bool?)]) @MainActor func whatComesBehindHeyFridaySendItCounts(said: String, answer: Bool?) async throws {
     try await answers(["Maybe", "Maybe"]) { one, mac in

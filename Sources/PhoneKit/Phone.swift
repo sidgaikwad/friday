@@ -236,6 +236,7 @@ public final class Phone {
     private var whole: String?
     private var work: Task<Void, Never>?
     @ObservationIgnored private var hearing: Task<Void, Never>?
+    @ObservationIgnored private var warming: Task<Void, Never>?
     @ObservationIgnored private var call: LinkGuest.Call?
     @ObservationIgnored private var onMac: (id: Int, turn: UUID, think: Planner.Sent?, go: CheckedContinuation<Void, Never>)?
     @ObservationIgnored private var count = 0
@@ -405,6 +406,7 @@ public final class Phone {
         if settings.speaks { getVoiceReady() }
         let isYesOrNo = agreeing != nil, looks = (byItself || agreeing != nil || isCalled) && settings.onlyMyVoice
         let sends = agreeing.map { $0.ask.sends && !$0.byHand } ?? false
+        if looks { getPrintReady() }
         if isYesOrNo { hears(agreeing?.ears == .notYou ? .notYou : .open) } else { show(.listening("")) }
         hearing = Task {
             // Stopped before it began: then the microphone stays closed.
@@ -721,6 +723,12 @@ public final class Phone {
         guard request.isEmpty else { return say(request, bySpeech: true) }
         listen()
         called = (one.since, .now.addingTimeInterval(4))
+    }
+
+    /// The first look at a voice takes seconds, and behind a "send it" it has only two.
+    private func getPrintReady() {
+        guard settings.onlyMyVoice, mine != nil, warming == nil else { return }
+        warming = Task { await waker?.ready(); warming = nil }
     }
 
     private func isYou(_ one: Overheard, isAnswer: Bool = false) async -> Bool {
@@ -1791,8 +1799,7 @@ public final class Phone {
     private func ask(_ words: String) {
         askedAgain = false
         guard bySpeech || agreeing != nil && hearsTyped else { return }
-        // Its first look at a voice takes seconds, and behind a "send it" it has only two.
-        if settings.onlyMyVoice, mine != nil { Task { await waker?.ready() } }
+        getPrintReady()
         Task {
             guard await speak(words) else { return }
             if agreeing?.byHand == false || missing != nil, !isListening { listen(byItself: true) }
