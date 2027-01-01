@@ -18,6 +18,8 @@ public struct Privacy: Sendable {
         let plain = folded(name)
         guard plain.contains(where: \.isLetter), name.count <= 80 else { return false }
         if ownNames.contains(plain) || mightBe(said, name) { return true }
+        // "Mark as read" is a control, and "Call Mark" is a person.
+        if mightBe(name, "mark"), !["as", "all", "read", "unread", "complete", "completed", "done", "selected"].contains(where: { mightBe(name, "mark " + $0) }) { return false }
         let words = Words(name).list
         // A small number only tells two alike things apart, such as "Timer 2".
         let real = words.filter { !($0.count <= 2 && $0.allSatisfy(\.isNumber)) }
