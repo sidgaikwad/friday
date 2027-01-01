@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import StarUI
@@ -169,4 +170,11 @@ import Testing
     #expect(Ask("Pay?", yes: "Pay", ears: .byHand).hint == "Your voice can't do this one")
     #expect(Ask("Pay?", yes: "Pay").hint == nil, "it doesn't listen, so it doesn't say that it does")
     #expect(Ask("Send to Maya?", yes: "Send", sends: true, ears: .soon).line == "Sending")
+}
+
+@Test @MainActor func everyAnswerToPickIsInThePill() {
+    for ears in [Ask.Ears.off, .open] {
+        let ask = Ask("Which airport?", choices: ["Charles de Gaulle", "Frankfurt am Main", "Amsterdam Schiphol"], place: "Web", ears: ears), plan = AskPlan(ask)
+        #expect(AskPlan.controls(ask) + 2 * AskPlan.end <= plan.width && plan.width < BarView<EmptyView>.space.width, "\(ears): \(AskPlan.controls(ask)) in \(plan.width)")
+    }
 }
