@@ -111,7 +111,7 @@ public enum WakeWord {
 
     /// Only a clear yes or no, for answering a question out loud. Anything else is `nil`, and is asked again.
     public static func answer(in heard: String) -> Bool? {
-        let words = heard.lowercased().split { !$0.isLetter && $0 != "'" }.map(String.init)
+        let words = heard.lowercased().replacing("’", with: "'").split { !$0.isLetter && $0 != "'" }.map(String.init)
         guard !words.isEmpty, words.count <= 5 else { return nil }
         let no: Set = ["no", "nope", "don't", "dont", "stop", "cancel", "wait", "not", "never", "nahi", "nako", "mat"]
         if words.contains(where: no.contains) { return false }
