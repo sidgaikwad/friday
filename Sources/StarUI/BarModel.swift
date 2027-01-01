@@ -73,6 +73,8 @@ public final class BarModel {
         var isYours = false
         /// The app it is about, shown as a picture in front of the words.
         var place: String?
+        /// A question that needs more than one line, and how wide those are.
+        var rows = 1, wide = 0.0
     }
 
     private(set) var lines: [Line] = []
@@ -206,6 +208,7 @@ public final class BarModel {
         guard !words.isEmpty else { return }
         count += 1
         lines.append(Line(id: count, words: words, heard: Array(repeating: 0, count: words.split(separator: " ").count), isPage: isPage, isYours: state.kind <= 2, place: place))
+        if state.isAsking, let plan { (lines[lines.count - 1].rows, lines[lines.count - 1].wide) = (plan.titleLines, plan.textWidth) }
     }
 
     /// Where everything should end up.

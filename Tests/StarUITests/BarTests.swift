@@ -184,3 +184,12 @@ import Testing
     let model = after(1, .thinking("what do I need for tea"), .done("Water\nTea leaves\nMilk"))
     #expect(model.isPage && model.size.height >= 3 * 15, "one line would show only the first")
 }
+
+@Test @MainActor func aLongQuestionWithButtonsIsShownWhole() {
+    let long = "Which of the two airports in Paris do you want to fly to, and is it fine if you have to change planes on the way?"
+    for place in [nil, "Web"] {
+        func plan(_ title: String) -> AskPlan { AskPlan(Ask(title, message: "Press Answer and say it, or type it in the menu bar", yes: "Answer", place: place)) }
+        let one = plan("Which airport in Paris do you want to fly to?"), whole = plan(long)
+        #expect(!one.isRow && whole.height >= one.height + 15 && whole.width <= AskPlan.widest, "\(whole.height) is as high as one line: \(one.height)")
+    }
+}
