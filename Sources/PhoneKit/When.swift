@@ -48,7 +48,10 @@ struct When: Equatable {
         }
 
         // The day.
-        let isTonight = text.first(#"\btonight\b"#) != nil
+        // Only right beside the time: "at 3 to prepare for tonight" is this afternoon.
+        let word = #"(?:midnight|\#(hours)(?:[:.]\d{2})?(?: (?:fifteen|thirty|forty[ -]five|15|30|45))?(?: ?[ap]\.?m\b\.?)?(?: o'?clock)?)"#, night = "(?:tonight|(?:tomorrow|\(days.joined(separator: "|"))) night)"
+        let isNight = text.first(#"\b\#(night),? (?:(?:at|by|from) (?:(?:half|(?:a )?quarter|\#(count)) (?:past|to) )?\#(word)|midnight\b|\d{1,2}(?::\d{2}| ?[ap]\.?m\b))"#) != nil
+            || text.first(#"(?:\b(?:at|by|from|past|to) \#(word)|\bmidnight|\b\d{1,2}(?::\d{2}| ?[ap]\.?m\b\.?)) (?:\#(night)|at night)\b"#) != nil
         var day: Date?, part: String?
         if take(#"\bday after tomorrow\b"#) != nil { day = calendar.date(byAdding: .day, value: 2, to: now) }
         else if let parts = take(#"\btomorrow(?: (morning|afternoon|evening|night))?\b"#) { (day, part) = (calendar.date(byAdding: .day, value: 1, to: now), parts[1]) }
@@ -81,11 +84,11 @@ struct When: Equatable {
             default: if (1...6).contains(hour) { hour += 12 }
             }
         }
-        // "Tonight at 12", and at 1 or 2, is after midnight, so it is the next day. Unless it is that late already.
-        if isTonight || part == "night", clock.isSure ? hour < 5 : clock.hour == 12 || clock.hour < 5 {
+        // "Tonight at 12", and at 1 or 2, is after midnight, so it is the next day. Unless it is that late already, and the time is still to come.
+        if isNight, clock.isSure ? hour < 5 : clock.hour == 12 || clock.hour < 5 {
             hour = clock.hour % 12
             let isLate = calendar.component(.hour, from: now) < 5 && day.map { calendar.isDate($0, inSameDayAs: now) } ?? true
-            if !isLate { day = calendar.date(byAdding: .day, value: 1, to: day ?? now) }
+            if !isLate || at((hour, clock.minute), of: now, calendar).map({ $0 <= now }) ?? true { day = calendar.date(byAdding: .day, value: 1, to: day ?? now) }
         }
         guard hour < 24, var date = at((hour, clock.minute), of: day ?? now, calendar) else { return nil }
         let isToday = calendar.isDate(date, inSameDayAs: now)
@@ -97,6 +100,8 @@ struct When: Equatable {
         return When(date: date, hasTime: true, rest: text.tidy)
     }
 
+    private static let hours = #"(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"#
+
     /// `isSure`: with am or pm, or by the 24 hour clock.
     static func time(_ text: inout String) -> (hour: Int, minute: Int, isSure: Bool)? {
         func take(_ pattern: String) -> [String?]? {
@@ -106,7 +111,6 @@ struct When: Equatable {
         }
         if take(#"\b(?:at )?(?:noon|midday)\b"#) != nil { return (12, 0, true) }
         if take(#"\b(?:at )?midnight\b"#) != nil { return (0, 0, true) }
-        let hours = #"(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"#
         // "Ten past five", "a quarter to nine", "five thirty" and "5.30" become 5:10, 8:45 and 5:30, and are read like those.
         let isTime = #"(?! (?:minutes?|hours?|days?|people|percent|dollars?|euros?|rupees?|kilos?|kg)\b)\b"#
         if let found = text.first(#"\b(half(?= past)|(?:a )?quarter|(?<=\b(?:at|by) )(?:five|ten|twenty(?:[ -]five)?|5|10|20|25)) (past|to) \#(hours)\#(isTime)"#), let hour = number(found.parts[3]), (1...12).contains(hour), let word = found.parts[1]?.lowercased() {

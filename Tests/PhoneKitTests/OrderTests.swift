@@ -291,3 +291,18 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
         #expect(Order.read(said, now: day(4, 1, month: 1, year: 2027), calendar: calendar) == .alarm(date), "\(said)")
     }
 }
+
+/// "At 3 to prepare for tonight" was 3 in the night.
+@Test func tonightCountsOnlyBesideTheTime() {
+    let tests: [(String, Order)] = [
+        ("remind me at 3 to prepare for tonight", .remind("Prepare", day(30, 15))), ("remind me at 3 to cook for 2 tonight", .remind("Cook for 2", day(30, 15))),
+        ("remind me at 12 tonight to pack", .remind("Pack", day(31, 0))), ("remind me tonight at half past 12 to pack", .remind("Pack", day(31, 0, 30))), ("remind me at half past 12 tonight to pack", .remind("Pack", day(31, 0, 30))),
+        ("remind me at 2 am tonight to pack", .remind("Pack", day(31, 2))), ("remind me at 8 tonight to pack", .remind("Pack", day(30, 20))), ("remind me on Friday night at 12 to pack", .remind("Pack", day(2, 0, month: 1, year: 2027))),
+        // The same midnight, in other words.
+        ("remind me tomorrow night at 12 to pack", .remind("Pack", day(1, 0, month: 1, year: 2027))), ("remind me tomorrow at 12 at night to pack", .remind("Pack", day(1, 0, month: 1, year: 2027))), ("remind me tomorrow at 9 at night to pack", .remind("Pack", day(31, 21))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+    // Half past midnight: this 12 is over, the next one is meant.
+    #expect(Order.read("remind me tonight at 12 to pack", now: day(31, 0, 30), calendar: calendar) == .remind("Pack", day(1, 0, month: 1, year: 2027)))
+    #expect(Order.read("remind me at 2 at night to pack", now: day(31, 1), calendar: calendar) == .remind("Pack", day(31, 2)))
+}
