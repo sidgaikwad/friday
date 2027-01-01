@@ -27,7 +27,7 @@ public enum SmallTalk {
             (["who are you", "what are you", "what is your name", "what s your name", "whats your name", "who is this"], "I'm Friday. I do things on this Mac for you, and I answer questions."),
             (["what can you do", "what can you do for me", "what do you do", "how can you help", "how can you help me", "help", "help me"],
              "I can use the apps on this Mac for you, like Notes, Reminders and WhatsApp. I can work out sums and answer questions too. I always ask before I send anything."),
-            (["are you there", "can you hear me", "do you hear me"], "Yes, I'm here."),
+            (["are you", "can you hear me", "do you hear me"], "Yes, I'm here."),
             (["bye", "goodbye", "good bye", "see you", "see you later"], "See you!"),
             (["good night", "goodnight"], "Good night!"),
         ]
@@ -82,7 +82,10 @@ public struct Router: Sendable {
     }
 
     static func read(_ text: String) -> Route {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Some answers come wrapped as code.
+        let lines = text.split(whereSeparator: \.isNewline)
+        if lines.count == 3, lines[0].hasPrefix("```"), lines[2] == "```" { text = lines[1].trimmingCharacters(in: .whitespaces) }
         if !text.contains(where: \.isNewline) {
             if text.lowercased() == "look" { return .look }
             if let name = Plan.oneQuote(after: "app", in: text) { return .app(name) }
@@ -91,8 +94,15 @@ public struct Router: Sendable {
         }
         do {
             if let errand = try Errand(reading: text) {
-                // One job in one app is an ordinary task.
-                if errand.jobs.count == 1, case .app(let name) = errand.jobs[0].place { return .app(name) }
+                // One job is an ordinary task, and its answer is the answer.
+                if errand.jobs.count == 1 {
+                    switch errand.jobs[0].place {
+                    case .app(let name): return .app(name)
+                    case .site(let address): return .site(address)
+                    case .look: return .look
+                    case .ask: return .need(errand.jobs[0].words)
+                    }
+                }
                 return .several(errand)
             }
         } catch { return .muddled("\(error)") }

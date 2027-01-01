@@ -120,19 +120,20 @@ public struct BarView<Behind: View>: View {
         let move = model.calm ? 0 : (1 - come) * 7 - go * 7
         let tile = line.place == nil ? 0 : BarModel.tileRoom
         let start = bar.minX + (model.card.value * 4 + BarModel.words)
-        let room = line.isPage ? BarModel.pageRoom : min(model.state.isAsking ? AskPlan.widest : model.room, BarModel.measure(line.words)) + 2 + tile
-        let high = line.isPage ? BarModel.pageHeight(line.words) - 20 : 20
-        return HStack(spacing: BarModel.tileRoom - BarModel.tile) {
+        let more = Double(line.rows - 1) * AskPlan.titleLine
+        let room = line.isPage ? BarModel.pageRoom : line.rows > 1 ? line.wide : min(model.state.isAsking ? AskPlan.widest : model.room, BarModel.measure(line.words)) + 2 + tile
+        let high = line.isPage ? BarModel.pageHeight(line.words) - 20 : 20 + more
+        return HStack(alignment: line.rows > 1 ? .top : .center, spacing: BarModel.tileRoom - BarModel.tile) {
             if let place = line.place { AppTile(place, size: BarModel.tile, icon: model.icon(place)) }
             Text(lit(line))
             .font(.system(size: BarModel.textSize, weight: .medium))
-            .lineLimit(line.isPage ? BarModel.mostLines : 1)
+            .lineLimit(line.isPage ? BarModel.mostLines : line.rows)
             .truncationMode(line.isYours && !line.isPage ? .head : .tail)
         }
             .frame(width: room, height: high, alignment: line.isPage ? .topLeading : .leading)
             .blur(radius: model.calm ? 0 : ((1 - come) + go) * 4)
             .opacity(come * (1 - go) * model.glass.value)
-            .position(x: start + room / 2, y: (line.isPage ? bar.minY + 10 + high / 2 : center.y - model.lift.value) + move)
+            .position(x: start + room / 2, y: (line.isPage ? bar.minY + 10 + high / 2 : center.y - model.lift.value + more / 2) + move)
             // The bar uncovers the words as it opens.
             .mask(LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .leading, endPoint: .trailing)
                 .frame(width: 14).position(x: bar.maxX - 9 - model.stop.value * 18, y: bar.midY)
@@ -212,7 +213,7 @@ public struct BarView<Behind: View>: View {
     /// Under the title: what your yes is for, and what you can say. Then the buttons.
     private func question(_ ask: Ask, _ plan: AskPlan) -> some View {
         let show = model.card.value * model.glass.value, there = max(0, show * 1.6 - 0.6)
-        let left = bar.minX + AskPlan.start, top = center.y - model.lift.value + 10
+        let left = bar.minX + AskPlan.start, top = center.y - model.lift.value + 10 + plan.titleMore
         let high = plan.texts.reduce(0) { $0 + $1.height + 1.5 }, wide = AskPlan.controls(ask)
         return ZStack {
             VStack(alignment: .leading, spacing: 1.5) {

@@ -89,6 +89,9 @@ public struct Engine: Sendable {
         let guide = AppGuide.meant(by: said).app
         if guide == AppGuide.notes.app || guide == AppGuide.whatsapp.app { return find(guide) }
         let words = said.lowercased().split { !$0.isLetter }.map(String.init)
+        // "Tell Maya the meeting is at five" is a message, and nobody said in which app.
+        let wish = words.drop { ["please", "hey", "friday", "can", "could", "you", "just"].contains($0) }
+        if let verb = wish.first, ["tell", "text", "message", "ask", "send", "reply", "let"].contains(verb), wish.dropFirst().first != "me" { return nil }
         // Everyday things whose app nobody says.
         for (hints, app) in [(["timer", "alarm", "stopwatch"], "Clock"), (["remind", "reminder", "reminders", "todo"], "Reminders"), (["event", "meeting", "appointment"], "Calendar")]
         where words.contains(where: hints.contains) { return find(app) }

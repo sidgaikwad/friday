@@ -60,3 +60,19 @@ private func site(_ said: String, _ apps: [String] = []) -> Site? { if case .sit
     #expect(Quick.read("Open a new Claude Code session") == .claude(""))
     for said in ["tell Maya about Claude Code", "what is Claude Code", "open Claude"] { if case .claude = Quick.read(said) { Issue.record("\(said)") } }
 }
+
+@Test(arguments: ["slides.pptx", "photo.heic", "letter.rtf", "song.wav", "Friday.dmg", "book.epub", "logo.svg", "pic.webp"])
+func aFileIsNotAWebsite(name: String) { #expect(site("open \(name)") == nil && Site.address(name) == nil) }
+
+@Test func aSearchWithASecondWishIsNotOnlyASearch() {
+    for said in ["Search YouTube for lofi beats and play the first one", "google flights to Rome and text Maya the price", "search for cheap hotels, then open the first one on Google", "google it", "look that up", "look up that on Google"] { #expect(site(said) == nil, "\(said)") }
+    #expect(site("google salt and pepper")?.url.absoluteString == "https://www.google.com/search?q=salt%20and%20pepper")
+    #expect(site("google it jobs in Pune") != nil)
+}
+
+@Test(arguments: [
+    "google plug and play usb drivers", "google show and tell ideas", "google text and email marketing strategies", "google cut and save coupons", "google point and click adventure games",
+]) func twoWordsThatBelongTogetherAreStillASearch(said: String) { #expect(site(said) != nil) }
+
+@Test(arguments: ["google the score and tell me who won", "search YouTube for jazz and save it", "google cheap flights and remind me to book", "google flights to Rome and then tell my brother the price"])
+func aSecondWishGoesToTheAI(said: String) { #expect(site(said) == nil) }
