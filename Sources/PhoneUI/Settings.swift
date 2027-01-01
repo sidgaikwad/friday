@@ -48,7 +48,7 @@ struct SettingsSheet: View {
                 Section {
                     link("Who answers", answers, "brain") { BrainPage(phone: phone) }
                     link("Your Mac", macState, "macbook") { MacPage(phone: phone) }
-                    link("Zepto", phone.zepto.isConnected ? "Connected" : "Not connected", "cart") { ZeptoPage(zepto: phone.zepto) }
+                    link("Zepto", !phone.settings.fillsOwnCart ? "In its app" : phone.zepto.isConnected ? "Connected" : "Not connected", "cart") { ZeptoPage(phone: phone) }
                     link("Usage", "", "chart.bar") { UsagePage(phone: phone) }
                 }
                 Section {

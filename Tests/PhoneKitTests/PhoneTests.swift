@@ -1090,6 +1090,7 @@ private let trip = """
 /// Without a connected Zepto it once only opened the search, and said nothing about why.
 @Test @MainActor func withoutZeptoItSaysWhyAndAsks() async {
     let one = Stage()
+    one.phone.settings.fillsOwnCart = true
     one.phone.say("add a Monster Pipeline Punch can to my Zepto cart and proceed to pay")
     await one.until { one.phone.missing != nil }
     #expect(one.phone.missing == "Zepto isn't connected on this iPhone, so I can't put anything in a cart there. What shall I do?" && one.phone.choices == ["Connect Zepto", "Only open the search in the Zepto app"] && one.hands.opened.isEmpty)
@@ -1122,6 +1123,7 @@ private let trip = """
 
 @Test @MainActor func itConnectsZeptoAndGoesOn() async throws {
     let one = Stage()
+    one.phone.settings.fillsOwnCart = true
     one.zepto.set { $0.sells = [MadeUpZepto.thing("can", "Monster Pipeline Punch", "350 ml", 11000)] }
     // You close Zepto's page.
     one.phone.say("add Monster to my Zepto cart")
@@ -1173,6 +1175,7 @@ extension Stage {
     /// You connected Zepto before, and it sells this.
     func connectZepto(_ sells: [[String: Any]] = [MadeUpZepto.thing("can", "Monster Pipeline Punch", "350 ml", 11000), MadeUpZepto.thing("milk", "Toned Milk", "500 ml", 3000)]) {
         safe.all["zepto"] = zepto.key()
+        phone.settings.fillsOwnCart = true
         nonisolated(unsafe) let sells = sells
         zepto.set { $0.sells = sells }
         phone.zepto.look()
@@ -1202,13 +1205,13 @@ extension Stage {
     one.phone.say("yes", bySpeech: true)
     #expect(one.phone.agreeing?.ears == .byHand && one.placed.isEmpty)
     var turn = await one.press(false)
-    #expect(turn?.ending == .done && turn?.answer == "Added Monster Pipeline Punch, 350 ml, ₹110. Nothing is ordered, and it stays in the cart. Say \u{201C}pay for my Zepto cart\u{201D} when you want it.")
+    #expect(turn?.ending == .done && turn?.answer == "Added Monster Pipeline Punch, 350 ml, ₹110. Nothing is ordered. It stays in the cart I keep at Zepto, which the Zepto app doesn't show. Say \u{201C}pay for my Zepto cart\u{201D} when you want it.")
     // Nothing else came up, and no AI was asked.
     #expect(one.hands.opened.isEmpty && one.phone.spending.isEmpty && one.phone.agreeing == nil && one.placed.isEmpty)
     // Typed and tapped.
     one.phone.say("add 2 cans of Monster to my Zepto cart")
     await one.until { one.phone.agreeing != nil }
-    #expect(one.phone.agreeing?.title == "Add it to your Zepto cart?" && one.phone.agreeing?.message == "2 \u{00D7} Monster Pipeline Punch, 350 ml, ₹110 each, ₹220 together" && one.phone.agreeing?.yes == "Add" && one.phone.agreeing?.byHand == false && one.phone.agreeing?.place == "Zepto")
+    #expect(one.phone.agreeing?.title == "Add it to Friday's Zepto cart?" && one.phone.agreeing?.message == "2 \u{00D7} Monster Pipeline Punch, 350 ml, ₹110 each, ₹220 together" && one.phone.agreeing?.yes == "Add" && one.phone.agreeing?.byHand == false && one.phone.agreeing?.place == "Zepto")
     one.phone.agree(true)
     turn = await one.press(false)
     #expect(one.zepto.cart == ["can": 3] && turn?.ending == .done)
@@ -1659,6 +1662,28 @@ extension Stage {
     #expect(one.hands.opened.last == "https://www.zepto.com/search?query=lassi")
     #expect(Order.atZepto("search for lassi", isJust: true) == nil, "that is no wish for the cart")
     #expect(Order.atZepto("add bread too", isJust: true) == .buy("bread", count: 1) && Order.atZepto("go to pay", isJust: true) == .basket(.pay))
+}
+
+// MARK: What went wrong on 1 January 2027
+
+/// The ears wrote "car", an AI was asked, and Friday filled a cart that the Zepto app never shows.
+@Test @MainActor func zeptoWishesGoToTheAppWithTheCartYouSee() async {
+    let one = Stage()
+    // Connected or not makes no difference.
+    one.connectZepto()
+    one.phone.settings.fillsOwnCart = false
+    #expect(await one.say("Open Zepto search monster pipeline Punch and add that to my car")?.answer == "Here is monster pipeline Punch in Zepto. You tap Add, and you pay there.")
+    #expect(one.hands.opened == ["https://www.zepto.com/search?query=monster%20pipeline%20Punch"])
+    // Several things: one page after the other, and no other page of Zepto on top of it.
+    #expect(await one.say("add milk to my Zepto cart and proceed to pay")?.answer == "Here is milk in Zepto. You tap Add, and you pay there." && one.hands.opened.count == 2)
+    // It can't see that cart, so it doesn't claim anything about it.
+    #expect(await one.say("pay for my Zepto order")?.answer == "Here is the Zepto app. Your cart is in there, and paying is yours to do." && one.hands.opened.last == "https://www.zepto.com/")
+    #expect(one.zepto.cart.isEmpty && one.placed.isEmpty && one.zepto.tools.isEmpty && one.phone.spending.isEmpty && one.phone.agreeing == nil)
+}
+
+@Test @MainActor func aPlanForZeptoGoesToTheAppToo() async {
+    let brain = PlanBrain([#"{"do":[{"act":"cart","in":"Zepto","what":"milk","count":1},{"act":"pay","in":"Zepto"}],"say":"","ask":""}"#]), one = Stage(plans: brain)
+    #expect(await one.say("we ran out of milk, sort it out")?.answer == "Here is milk in Zepto. You tap Add, and you pay there." && one.hands.opened == ["https://www.zepto.com/search?query=milk"])
 }
 
 @Test @MainActor func aTapBesideThePillStopsItRightThere() async {

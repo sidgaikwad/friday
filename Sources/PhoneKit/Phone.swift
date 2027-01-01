@@ -891,7 +891,7 @@ public final class Phone {
         let first = added.map { $0 + " " } ?? ""
         do {
             guard case .due(let due, let isNew) = try await errand.pay(isFresh: isFresh || added != nil, without: missed) else {
-                return end(id, "\(first)Nothing is ordered, and it stays in the cart. Say \u{201C}pay for my Zepto cart\u{201D} when you want it.", added == nil ? .answered : .done)
+                return end(id, "\(first)Nothing is ordered. It stays in the cart I keep at Zepto, which the Zepto app doesn't show. Say \u{201C}pay for my Zepto cart\u{201D} when you want it.", added == nil ? .answered : .done)
             }
             let number = due.number.flatMap { $0.count <= 16 ? " \($0)" : nil } ?? "", what = "\(first)\(isNew ? "The order\(number) is placed" : "That order\(number) is waiting"), \(ZeptoThing.rupees(due.total)) to pay."
             if Task.isCancelled {
@@ -982,8 +982,27 @@ public final class Phone {
         }
     }
 
+    /// The cart that counts is the one you see in the Zepto app, and no app can fill that from outside. So Friday opens Zepto on what you want, and you tap Add. Its own cart only if you chose it in Settings.
+    private func inZeptoApp(_ order: Order) -> Order {
+        guard !settings.fillsOwnCart else { return order }
+        switch order {
+        case .buy(let what, _): return .find(.zepto, what)
+        case .fill(let words, let inner, let clock): return .fill(words, like: inZeptoApp(inner), clock)
+        case .several(let all):
+            let all = inZeptoApp(all)
+            return all.count == 1 ? all[0] : .several(all)
+        default: return order
+        }
+    }
+    private func inZeptoApp(_ all: [Order]) -> [Order] {
+        guard !settings.fillsOwnCart else { return all }
+        let all = all.map { inZeptoApp($0) as Order }
+        // The page with what you want stays in front, instead of the first page of Zepto.
+        return all.contains { if case .find(.zepto, _) = $0 { true } else { false } } ? all.filter { if case .basket = $0 { false } else { true } } : all
+    }
+
     private func perform(_ order: Order, _ said: String, _ id: UUID) async throws {
-        var order = order
+        var order = inZeptoApp(order)
         // In a list that is asked once, before it begins.
         if gathered == nil, order.fillsCart {
             let all = if case .several(let all) = order { all } else { [order] }
@@ -1096,6 +1115,9 @@ public final class Phone {
             // In a list, paying is a step of its own.
             guard gathered == nil, done.isDone else { return came(done) }
             try await pay(id, after: done.words)
+        case .basket where !settings.fillsOwnCart:
+            // Nobody but you sees into that cart.
+            await open(PhoneApp.named("zepto")?.link ?? "", "Here is the Zepto app. Your cart is in there, and paying is yours to do.", or: "I couldn't open Zepto. Is it on this iPhone?", in: "Zepto")
         case .basket(let wish):
             zepto.look()
             guard zepto.isConnected else { throw PhoneTrouble("\(zepto.why), and I can only see a cart there that I fill myself. Connect it in Settings, under Zepto") }
@@ -1316,7 +1338,7 @@ public final class Phone {
         let before = Array(earlier.suffix(6).filter { [.answered, .done].contains($0.ending) && !$0.said.isEmpty || $0.id == left?.turn }.map { Planner.Exchange(question: $0.said, answer: $0.id == left?.turn ? left?.question ?? "" : $0.answer) })
         // A locked iPhone gets answers, but nothing is started.
         var isPlan = !hands.isLocked
-        let sent = hands.isLocked ? PhoneTalk.prompt(question, before: before, isSmall: false) : PhonePlan.prompt(question, before: before, hasMac: pairing != nil, usual: usual)
+        let sent = hands.isLocked ? PhoneTalk.prompt(question, before: before, isSmall: false) : PhonePlan.prompt(question, before: before, hasMac: pairing != nil, usual: usual, fillsCart: settings.fillsOwnCart)
         let text: String
         if let app {
             guard hands.isInFront else {
@@ -1352,7 +1374,7 @@ public final class Phone {
         // Nothing but a question.
         if plan.steps.count == 1, case .choose(let ask) = plan.steps[0] { return try await perform(.choose(ask), question, id) }
         if !plan.steps.isEmpty {
-            guard let steps = try await ready(plan.steps, question, id) else { return }
+            guard let steps = try await ready(inZeptoApp(plan.steps), question, id) else { return }
             return try await perform(PhoneList(steps, numbers: plan.numbers, first: plan.say.map(PhoneTalk.read), lost: plan.lost, said: question, turn: id))
         }
         if let ask = plan.ask { return try await perform(.missing(ask, whole: question + ". "), question, id) }

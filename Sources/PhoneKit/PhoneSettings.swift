@@ -36,6 +36,8 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
     /// Inside Friday, the pill sits by the camera or down at the text field.
     public enum Place: String, Codable, CaseIterable, Sendable { case top, bottom }
     public var pillPlace = Place.top
+    /// Zepto keeps a second cart for apps like Friday, and the Zepto app never shows it. Off: everything happens in the Zepto app.
+    public var fillsOwnCart = false
     /// While a yes or no waits, you can say it, even if you typed the wish.
     public var hearsAnswers = true
     public var sounds = true
@@ -63,7 +65,7 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
         func read<T: Decodable>(_ key: CodingKeys, _ into: inout T) { if let value = try? box.decodeIfPresent(T.self, forKey: key) { into = value } }
         read(.palette, &palette); read(.look, &look); read(.weather, &weather); read(.brain, &brain); read(.models, &models); read(.messenger, &messenger); read(.speaks, &speaks); read(.alwaysSpeaks, &alwaysSpeaks)
         read(.goesOn, &goesOn); read(.voice, &voice); read(.spareVoice, &spareVoice); read(.speed, &speed); read(.language, &language); read(.haptics, &haptics); read(.keepsHistory, &keepsHistory); read(.welcomed, &welcomed)
-        read(.heyFriday, &heyFriday); read(.heyFridayAway, &heyFridayAway); read(.onlyMyVoice, &onlyMyVoice); read(.hearsAnswers, &hearsAnswers); read(.sounds, &sounds); read(.sparks, &sparks); read(.lockStar, &lockStar); read(.starFromBottom, &starFromBottom); read(.pillPlace, &pillPlace)
+        read(.heyFriday, &heyFriday); read(.heyFridayAway, &heyFridayAway); read(.onlyMyVoice, &onlyMyVoice); read(.hearsAnswers, &hearsAnswers); read(.sounds, &sounds); read(.sparks, &sparks); read(.lockStar, &lockStar); read(.starFromBottom, &starFromBottom); read(.pillPlace, &pillPlace); read(.fillsOwnCart, &fillsOwnCart)
     }
 }
 
