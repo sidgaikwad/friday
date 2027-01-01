@@ -676,6 +676,8 @@ public final class Phone {
 
     private func overheard(_ one: Overheard) async {
         if let pupil { self.pupil = nil; return pupil.resume(returning: one.sound) }
+        // Right behind "Hey Friday, send it" these ears may hear the "stop", before the others are open. Anybody may say it.
+        if agreeing?.ears == .soon { if WakeWord.answer(in: one.words) == false { agree(false) }; return }
         // Without any words it was a noise, or they aren't sure. Then the iPhone may be right.
         other = one.words.isEmpty || WakeWord.isNamed(in: one.words, anywhere: true) ? nil : (one.since, .now)
         // "Hey Friday", a breath, "open WhatsApp": the second half came while it was still getting ready to listen.

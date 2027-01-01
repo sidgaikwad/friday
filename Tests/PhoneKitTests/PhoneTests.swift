@@ -945,6 +945,20 @@ private let trip = """
     }
 }
 
+/// "Hey Friday, send it", and then "stop", before its other ears are open.
+@Test(.timeLimit(.minutes(1))) @MainActor func stopBehindHeyFridaySendItCounts() async throws {
+    try await answers(["Maybe", "Maybe"]) { one, mac in
+        await one.until { one.ears.listened == 2 && !one.phone.isListening }
+        (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
+        one.phone.updateWaking()
+        await one.until { one.waker.room != nil }
+        one.waker.hears("Hey Friday, send it")
+        one.waker.hears("Stop")
+        await one.until { mac.answer != nil }
+        #expect(mac.answer == false)
+    }
+}
+
 /// A cough may have been a "stop", and without a microphone nobody could say one.
 @Test(.timeLimit(.minutes(1)), arguments: [[.ready, .loud(0.01), .loud(0.5), .loud(0.5), .loud(0.01)], [.ready, .missed, .loud(0.01)], [.ready, .before(0.01), .ready], [.ready], nil] as [[Heard]?]) @MainActor func onlySilenceSendsFromTheIPhone(quiet: [Heard]?) async throws {
     try await answers(["Send"], quiet: quiet) { one, mac in
