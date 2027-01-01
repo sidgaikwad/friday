@@ -1642,7 +1642,8 @@ extension Stage {
 @Test(.timeLimit(.minutes(1)), arguments: [true, false]) @MainActor func ifTheMacCantYourOtherVoiceSpeaks(_ saysSo: Bool) async throws {
     try await withRu(saysSo ? .silent : .never) { one, mac in
         #expect(one.mouth.said == ["Hi, I'm Friday. This is how I sound."] && one.mouth.voice == "kokoro:af_nicole" && one.phone.macVoiceTrouble != nil)
-        #expect(saysSo || mac.hushed.count == 1, "nobody waits for it any more")
+        // Nobody waits for it any more, and the Mac is told. That takes its time on the way.
+        await one.until { saysSo || mac.hushed.count == 1 }
         // Without the Mac nobody waits at all.
         mac.host.close()
         one.phone.hangUp()
