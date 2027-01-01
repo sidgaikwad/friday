@@ -1,4 +1,4 @@
-// The Zepto app on the iPhone, drawn after the real one, with its real drink and prices, up to the page where you pay. An example only: Friday has no deal with Zepto, and on an iPhone no app may press buttons in another.
+// The Zepto app on the iPhone, drawn after the real one, with its real drink and prices, up to the page where you pay. An example only: Friday has no deal with Zepto. The real iPhone app uses Zepto's connection for AI apps and shows its own cards, because it can't press buttons in another app.
 import { h, sign } from "./dom.js";
 const rupees = v => `₹${v}`, line = (d, w = 1.9) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, full = d => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${d}</svg>`, draw = (name, more = "") => h(`i.z6${more}`, { html: signs[name] });
 const signs = {

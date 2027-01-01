@@ -66,9 +66,9 @@ It books and pays nothing in the vacation. If you say no, the steps after it don
 |---|---|
 | One request through several Mac apps | Built, tried only with made-up apps. **Needs a real test** (13.5 in the checklist) |
 | Ask on the iPhone, the Mac does it | Built. The one whole try ended early, because a message from the Mac was in the way. **Needs a good test first** |
-| The Mac asks, you say yes on the iPhone | Built, tried only with a made-up question. **Needs a real test** |
+| The Mac asks, you say yes on the iPhone | Built, also for a task started on the Mac. Tried in tests and in the simulator. **Needs a real test** |
 | Claude Code asks, and you allow it from the iPhone | **Not built.** Friday can only start Claude Code, and that isn't checked for real |
-| An order on the iPhone alone | **Not built.** iOS gives an app no permission to press buttons in another. With Apple's testing tools and a Mac it worked once, in Settings, on a real iPhone. Zepto has [its own connection for AI apps](https://github.com/zeptonow/mcp), which could fill the cart; we have only read about it |
+| An order on the iPhone alone | **Built another way.** The page shows Friday pressing things in the Zepto app. The real one uses [Zepto's connection for AI apps](https://github.com/zeptonow/mcp) and shows its own cards, your finger places the order, and you pay on Zepto's page. Tried only with a made-up shop |
 | Said by voice alone, for people who can't use a mouse | Opening, filling in and sending work. Deleting, paying and signing in need a press. **Nobody who depends on it has tried it** |
 | A task it knows runs without AI | Works in WhatsApp and Notes. Not tried with the calendar |
 
