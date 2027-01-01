@@ -159,3 +159,16 @@ func aNameFromAPictureIsAlwaysAskedAbout(press: String) async {
         #expect(app.pressed == presses, "\(box)")
     }
 }
+
+/// Your yes couldn't allow it, so the question isn't asked.
+@Test(arguments: [("I'm late", ""), ("", "type field \"Message\" \"I'm late\"\nsee field \"Message\" = \"I'm late\"\n")])
+func aBoxWithWordsStopsBeforeTheQuestion(value: String, typing: String) async {
+    let app = Iconic()
+    app.box = Item(.field, "Message", value: value, id: 2)
+    let brain = Seeing(script: Script("cannot \"no button for it\"", "\(typing)press button \"Attach (from a picture)\"\nsee text \"Attachment\"\ndone \"Attached\""))
+    var questions = 0
+    let result = await Explorer(brain: brain, app: "Blobby", said: "in Blobby attach a file", ownNames: []).run(in: app, agree: { _ in questions += 1; return true })
+    #expect(questions == 0 && app.pressed == 0)
+    guard case .stopped(let why) = result else { Issue.record("\(result)"); return }
+    #expect(why.contains("it may send what is written"))
+}

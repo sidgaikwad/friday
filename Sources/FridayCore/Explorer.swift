@@ -110,11 +110,16 @@ public struct Explorer: Sendable {
                     case .plan(let read): plan = read
                     }
                     try mustProve(plan)
-                    var guesses: [String] = []
+                    var guesses: [String] = [], written = screen.holdsWords
                     for line in plan.lines {
                         // Found whatever its capitals, like every name.
                         switch line.step {
-                        case .press(let target), .maybePress(let target): if folded(target.name).hasSuffix(Helper.mark), !guesses.contains(target.name) { guesses.append(target.name) }
+                        case .type(let field, let text): if !text.isEmpty, !RiskyWords.isSearch(Words(field)) { written = true }
+                        case .press(let target), .maybePress(let target):
+                            guard folded(target.name).hasSuffix(Helper.mark) else { break }
+                            // Sending is never allowed here, so a yes couldn't help.
+                            if written { return .stopped("a button there has no name, and it may send what is written in a box. Please press it yourself") }
+                            if !guesses.contains(target.name) { guesses.append(target.name) }
                         default: break
                         }
                     }
