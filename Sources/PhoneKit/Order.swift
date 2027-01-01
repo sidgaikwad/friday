@@ -453,9 +453,16 @@ public enum Order: Equatable, Sendable {
             return .missing("At what time?", whole: text + " at ")
         }
         guard !clock.isSure, clock.hour < 12, text.first(#"\b(tonight|afternoon|evening|night)\b"#) == nil else { return When.read(text, now: now, calendar: calendar).map { .alarm($0.date) } }
-        let isTomorrow = text.first(#"\btomorrow\b"#) != nil
-        guard var date = calendar.date(bySettingHour: clock.hour, minute: clock.minute, second: 0, of: now) else { return nil }
-        if date <= now || isTomorrow { date = calendar.date(byAdding: .day, value: 1, to: date)! }
+        // "On Monday at 7": the day is in what is left without the time.
+        func at(_ day: Date) -> Date? { calendar.date(bySettingHour: clock.hour, minute: clock.minute, second: 0, of: day) }
+        // "Morning" has a time of its own, and it may be over already.
+        plain = plain.replacingOccurrences(of: #"\b(?:in the |this )?morning\b"#, with: " ", options: [.regularExpression, .caseInsensitive])
+        var day = When.read(plain, now: now, calendar: calendar)?.date ?? now
+        // "On Monday at 7", said on a Monday at 1 in the morning, is today.
+        let today = When.days[calendar.component(.weekday, from: now) - 1]
+        if plain.first("(?<!next )\\b\(today)\\b") != nil, let date = at(now), date > now { day = now }
+        guard var date = at(day) else { return nil }
+        if date <= now { date = calendar.date(byAdding: .day, value: 1, to: date)! }
         return .alarm(date)
     }
 
