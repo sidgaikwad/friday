@@ -6,15 +6,17 @@ import Testing
 @MainActor private final class Room {
     var heard: [Spoken?], shown: [YesAloud.Moment] = [], waited: [Double] = []
     init(_ heard: [Spoken?]) { self.heard = heard }
+    private var work: Task<Bool?, Never>?
     func answer(_ risk: Risk?, first: Spoken? = nil) async -> Bool? {
         let one = YesAloud(risk: risk, moment: 0.05, show: { self.shown.append($0) }, listen: { seconds in
             self.waited.append(seconds)
-            return self.heard.isEmpty ? nil : self.heard.removeFirst()
+            if !self.heard.isEmpty { return self.heard.removeFirst() }
+            // Nobody says any more, so whoever asks gives up. Not by the clock: a slow computer would lose a yes that way. The short moment after a yes just passes.
+            if seconds > 1 { self.work?.cancel() }
+            return nil
         })
         let work = Task { await one.answer(first: first) }
-        // Whoever asks gives up after a while.
-        let limit = Task { try? await Task.sleep(for: .seconds(0.9)); work.cancel() }
-        defer { limit.cancel() }
+        self.work = work
         return await work.value
     }
 }

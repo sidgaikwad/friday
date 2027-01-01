@@ -40,7 +40,7 @@ public struct PhoneRoom: View {
                 .dressed(theme)
             }
             .onChange(of: phone.finished) { burst += 1 }
-            .onChange(of: phase) { if phase == .active { phone.cameBack() } else if phase == .background { phone.wentAway() } }
+            .onChange(of: phase) { if phase == .active { phone.cameBack() } else if phase == .background { phone.wentAway(); PhoneVoices.shared.wentAway() } }
             #if os(iOS)
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in PhoneVoices.shared.rest() }
             #endif
@@ -48,7 +48,7 @@ public struct PhoneRoom: View {
             .sensoryFeedback(.error, trigger: phone.failed) { _, _ in phone.settings.haptics }
             .sensoryFeedback(.impact(weight: .light), trigger: phone.isListening) { _, _ in phone.settings.haptics }
             .task {
-                PhoneVoices.shared.warmUp(phone.settings.voice)
+                phone.getVoiceReady()
                 phone.cameBack()
                 guard !calm else { return }
                 while !Task.isCancelled {

@@ -48,3 +48,16 @@ private func host(_ pairing: Pairing) async throws -> (host: LinkHost, calls: As
     let new = Data(#"{"agree":{"id":1,"question":7,"title":"May I delete?","yes":"Delete","byHand":true,"later":5}}"#.utf8)
     #expect(try JSONDecoder().decode(ToPhone.self, from: new) == .agree(id: 1, question: 7, title: "May I delete?", message: nil, yes: "Delete", byHand: true))
 }
+
+@Test func soundGetsThroughAlmostAsItWas() throws {
+    let sound: [Float] = (0..<2400).map { sin(Float($0) / 9) * 0.8 } + [1, -1, 1.4, -1.4]
+    let small = SmallSound.pack(sound), back = SmallSound.read(small)
+    #expect(small.count == sound.count * 2 && back.count == sound.count && SmallSound.read(Data()).isEmpty && SmallSound.read(Data([1])).isEmpty)
+    #expect(zip(sound.map { max(-1, min(1, $0)) }, back).allSatisfy { abs($0 - $1) < 0.0001 })
+    // Out of the middle of something bigger it's the same.
+    #expect(SmallSound.read((Data([9, 9]) + small).dropFirst(2)) == back)
+    // An older Mac reads the greeting of a newer iPhone, and an older iPhone's says nothing about playing.
+    let old = #"{"hello":{"version":2,"phone":"iPhone"}}"#
+    #expect(try JSONDecoder().decode(ToMac.self, from: Data(old.utf8)) == .hello(version: 2, phone: "iPhone"))
+    #expect(try JSONDecoder().decode(ToPhone.self, from: JSONEncoder().encode(ToPhone.sound(id: 3, small, rate: 24000))) == .sound(id: 3, small, rate: 24000))
+}

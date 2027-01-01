@@ -19,7 +19,7 @@ struct PhonePage: View {
                 }
             }
             Part("Good to know") {
-                Row("You still say yes", "Before a message is sent, or anything risky, the question comes to your iPhone and to this Mac.") { EmptyView() }
+                Row("You still say yes", "Before a message is sent, or anything risky, this Mac and your iPhone both ask you, also for what you started here. The first answer counts. The question goes there with the name and the message in it.") { EmptyView() }
                 Row("The Mac must be awake, with Friday open", "While it's locked, it only answers questions. It never presses anything.") { EmptyView() }
             }
         }

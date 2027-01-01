@@ -62,6 +62,7 @@ You build the iPhone app yourself for now: [Friday on your iPhone](iphone.md).
 | "remind me to call the bank tomorrow at 9" | A reminder. It checks that it is there, and you can undo it | Only in the simulator |
 | "what's 18 percent of 2450?" | The answer, with no AI | Only in the simulator |
 | "what does this letter want from me?" | With a photo of it | Only in the simulator |
+| "add milk to my Zepto cart" | With Zepto connected, it says the name, size and price, and adds it after your yes. You place the order and pay yourself | Only with a made-up shop |
 | "on my Mac, make a note: buy milk" | Your Mac does it, and asks on your iPhone | Not to the end yet |
 
 ## If it doesn't understand

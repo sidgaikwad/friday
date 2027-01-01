@@ -48,6 +48,7 @@ struct SettingsSheet: View {
                 Section {
                     link("Who answers", answers, "brain") { BrainPage(phone: phone) }
                     link("Your Mac", macState, "macbook") { MacPage(phone: phone) }
+                    link("Zepto", phone.zepto.isConnected ? "Connected" : "Not connected", "cart") { ZeptoPage(zepto: phone.zepto) }
                     link("Usage", "", "chart.bar") { UsagePage(phone: phone) }
                 }
                 Section {
@@ -57,6 +58,7 @@ struct SettingsSheet: View {
                 Section { LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
             }
         }
+        .onAppear { phone.zepto.look() }
     }
 
     private func link(_ name: String, _ value: String, _ image: String, @ViewBuilder to page: @escaping () -> some View) -> some View {
@@ -147,22 +149,23 @@ struct VoicePage: View {
                 NavigationLink { VoicesPage(phone: phone) } label: { LabeledContent("Friday's voice", value: voiceName) }
                 VStack(alignment: .leading) { Text("Speed"); Slider(value: $phone.settings.speed, in: 0.6...1.6) { Text("Speed") } minimumValueLabel: { Image(systemName: "tortoise") } maximumValueLabel: { Image(systemName: "hare") } }
                 Button("Say something") { phone.sample() }
-            }
+            } footer: { if let why = PhoneVoices.shared.trouble { Foot { Text(why) } } }
             Section {
                 Picker("I speak", selection: $phone.settings.language) { ForEach(languages, id: \.id) { Text($0.name).tag($0.id) } }
             } footer: { Foot { Text("Your voice is turned into text on this iPhone. The sound never leaves it.") } }
         }
         .alert(trouble ?? "", isPresented: .init(get: { trouble != nil }, set: { if !$0 { trouble = nil } })) { Button("OK") {} }
         .task {
-            voices = Speaking.voices()
             languages = Hearing.languages()
             if !languages.contains(where: { $0.id == phone.settings.language }) { languages.insert((phone.settings.language, Locale.current.localizedString(forIdentifier: phone.settings.language) ?? phone.settings.language), at: 0) }
+            voices = await Speaking.voices()
         }
     }
 }
 
 extension VoicePage {
     private var voiceName: String {
+        if let voice = phone.settings.macVoice { return phone.macVoices.first { $0.id == voice }?.name ?? "On your Mac" }
         if let (model, id) = PhoneVoices.read(phone.settings.voice) { return model.voices.first { $0.id == id }?.name ?? "" }
         return voices.first { $0.id == phone.settings.voice }?.name ?? "Apple"
     }
@@ -181,9 +184,20 @@ extension VoicePage {
                 switch phone.waking {
                 case .trouble(let why): Text(why)
                 case .starting: Text("Getting ready")
-                default: Text(phone.settings.heyFridayAway ? "The orange dot stays on, and it uses more battery. Go to the Home Screen, but don't swipe Friday away: then an iPhone stops it, and you must open it once. Locked, I only do what anybody may hear." : "Then say it in one go: \u{201C}Hey Friday, set a timer for 10 minutes\u{201D}. It works while Friday is open.")
+                default:
+                    if let woken { Text(woken) }
+                    Text(phone.settings.heyFridayAway ? "The orange dot stays on, and it uses more battery. Go to the Home Screen, but don't swipe Friday away: then an iPhone stops it, and you must open it once. Locked, I only do what anybody may hear." : "Then say it in one go: \u{201C}Hey Friday, set a timer for 10 minutes\u{201D}. It works while Friday is open.")
                 }
             }
+        }
+    }
+
+    /// So that you know whom to teach better, or turn off, if nobody called.
+    private var woken: String? {
+        switch phone.lastWake {
+        case .ownEars(let date): "I last heard my name at \(date.formatted(date: .omitted, time: .shortened))."
+        case .iPhone(let date): "The iPhone itself last woke me at \(date.formatted(date: .omitted, time: .shortened)). If nobody called, open the iPhone's Settings, Accessibility, Vocal Shortcuts, and record \u{201C}Hey Friday\u{201D} again. Or was it Back Tap, or the Action button?"
+        case nil: nil
         }
     }
 
@@ -211,10 +225,13 @@ extension VoicePage {
 
 /// Only iOS may listen for a closed app. Its Vocal Shortcuts do, and they can run Friday's "Hey Friday" action.
 struct HeyPage: View {
-    let phone: Phone
+    @Bindable var phone: Phone
 
     var body: some View {
         Page(name: "Hey Friday") {
+            Section {
+                Toggle("Listen for \u{201C}Hey Friday\u{201D}", isOn: $phone.settings.heyFriday)
+            } footer: { Foot { Text("It must be on for this too. Off, I never listen by myself, whoever calls me.") } }
             Section {
                 Step(1, "In Shortcuts, tap + for a new shortcut. Search for \u{201C}Hey Friday\u{201D} and add it")
                 Step(2, "Tap the name on top, then Rename: \u{201C}Hey Friday\u{201D}")
@@ -350,7 +367,7 @@ struct MacPage: View {
                     LabeledContent(pairing.mac) { state }
                     if phone.mac == .away { Button("Look for it again") { phone.callMac() } }
                     Button("Forget this Mac", role: .destructive) { phone.forgetMac() }
-                } footer: { Foot { Text("Say \u{201C}On my Mac, make a note: call the bank\u{201D}. I ask you here before anything is sent or deleted there. Your Mac must be awake and unlocked, with Friday open.") } }
+                } footer: { Foot { Text("Say \u{201C}On my Mac, make a note: call the bank\u{201D}. I ask you here before anything is sent or deleted there, also if you started it on the Mac. For that, Friday must be open here, or listen in other apps. Your Mac must be awake and unlocked, with Friday open.") } }
             } else {
                 Section {
                     Step(1, "Open Friday on your Mac")
@@ -436,6 +453,7 @@ struct CanDoPage: View {
             part("Without AI, at once", ["Remind me to call the bank tomorrow at 9", "Put dentist in my calendar on Friday at 4", "Set a timer for 10 minutes", "Wake me up at 6", "What's on my calendar today?"])
             part("Written for you, you press send", ["Write a WhatsApp message to Mum that I'll be late", "Text Sam I'm on my way", "Open my WhatsApp chat with Mum", "Call Mum"])
             part("Go somewhere", ["Take me to the airport", "Open Spotify", "Search for cheap flights to Goa", "Run my Good Night shortcut"])
+            part("At Zepto, and you pay", ["Add a can of Monster to my Zepto cart", "What's in my Zepto cart?"])
             part("Answers", ["Why is the sky blue?", "Translate good night into Hindi", "A photo, and \u{201C}What does this say?\u{201D}"])
             part("On your Mac", ["On my Mac, make a note: call the bank"])
             Section {} footer: { Foot { Text("Apple doesn't let any app press buttons in other apps on an iPhone. That's why you press send yourself. And from the Home Screen no app may open another one, so there I show a note to tap.") } }
@@ -450,7 +468,7 @@ struct PrivacyPage: View {
     var body: some View {
         Page(name: "Privacy") {
             Section("Stays on this iPhone") { Text("Your voice, your reminders, your calendar, your contacts, and what I did for you."); Text("With Apple as who answers, your questions too.") }
-            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, to your own Mac, or to the Claude app if you picked that.") }
+            Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, to your own Mac, or to the Claude app if you picked that."); Text("What you ask me to find in an app or on a website, such as YouTube or Zepto, goes there, as if you had typed it."); Text("If you connect Zepto, you log in on its own page. I keep the key in this iPhone's Keychain and send it only to Zepto. Zepto then also gets what you want from it, which address it is for, and what goes in the cart.") }
             if let sent = phone.lastSent { Section { DisclosureGroup("See exactly what was sent last") { Text(sent).font(.caption.monospaced()).textSelection(.enabled) } } }
             Section { Toggle("Keep a history", isOn: $phone.settings.keepsHistory); Button("Delete the history", role: .destructive) { isSure = true }.disabled(phone.history.isEmpty) }
         }

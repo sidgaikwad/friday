@@ -28,14 +28,22 @@ import Testing
     var says: [String] = [], waits = false
     private var open: AsyncThrowingStream<Heard, any Error>.Continuation?
     private(set) var listened = 0
-    var isAllowed = false
+    var isAllowed = false, isRefused = false
     func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error> { listened += 1; return AsyncThrowingStream { go in open = go; if waits { return }; if !says.isEmpty { go.yield(.words(says.removeFirst())) }; go.finish() } }
     func stop() { open?.finish() }
 }
 @MainActor private final class FakeMouth: PhoneMouth {
-    var said: [String] = [], isSlow = false
-    func say(_ words: String, voice: String, speed: Double) async { said.append(words); if isSlow { try? await Task.sleep(for: .milliseconds(40)) } }
-    func hush() {}
+    var said: [String] = [], isSlow = false, voice = ""
+    func say(_ words: String, voice: String, speed: Double) async { self.voice = voice; said.append(words); if isSlow { try? await Task.sleep(for: .milliseconds(40)) } }
+    /// How much it played of what the Mac said.
+    var played: [Int] = [], isHushed = false
+    func play(_ pieces: AsyncThrowingStream<VoicePiece, any Error>) async -> Bool {
+        isHushed = false
+        played.append(0)
+        do { for try await piece in pieces { played[played.count - 1] += piece.samples.count; if isHushed { break } } } catch { return isHushed }
+        return true
+    }
+    func hush() { isHushed = true }
     var sounds: [PhoneSound] = []
     func play(_ sound: PhoneSound) { sounds.append(sound) }
 }
@@ -67,12 +75,12 @@ private final class PlanBrain: Brain, @unchecked Sendable {
 private final class Safe: @unchecked Sendable { var all: [String: String] = [:] }
 
 @MainActor private struct Stage {
-    let hands = FakeHands(), ears = FakeEars(), mouth = FakeMouth(), waker = FakeWaker(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString), safe = Safe()
+    let hands = FakeHands(), ears = FakeEars(), mouth = FakeMouth(), waker = FakeWaker(), folder = URL.temporaryDirectory.appending(path: UUID().uuidString), safe = Safe(), zepto = MadeUpZepto()
     let phone: Phone
     init(brain: Bool = true, plans: PlanBrain? = nil, voice: Bool = false) {
         let safe = safe
         if voice { PhoneStore(folder).write([Float(1)], "voice.json") }
-        phone = Phone(hands: hands, ears: ears, mouth: mouth, waker: waker, store: PhoneStore(folder), vault: .init(read: { safe.all[$0] }, save: { safe.all[$1] = $0 }, forget: { safe.all[$0] = nil }), brain: brain ? { @Sendable in $0 == "mac" ? nil : plans.map { $0 as any Brain } ?? FakeBrain() } : nil)
+        phone = Phone(hands: hands, ears: ears, mouth: mouth, waker: waker, store: PhoneStore(folder), vault: .init(read: { safe.all[$0] }, save: { safe.all[$1] = $0 }, forget: { safe.all[$0] = nil }), brain: brain ? { @Sendable in $0 == "mac" ? nil : plans.map { $0 as any Brain } ?? FakeBrain() } : nil, zepto: zepto.login)
         if plans != nil { safe.all["claude"] = "x"; phone.settings.brain = "claude" }
     }
     func until(_ what: @MainActor () -> Bool) async { for _ in 0..<400 where !what() { try? await Task.sleep(for: .milliseconds(10)) }; #expect(what()) }
@@ -512,8 +520,8 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
 
 @Test @MainActor func calledFromOutsideItListensAndComesToTheFrontOnlyForAnotherApp() async {
     let one = Stage()
-    one.phone.settings.welcomed = true
     (one.hands.showsStar, one.hands.isInFront) = (true, false)
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
     // Something it can do itself: you stay where you are.
     one.ears.says = ["what's 5 plus 5"]
     #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
@@ -568,7 +576,8 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
 
 @Test @MainActor func calledFromOutsideItsNameAloneIsNoRequest() async {
     let one = Stage()
-    one.phone.settings.welcomed = true
+    one.hands.isInFront = false
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
     one.ears.says = ["Hey Friday", "what's 5 plus 5"]
     #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
     #expect(one.phone.turns.map(\.answer) == ["That's 10"])
@@ -576,8 +585,8 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
 
 @Test @MainActor func aQuestionIsAskedOnceMoreAndNeedsNoTap() async {
     let one = Stage()
-    one.phone.settings.welcomed = true
     (one.hands.showsStar, one.hands.isInFront) = (true, false)
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
     // Nothing at first, then "I'll answer", then the answer.
     one.ears.says = ["set an alarm", "", "I'll answer", "at seven"]
     #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
@@ -613,8 +622,8 @@ private final class Safe: @unchecked Sendable { var all: [String: String] = [:] 
 @Test @MainActor func withoutAnAnswerItLeavesItAndRemembersTheQuestion() async {
     let brain = PlanBrain([#"{"do":[],"ask":"Where are you flying from?"}"#, #"{"do":[],"say":"About ten hours."}"#])
     let one = Stage(plans: brain)
-    one.phone.settings.welcomed = true
     (one.hands.showsStar, one.hands.isInFront) = (true, false)
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
     one.ears.says = ["plan my vacation to France"]
     #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
     #expect(one.phone.turns.last?.answer == "I got no answer, so I left it" && one.phone.missing == nil && one.ears.listened == 3)
@@ -846,4 +855,808 @@ private let trip = """
             await one.until { mac.answer == true }
         }
     }
+}
+
+// MARK: Questions of a task that began on the Mac
+
+/// The Mac's side: the real line and the real questions. Only what would press buttons is missing.
+@MainActor private final class Desk {
+    let pairing = Pairing(mac: "Mac")
+    private var host: LinkHost?, line: LinkHost.Call?
+    var heard: [ToMac] = []
+    private(set) lazy var questions = Questions { [weak self] in self?.line?.send($0) }
+
+    func open() async throws -> UInt16 {
+        let (open, opened) = AsyncStream.makeStream(of: Bool.self)
+        host = try LinkHost(pairing, isOpen: { opened.yield($0) }) { line in Task { @MainActor [weak self] in await self?.take(line) } }
+        for await isOpen in open where isOpen { break }
+        return try #require(host?.port)
+    }
+    private func take(_ line: LinkHost.Call) async {
+        for await message in line.incoming {
+            guard case .hello = message else { heard.append(message); questions.heard(message); continue }
+            self.line = line
+            line.send(.hello(version: linkVersion, mac: "Mac", brain: "Claude"))
+            questions.phoneCame()
+        }
+    }
+    func close() { line?.close(); host?.close(); (line, host) = (nil, nil) }
+
+    func send(within seconds: Double = 30) -> Task<Bool, Never> { Task { await questions.agree("Send this to Sam?", message: "Hi", yes: "Send", byHand: false, within: seconds) } }
+    func list() -> Task<String?, Never> { Task { await questions.words("Which list?") } }
+}
+
+@MainActor private func together(_ one: Stage) async throws -> Desk {
+    let desk = Desk()
+    one.phone.macPort = try await desk.open()
+    try one.phone.pair(desk.pairing.code)
+    await one.until { one.phone.mac == .here(brain: "Claude") }
+    return desk
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func aQuestionFromTheMacIsAnsweredOnTheIPhone() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    let send = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    #expect(one.phone.isFromMac && one.phone.agreeing?.title == "Send this to Sam?" && one.phone.agreeing?.message == "Hi" && desk.questions.waitsForYes)
+    // The Mac speaks and listens already.
+    #expect(one.mouth.said.isEmpty && one.ears.listened == 0 && one.mouth.sounds == [.ask])
+    one.phone.agree(true)
+    #expect(await send.value)
+    await one.until { one.phone.star == .done("Your Mac goes on") }
+    #expect(one.phone.agreeing == nil && one.phone.turns.isEmpty && one.phone.history.isEmpty)
+    let no = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    one.phone.say("no")
+    #expect(await !no.value)
+    await one.until { one.phone.star == .done("Your Mac leaves it") }
+    let list = desk.list()
+    await one.until { one.phone.missing == "Which list?" }
+    one.phone.say("Shopping")
+    #expect(await list.value == "Shopping" && one.phone.missing == nil)
+    let left = desk.list()
+    await one.until { one.phone.missing != nil }
+    one.phone.say("never mind")
+    await one.until { desk.heard.last == .stop(id: ToPhone.macsOwn) }
+    desk.questions.stop()
+    #expect(await left.value == nil)
+    // Then the star rests again.
+    await one.until { one.phone.star == .hidden && !one.phone.isFromMac }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func answeredOnTheMacItGoesAwayOnTheIPhone() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    let send = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    desk.questions.answer(true)
+    #expect(await send.value)
+    await one.until { one.phone.agreeing == nil }
+    #expect(one.phone.star == .done("Answered on your Mac"))
+    one.phone.agree(true)
+    let list = desk.list()
+    await one.until { one.phone.missing != nil }
+    desk.questions.reply("Garden")
+    #expect(await list.value == "Garden")
+    await one.until { one.phone.missing == nil }
+    // In another app nothing comes up for it.
+    one.hands.isInFront = false
+    let next = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    desk.questions.answer(false)
+    #expect(await !next.value)
+    await one.until { one.phone.agreeing == nil }
+    #expect(one.phone.star == .hidden && desk.heard.isEmpty)
+}
+
+/// Both press at the same time, again and again. One of the two counts, and both sides close.
+@Test(.timeLimit(.minutes(1))) @MainActor func whoIsFirstCounts() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    var byPhone = 0
+    for round in 0..<24 {
+        let isYes = round.isMultiple(of: 2), send = desk.send()
+        await one.until { one.phone.agreeing != nil }
+        one.phone.agree(isYes)
+        // The Mac answers before the iPhone's answer is there, while it is on its way, or after it.
+        switch round % 3 {
+        case 0: break
+        case 1: try await Task.sleep(for: .microseconds(150 * (round % 8)))
+        default: await one.until { !desk.questions.waitsForYes }
+        }
+        let isPhoneFirst = !desk.questions.waitsForYes
+        desk.questions.answer(!isYes)
+        #expect(await send.value == (isPhoneFirst ? isYes : !isYes))
+        if isPhoneFirst { byPhone += 1 }
+        await one.until { one.phone.star == .done(isPhoneFirst ? isYes ? "Your Mac goes on" : "Your Mac leaves it" : "Answered on your Mac") }
+        #expect(one.phone.agreeing == nil && !desk.questions.waitsForYes)
+        // The late one doesn't answer what comes next.
+        #expect(desk.questions.number == round + 1)
+    }
+    #expect((8...16).contains(byPhone))
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func theTimeRunsOutOnBoth() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    let began = Date.now, send = desk.send(within: 0.6)
+    await one.until { one.phone.agreeing != nil }
+    #expect(await !send.value)
+    #expect(-began.timeIntervalSinceNow >= 0.6)
+    await one.until { one.phone.agreeing == nil }
+    #expect(one.phone.star == .stopped("No answer, so your Mac left it"))
+    one.phone.agree(true)
+    one.phone.agree(true, to: desk.questions.number)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(desk.heard.isEmpty)
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func whatYouDoOnTheIPhoneComesFirst() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    // Its own question makes room, and is back afterwards.
+    _ = await one.say("wake me up")
+    #expect(one.phone.missing == "At what time?")
+    let list = desk.list()
+    await one.until { one.phone.missing == "Which list?" }
+    one.phone.say("Shopping")
+    #expect(await list.value == "Shopping")
+    await one.until { one.phone.missing == "At what time?" }
+    #expect(await one.say("at 6")?.answer == "Alarm set" && one.hands.did == ["alarm 6"])
+    // Not a yes and not a no: a wish of yours. The Mac still waits, and asks here again after it.
+    let send = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    #expect(await one.say("set a timer for ten minutes")?.answer == "Timer set" && desk.questions.waitsForYes)
+    await one.until { one.phone.agreeing != nil }
+    one.phone.say("send")
+    #expect(await send.value && one.hands.did == ["alarm 6", "timer 600"])
+    // While you talk, nothing comes in between.
+    one.ears.waits = true
+    await one.until { one.phone.star == .hidden }
+    one.phone.listen()
+    let next = desk.send()
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(one.phone.agreeing == nil)
+    one.phone.stopListening()
+    await one.until { one.phone.agreeing != nil }
+    desk.questions.answer(false)
+    #expect(await !next.value)
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func aLockedIPhoneSaysNoButNeverYes() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday, one.phone.settings.heyFridayAway) = (true, true, true)
+    await one.until { one.phone.waking == .on }
+    (one.hands.isLocked, one.hands.isInFront, one.hands.mayNote) = (true, false, true)
+    let send = desk.send()
+    await one.until { one.phone.agreeing != nil && one.hands.offers == ["Your Mac asks you something"] }
+    // The star says that there is a question, and not which one.
+    #expect(one.phone.glance == .asking && one.phone.glanceWords == nil && one.phone.glanceAsk == nil)
+    one.waker.hears("Hey Friday, yes")
+    await one.until { one.mouth.said == ["Unlock your iPhone for that"] }
+    one.phone.agree(true)
+    #expect(desk.questions.waitsForYes && desk.heard.isEmpty)
+    try await Task.sleep(for: .milliseconds(450))
+    one.waker.hears("Hey Friday, no")
+    #expect(await !send.value)
+    await one.until { one.hands.offers.isEmpty }
+}
+
+/// Said to the iPhone, it isn't the word that the Mac waits for.
+@Test(.timeLimit(.minutes(1))) @MainActor func heyFridayIsAWishAndNotTheMissingWord() async throws {
+    let one = Stage(), desk = try await together(one)
+    defer { desk.close() }
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
+    await one.until { one.phone.waking == .on }
+    let list = desk.list()
+    await one.until { one.phone.missing != nil }
+    one.waker.hears("Hey Friday, set a timer for ten minutes")
+    await one.until { one.hands.did == ["timer 600"] }
+    #expect(desk.questions.waitsForWords && desk.heard.isEmpty)
+    desk.questions.reply(nil, by: .nobody)
+    #expect(await list.value == nil)
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func anIPhoneThatComesLateIsStillAsked() async throws {
+    let one = Stage(), desk = Desk()
+    one.phone.macPort = try await desk.open()
+    one.phone.again = 0.1
+    defer { desk.close() }
+    // Nobody is there: the Mac asks as it always did.
+    let send = desk.send()
+    try one.phone.pair(desk.pairing.code)
+    await one.until { one.phone.agreeing != nil }
+    // The Mac is out of reach, and with it the question. An answer would get nowhere.
+    desk.close()
+    await one.until { one.phone.agreeing == nil }
+    #expect(one.phone.star == .hidden && desk.questions.waitsForYes)
+    // It calls again by itself, until the Mac is back.
+    one.phone.macPort = try await desk.open()
+    await one.until { one.phone.agreeing != nil }
+    one.phone.agree(true)
+    #expect(await send.value)
+    // You leave the app, and it closes the line.
+    let next = desk.send()
+    await one.until { one.phone.agreeing != nil }
+    one.hands.isInFront = false
+    one.phone.wentAway()
+    #expect(one.phone.agreeing == nil && one.phone.mac == .away && desk.questions.waitsForYes)
+    desk.questions.answer(false)
+    #expect(await !next.value)
+}
+
+/// Without a connected Zepto it once only opened the search, and said nothing about why.
+@Test @MainActor func withoutZeptoItSaysWhyAndAsks() async {
+    let one = Stage()
+    one.phone.say("add a Monster Pipeline Punch can to my Zepto cart and proceed to pay")
+    await one.until { one.phone.missing != nil }
+    #expect(one.phone.missing == "Zepto isn't connected on this iPhone, so I can't put anything in a cart there. What shall I do?" && one.phone.choices == ["Connect Zepto", "Only open the search in the Zepto app"] && one.hands.opened.isEmpty)
+    one.phone.pick(1)
+    await one.until { !one.phone.isBusy }
+    #expect(one.phone.turns.last?.answer == "Here is Monster Pipeline Punch can in Zepto. You tap Add, and you pay there." && one.hands.opened == ["https://www.zepto.com/search?query=Monster%20Pipeline%20Punch%20can"])
+    // Several: it asks once. Then one search at a time, the next one when you are back.
+    one.ears.says = ["just the search"]
+    #expect(await one.answer("add milk and eggs to my Zepto cart")?.answer.hasSuffix("Come back to me for the rest.") == true && one.hands.opened.count == 2)
+    one.phone.cameBack()
+    await one.until { one.hands.opened.count == 3 }
+    #expect(one.hands.opened.last == "https://www.zepto.com/search?query=eggs" && one.phone.spending.isEmpty && one.zepto.places.isEmpty)
+    await one.until { !one.phone.isBusy }
+    // Neither.
+    one.ears.says = ["no"]
+    #expect(await one.answer("add milk to my Zepto cart")?.answer == "I left it, so nothing is in a cart" && one.hands.opened.count == 3)
+    // The rest of what you wanted is still done.
+    one.ears.says = ["no"]
+    let turn = await one.answer("set a timer for 5 minutes and add milk to my Zepto cart")
+    #expect(one.hands.did == ["timer 300"] && turn?.ending == .failed && turn?.answer == "Timer set. Zepto isn't connected on this iPhone, so nothing was added.")
+    // Zepto's page needs the screen, so it asks once you are in front.
+    one.hands.isInFront = false
+    #expect(await one.answer("add milk to my Zepto cart")?.answer == "Zepto isn't connected on this iPhone, so I can't put anything in a cart there. Open me, and I'll help you with that.")
+    one.hands.isInFront = true
+    one.phone.cameBack()
+    await one.until { one.phone.choices.count == 2 }
+    one.phone.stop()
+    #expect(!one.phone.isBusy && one.zepto.cart.isEmpty)
+}
+
+@Test @MainActor func itConnectsZeptoAndGoesOn() async throws {
+    let one = Stage()
+    one.zepto.set { $0.sells = [MadeUpZepto.thing("can", "Monster Pipeline Punch", "350 ml", 11000)] }
+    // You close Zepto's page.
+    one.phone.say("add Monster to my Zepto cart")
+    await one.until { one.phone.missing != nil }
+    one.phone.pick(0)
+    await one.until { one.phone.connectsZepto }
+    await one.phone.zepto.connect(again: true) { _ in throw CancellationError() }
+    one.phone.zeptoCameBack()
+    await one.until { !one.phone.isBusy }
+    #expect(one.phone.turns.last?.answer == "Zepto's page was closed, so nothing is connected" && one.phone.turns.last?.ending == .failed && !one.phone.connectsZepto)
+    // You log in, and it goes on with what you wanted. "Yes" means connecting.
+    one.ears.says = ["yes", "yes"]
+    one.phone.say("add Monster to my Zepto cart", bySpeech: true)
+    await one.until { one.phone.connectsZepto }
+    await one.logIn()
+    _ = await one.press(false)
+    #expect(one.zepto.cart == ["can": 1] && one.phone.zepto.isConnected && one.phone.turns.last?.ending == .done)
+}
+
+/// The login ended, or its key is only good for looking. Both are mended the same way.
+@Test @MainActor func anOldZeptoLoginIsRenewedInTheMiddle() async {
+    for isOld in [false, true] {
+        let one = Stage()
+        one.connectZepto()
+        one.zepto.set { if isOld { $0.trouble["update_cart"] = (403, nil) } else { ($0.good, $0.refresh) = ([], []) } }
+        one.ears.says = isOld ? ["yes", "yes", "yes"] : ["yes", "yes"]
+        one.phone.say("add Monster to my Zepto cart", bySpeech: true)
+        await one.until { one.phone.connectsZepto }
+        #expect(one.mouth.said.last == (isOld ? "Zepto says my key isn't good for a cart" : "Zepto ended the login") + ". Shall I connect it, or only open the search in the Zepto app?" && one.zepto.cart.isEmpty)
+        await one.logIn()
+        _ = await one.press(false)
+        #expect(one.zepto.cart == ["can": 1] && one.phone.turns.last?.ending == .done && one.hands.opened.isEmpty)
+    }
+    // A new login doesn't help: it says so, and doesn't ask for one for ever.
+    let one = Stage()
+    one.connectZepto()
+    one.zepto.set { $0.trouble["update_cart"] = (403, nil) }
+    one.ears.says = ["yes", "yes", "yes"]
+    one.phone.say("add Monster to my Zepto cart", bySpeech: true)
+    await one.until { one.phone.connectsZepto }
+    one.zepto.set { $0.trouble["update_cart"] = (403, nil) }
+    await one.logIn()
+    await one.until { one.phone.agreeing?.title == "Look in the Zepto app?" }
+    #expect(one.phone.agreeing?.message == "Zepto says my key isn't good for a cart." && one.hands.opened.isEmpty)
+    one.phone.stop()
+}
+
+extension Stage {
+    /// You connected Zepto before, and it sells this.
+    func connectZepto(_ sells: [[String: Any]] = [MadeUpZepto.thing("can", "Monster Pipeline Punch", "350 ml", 11000), MadeUpZepto.thing("milk", "Toned Milk", "500 ml", 3000)]) {
+        safe.all["zepto"] = zepto.key()
+        nonisolated(unsafe) let sells = sells
+        zepto.set { $0.sells = sells }
+        phone.zepto.look()
+    }
+    /// The question before paying, which only a finger can answer with yes.
+    func asksToPay() async { await until { phone.agreeing?.title.hasPrefix("Go to pay") == true } }
+    func press(_ yes: Bool) async -> Turn? { await asksToPay(); phone.agree(yes); await until { !phone.isBusy }; return phone.turns.last }
+    var placed: [String] { zepto.now.withLock { $0.placed } }
+    /// You, on Zepto's page, after Friday brought it up.
+    func logIn() async {
+        await phone.zepto.connect(again: true) { [zepto] page in _ = try await Browser.open(zepto.loggedIn(on: page)) }
+        phone.zeptoCameBack()
+    }
+    func answer(_ said: String) async -> Turn? { phone.say(said, bySpeech: true); await until { !phone.isBusy }; return phone.turns.last }
+}
+
+@Test @MainActor func itAsksAndFillsYourZeptoCart() async {
+    let one = Stage()
+    one.connectZepto()
+    // Said and answered out loud. A spoken yes adds it, and orders nothing.
+    one.ears.says = ["yes", "yes"]
+    one.phone.say("add a Monster Pipeline Punch can to my Zepto cart", bySpeech: true)
+    await one.asksToPay()
+    await one.until { one.mouth.said.count == 2 }
+    #expect(one.mouth.said == ["Monster Pipeline Punch, 350 ml, ₹110. Shall I add it?", "1 thing, ₹144 with all fees, to Home. This places the order at Zepto, and then you pay on its page. You have to press that one yourself."] && one.zepto.cart == ["can": 1])
+    #expect(one.phone.agreeing?.byHand == true && one.phone.agreeing?.yes == "Place order" && one.phone.agreeing?.place == "Zepto")
+    one.phone.say("yes", bySpeech: true)
+    #expect(one.phone.agreeing?.ears == .byHand && one.placed.isEmpty)
+    var turn = await one.press(false)
+    #expect(turn?.ending == .done && turn?.answer == "Added Monster Pipeline Punch, 350 ml, ₹110. Nothing is ordered, and it stays in the cart. Say \u{201C}pay for my Zepto cart\u{201D} when you want it.")
+    // Nothing else came up, and no AI was asked.
+    #expect(one.hands.opened.isEmpty && one.phone.spending.isEmpty && one.phone.agreeing == nil && one.placed.isEmpty)
+    // Typed and tapped.
+    one.phone.say("add 2 cans of Monster to my Zepto cart")
+    await one.until { one.phone.agreeing != nil }
+    #expect(one.phone.agreeing?.title == "Add it to your Zepto cart?" && one.phone.agreeing?.message == "2 \u{00D7} Monster Pipeline Punch, 350 ml, ₹110 each, ₹220 together" && one.phone.agreeing?.yes == "Add" && one.phone.agreeing?.byHand == false && one.phone.agreeing?.place == "Zepto")
+    one.phone.agree(true)
+    turn = await one.press(false)
+    #expect(one.zepto.cart == ["can": 3] && turn?.ending == .done)
+    #expect(await one.say("what's in my Zepto cart?")?.answer.hasPrefix("In your Zepto cart with me: 3 \u{00D7} Monster Pipeline Punch") == true)
+}
+
+@Test @MainActor func aNoOrAStopLeavesYourZeptoCart() async {
+    let one = Stage()
+    one.connectZepto()
+    one.ears.says = ["no"]
+    #expect(await one.answer("add Monster to my Zepto cart")?.answer == "I left out Monster, so nothing was added")
+    // Unclear isn't a yes.
+    one.ears.says = ["banana", "banana"]
+    one.phone.say("add Monster to my Zepto cart", bySpeech: true)
+    await one.until { one.phone.agreeing != nil && one.ears.says.isEmpty && !one.phone.isListening }
+    #expect(one.zepto.cart.isEmpty)
+    one.phone.stop()
+    #expect(one.phone.turns.last?.answer == "Stopped" && one.phone.agreeing == nil && !one.phone.isBusy)
+    // And it is free for the next thing.
+    #expect(await one.say("set a timer for 5 minutes")?.ending == .done && !one.zepto.tools.contains("update_cart"))
+    // Emptying is deleting, so that needs your finger.
+    one.zepto.set { $0.cart = ["milk": 1] }
+    one.ears.says = ["yes"]
+    one.phone.say("empty my Zepto cart", bySpeech: true)
+    await one.until { one.phone.agreeing?.ears == .byHand }
+    #expect(one.phone.agreeing?.byHand == true && one.zepto.cart == ["milk": 1])
+    one.phone.agree(true)
+    await one.until { !one.phone.isBusy }
+    #expect(one.zepto.cart.isEmpty)
+}
+
+@Test @MainActor func severalFitAndYouPickOne() async {
+    let one = Stage(), sizes = [MadeUpZepto.thing("can", "Monster Pipeline Punch", "350 ml", 11000), MadeUpZepto.thing("big", "Monster Pipeline Punch", "500 ml", 12500)]
+    one.connectZepto(sizes)
+    one.phone.say("add Monster to my Zepto cart")
+    await one.until { one.phone.missing != nil }
+    #expect(one.phone.choices == ["Monster Pipeline Punch, 350 ml, ₹110", "Monster Pipeline Punch, 500 ml, ₹125"])
+    one.phone.pick(7)
+    #expect(one.phone.missing != nil)
+    one.phone.pick(1)
+    _ = await one.press(false)
+    #expect(one.zepto.cart == ["big": 1] && one.phone.choices.isEmpty)
+    one.phone.say("add Monster to my Zepto cart")
+    await one.until { one.phone.missing != nil }
+    one.phone.pick(nil)
+    await one.until { !one.phone.isBusy }
+    #expect(one.phone.turns.last?.answer == "I left out Monster, so nothing was added" && one.zepto.cart == ["big": 1])
+    // By voice. The first answer fits both, so it asks for the number.
+    one.ears.says = ["Monster", "the first one"]
+    one.phone.say("add Monster to my Zepto cart", bySpeech: true)
+    #expect(await one.press(false)?.ending == .done)
+    #expect(one.zepto.cart == ["big": 1, "can": 1] && one.mouth.said.contains("I didn't get which one. Please say the number."))
+    // An address, too.
+    one.phone.zepto.forgetAddress()
+    one.zepto.set { ($0.homes, $0.sessions) = ([MadeUpZepto.home("a", "Home"), MadeUpZepto.home("b", "Work")], [:]) }
+    one.ears.says = ["work"]
+    #expect(await one.answer("what's in my Zepto cart")?.ending == .answered && one.phone.zepto.address == "Work")
+}
+
+@Test @MainActor func aListForZepto() async {
+    let one = Stage()
+    one.connectZepto()
+    one.ears.says = ["yes", "yes"]
+    one.phone.say("add milk and Monster to my Zepto cart", bySpeech: true)
+    await one.asksToPay()
+    // It asks once, with all of it.
+    #expect(one.phone.agreeing?.title == "Go to pay ₹174 at Zepto?" && one.phone.agreeing?.message?.hasSuffix("To Home: 1 Example Road, Sampletown\n₹174 with all fees, for:\n1 \u{00D7} Monster Pipeline Punch, 350 ml, ₹110\n1 \u{00D7} Toned Milk, 500 ml, ₹30") == true && one.zepto.cart == ["milk": 1, "can": 1])
+    let turn = await one.press(true)
+    #expect(turn?.answer == "Added Toned Milk, 500 ml, ₹30. Added Monster Pipeline Punch, 350 ml, ₹110. The order EX12345 is placed, ₹174 to pay. Here is Zepto's page for it. You pay there." && one.placed == ["1 can, 1 milk, 17400"] && one.hands.opened == ["https://pay.example.com/z/1"])
+    // Nothing went in, so there is nothing to pay.
+    one.ears.says = ["no", "no"]
+    #expect(await one.answer("add milk and Monster to my Zepto cart")?.answer == "I left out milk, so nothing was added. I left out Monster, so nothing was added." && one.placed.count == 1)
+    // One is sold out. You hear that before you press, and it doesn't ask about the order from a moment ago.
+    one.zepto.set { $0.sells.append(MadeUpZepto.thing("bread", "Brown Bread", "400 g", 5500, left: nil)) }
+    one.ears.says = ["yes"]
+    one.phone.say("add bread and milk to my Zepto cart", bySpeech: true)
+    await one.asksToPay()
+    #expect(one.phone.agreeing?.message?.hasPrefix("Brown Bread, 400 g is sold out at Zepto right now.\nThis places a real order at Zepto.") == true && one.phone.agreeing?.title == "Go to pay ₹64 at Zepto?")
+    await one.until { one.mouth.said.last?.hasPrefix("Brown Bread, 400 g is sold out at Zepto right now.\n1 thing, ₹64") == true }
+    #expect(await one.press(false)?.ending == .failed && one.placed.count == 1)
+    // An AI plans it, and still you are asked.
+    let brain = PlanBrain([#"{"do":[{"act":"cart","in":"Zepto","what":"Toned Milk","count":2}]}"#]), two = Stage(plans: brain)
+    two.connectZepto()
+    two.phone.say("I'm out of milk, sort that out with that Zepto thing")
+    await two.until { two.phone.agreeing != nil }
+    #expect(two.zepto.cart.isEmpty && two.phone.agreeing?.message == "2 \u{00D7} Toned Milk, 500 ml, ₹30 each, ₹60 together")
+    two.phone.agree(true)
+    _ = await two.press(false)
+    #expect(two.zepto.cart == ["milk": 2])
+    // An AI can bring up the question, and no more than that.
+    brain.plans = [#"{"do":[{"act":"pay","in":"Zepto"}]}"#]
+    two.phone.say("I'd say we are done there, let's finish this up")
+    await two.asksToPay()
+    #expect(two.phone.agreeing?.byHand == true && two.placed.isEmpty)
+    _ = await two.press(false)
+}
+
+/// The whole way: "add it and proceed to pay", your press, and Zepto's page.
+@Test @MainActor func fromTheWishToZeptosPageForPaying() async {
+    let one = Stage()
+    one.connectZepto()
+    one.ears.says = ["yes"]
+    one.phone.say("add a Monster Pipeline Punch can to my Zepto cart and proceed to pay", bySpeech: true)
+    #expect(await one.press(true)?.answer == "Added Monster Pipeline Punch, 350 ml, ₹110. The order EX12345 is placed, ₹144 to pay. Here is Zepto's page for it. You pay there.")
+    #expect(one.hands.opened == ["https://pay.example.com/z/1"] && one.placed == ["1 can, 14400"] && one.phone.turns.last?.ending == .done)
+    // You closed the page: it is the same order.
+    one.phone.say("go to pay")
+    await one.until { one.phone.choices.count == 2 }
+    one.phone.pick(0)
+    await one.until { !one.phone.isBusy }
+    #expect(one.hands.opened.count == 2 && one.placed.count == 1 && one.phone.turns.last?.answer == "That order EX12345 is waiting, ₹144 to pay. Here is Zepto's page for it. You pay there.")
+    // The link is a secret of yours, so it is in no file.
+    for file in (try? FileManager.default.contentsOfDirectory(at: one.folder, includingPropertiesForKeys: nil)) ?? [] { #expect((try? String(contentsOf: file, encoding: .utf8))?.contains("pay.example.com") == false, "\(file.lastPathComponent)") }
+    // Behind another app no page opens, so it waits for your tap.
+    one.zepto.set { $0.cart = ["milk": 1] }
+    one.phone.say("pay for my Zepto cart")
+    await one.until { one.phone.choices.count == 2 }
+    one.phone.pick(1)
+    await one.asksToPay()
+    one.hands.isInFront = false
+    #expect(await one.press(true)?.answer == "The order EX12345 is placed, ₹64 to pay. Open me, and I'll show you the page for it." && one.hands.opened.count == 2)
+    one.hands.isInFront = true
+    one.phone.cameBack()
+    await one.until { one.hands.opened.count == 3 }
+}
+
+/// While it asks whether to pay, you want more. That is a no to paying now, and then the next thing.
+@Test @MainActor func moreForTheCartBeforePaying() async {
+    let one = Stage()
+    one.connectZepto()
+    one.ears.says = ["yes", "yes"]
+    one.phone.say("add Monster to my Zepto cart", bySpeech: true)
+    await one.asksToPay()
+    one.phone.say("add milk too", bySpeech: true)
+    await one.until { one.zepto.cart == ["can": 1, "milk": 1] }
+    await one.asksToPay()
+    #expect(one.phone.turns.count == 2 && one.phone.turns[0].ending == .done && one.placed.isEmpty)
+    // Unclear words are no other wish.
+    one.phone.say("hmm maybe", bySpeech: true)
+    #expect(one.phone.agreeing != nil)
+    #expect(await one.press(true)?.ending == .done && one.placed == ["1 can, 1 milk, 17400"])
+}
+
+@Test @MainActor func whatCanGoWrongOnTheWayToPaying() async {
+    var one = Stage()
+    one.connectZepto()
+    // It is in the cart, but there is no way to pay.
+    one.zepto.set { $0.trouble["create_online_payment_order"] = (200, "Error: The store is closed now.") }
+    one.ears.says = ["yes"]
+    var turn = await one.answer("add Monster to my Zepto cart")
+    #expect(turn?.answer == "Added Monster Pipeline Punch, 350 ml, ₹110. But I can't take you to paying. Zepto says: The store is closed now." && turn?.ending == .failed && one.zepto.cart == ["can": 1])
+    // Zepto takes it, but gives no page.
+    one.zepto.set { $0.answers = ["text": "Order ID: EX777"] }
+    one.phone.say("pay for my Zepto cart")
+    turn = await one.press(true)
+    #expect(turn?.answer == "The order EX777 is placed, ₹144 to pay. But Zepto gave me no page for paying. Look in the Zepto app, under your orders." && turn?.ending == .failed && one.hands.opened.isEmpty)
+    // The answer got lost.
+    one.zepto.set { ($0.cart, $0.answers, $0.losesOrder) = (["milk": 1], nil, true) }
+    one.phone.say("pay for my Zepto cart")
+    turn = await one.press(true)
+    #expect(turn?.answer == "I lost Zepto while it took the order, so it may have gone through. Look in the Zepto app, under your orders, before you try again" && turn?.ending == .failed && one.placed.count == 2)
+    // Locked while it asks: a press doesn't count.
+    one = Stage()
+    one.connectZepto()
+    one.zepto.set { $0.cart = ["can": 1] }
+    one.phone.say("pay for my Zepto cart")
+    await one.asksToPay()
+    one.hands.isLocked = true
+    one.phone.agree(true)
+    #expect(one.phone.agreeing != nil && one.placed.isEmpty)
+    one.hands.isLocked = false
+    one.phone.stop()
+    #expect(!one.phone.isBusy && one.placed.isEmpty)
+    #expect(await one.phone.quietly("pay for my Zepto cart") == "Open me for that, because I have to ask you something first" && one.placed.isEmpty)
+}
+
+/// Stopped while Zepto takes the order: it can't be called back, so you must hear of it.
+@Test @MainActor func stoppedTooLate() async {
+    for isLost in [false, true] {
+        let one = Stage()
+        one.connectZepto()
+        one.zepto.set { ($0.cart, $0.waits, $0.losesOrder) = (["can": 1], 0.3, isLost) }
+        one.phone.say("pay for my Zepto cart")
+        await one.asksToPay()
+        one.phone.agree(true)
+        await one.until { if case .working(let words, _, _) = one.phone.star { words == "Placing the order" } else { false } }
+        one.phone.stop()
+        #expect(one.phone.turns.last?.answer == "Stopped")
+        await one.until { one.phone.turns.count == 2 }
+        #expect(one.phone.turns.last?.answer.hasPrefix(isLost ? "I lost Zepto while it took the order" : "The order EX12345 is placed, ₹144 to pay. You stopped me after that.") == true && one.hands.opened.isEmpty && one.placed.count == 1)
+    }
+}
+
+@Test @MainActor func whenZeptosShopFailsTheShortWayIsLeft() async {
+    let one = Stage()
+    one.connectZepto([])
+    one.phone.say("add caviar to my Zepto cart")
+    await one.until { one.phone.agreeing != nil }
+    #expect(one.phone.agreeing?.message == "Zepto found nothing for caviar." && one.phone.agreeing?.yes == "Open Zepto" && one.hands.opened.isEmpty)
+    one.phone.agree(true)
+    await one.until { !one.phone.isBusy }
+    #expect(one.hands.opened == ["https://www.zepto.com/search?query=caviar"])
+    one.phone.say("add caviar to my Zepto cart")
+    await one.until { one.phone.agreeing != nil }
+    one.phone.agree(false)
+    await one.until { !one.phone.isBusy }
+    #expect(one.phone.turns.last?.answer == "Zepto found nothing for caviar" && one.phone.turns.last?.ending == .failed && one.hands.opened.count == 1)
+    // Not only the cart: looking into it needs the login, too.
+    one.zepto.set { ($0.good, $0.refresh) = ([], []) }
+    #expect(await one.say("what's in my Zepto cart")?.answer == "Zepto ended the login. Connect it again in Settings, under Zepto")
+    #expect(await one.say("what's in my Zepto cart")?.answer == "Zepto ended the login, and I can only see a cart there that I fill myself. Connect it in Settings, under Zepto")
+}
+
+@Test @MainActor func nobodyElseFillsYourZeptoCart() async {
+    let one = Stage()
+    one.connectZepto()
+    one.hands.isLocked = true
+    for said in ["add Monster to my Zepto cart", "what's in my Zepto cart", "empty my Zepto cart"] { #expect(await one.say(said)?.answer == "Unlock your iPhone for that", "\(said)") }
+    // Locked while it asks: a no counts, a yes doesn't.
+    one.hands.isLocked = false
+    one.phone.say("add Monster to my Zepto cart")
+    await one.until { one.phone.agreeing != nil }
+    one.hands.isLocked = true
+    one.phone.agree(true)
+    #expect(one.phone.agreeing != nil && one.zepto.cart.isEmpty)
+    one.phone.agree(false)
+    await one.until { !one.phone.isBusy }
+    one.hands.isLocked = false
+    // Siri can't ask you.
+    for said in ["add Monster to my Zepto cart", "empty my Zepto cart", "add milk and Monster to my Zepto cart"] { #expect(await one.phone.quietly(said) == "Open me for that, because I have to ask you something first", "\(said)") }
+    #expect(await one.phone.quietly("what's in my Zepto cart").hasPrefix("The Zepto cart I fill is empty."))
+    #expect(!one.zepto.tools.contains("update_cart"))
+}
+
+/// Even in a long list you hear that Zepto isn't done: adding and paying are yours.
+@Test @MainActor func aPlanWithZeptoSaysWhatIsLeftToYou() async {
+    let brain = PlanBrain([#"{"do":[{"act":"find","in":"Zepto","what":"Oat milk"},{"act":"timer","seconds":60},{"act":"remind","what":"Breakfast"},{"act":"remind","what":"Lunch"}]}"#]), one = Stage(plans: brain)
+    let all = await one.say("sort out my breakfast with oat milk from that Zepto place")
+    #expect(all?.answer.contains("Here is Oat milk in Zepto. You tap Add, and you pay there.") == true && all?.ending == .done)
+    #expect(one.hands.opened == ["https://www.zepto.com/search?query=Oat%20milk"] && one.hands.did.count == 3)
+}
+
+@Test @MainActor func startedOnALockedPhoneItKeepsWhatYouChose() async throws {
+    let one = Stage()
+    one.phone.settings.voice = "kokoro:af_nicole"
+    _ = await one.say("remind me to buy milk")
+    // iOS lets nobody read these while it is locked.
+    let files = ["settings.json", "history.json"].map { one.folder.appending(path: $0).path }
+    for file in files { try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file) }
+    one.hands.isLocked = true
+    let new = Phone(hands: one.hands, ears: one.ears, mouth: one.mouth, waker: one.waker, store: PhoneStore(one.folder), vault: .empty)
+    #expect(new.settings.voice.isEmpty && new.history.isEmpty)
+    // Nothing is written over what it couldn't read.
+    new.settings.speed = 1.2
+    new.say("set a timer for ten minutes")
+    await one.until { !new.isBusy }
+    for file in files { try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file) }
+    new.unlocked()
+    #expect(new.settings.voice.isEmpty)
+    one.hands.isLocked = false
+    new.unlocked()
+    #expect(new.settings.voice == "kokoro:af_nicole" && new.settings.speed == 1 && new.history.map(\.said) == ["remind me to buy milk", "set a timer for ten minutes"])
+    #expect(PhoneStore(one.folder).read([Turn].self, "history.json")?.count == 2)
+}
+
+@Test @MainActor func withItsSwitchOffNobodyStartsItFromOutside() async {
+    let one = Stage()
+    one.hands.isInFront = false
+    one.phone.settings.welcomed = true
+    one.ears.says = ["what's 5 plus 5"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
+    #expect(one.ears.listened == 0 && one.phone.star == .hidden && one.phone.lastWake == nil && one.phone.glance == nil)
+    // On, but you didn't allow the microphone.
+    one.phone.settings.heyFriday = true
+    one.ears.isRefused = true
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false && one.ears.listened == 0 && one.phone.turns.isEmpty)
+    one.ears.isRefused = false
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false && one.phone.turns.last?.answer == "That's 10")
+}
+
+@Test @MainActor func theStarStaysUntilTheCallIsReallyOver() async {
+    let one = Stage()
+    one.hands.isInFront = false
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
+    #expect(one.phone.glance == nil)
+    one.phone.holdStar()
+    _ = await one.phone.calledFromOutside(stays: 0.2)
+    #expect(!one.phone.isCalled && one.phone.glance != nil, "iOS looks for it now")
+    one.phone.letGoOfStar(after: 0.05)
+    await one.until { one.phone.glance == nil }
+}
+
+@Test @MainActor func itRemembersTheAppYouWereIn() async {
+    let one = Stage()
+    _ = await one.say("search for lassi")
+    #expect(one.hands.opened.last?.contains("zepto") == false)
+    _ = await one.say("open Zepto")
+    _ = await one.say("search for lassi")
+    #expect(one.hands.opened.last == "https://www.zepto.com/search?query=lassi")
+    // Friday was closed in between.
+    let new = Phone(hands: one.hands, ears: one.ears, mouth: one.mouth, store: PhoneStore(one.folder), vault: .empty)
+    new.say("now search for oat milk")
+    await one.until { !new.isBusy }
+    #expect(one.hands.opened.last == "https://www.zepto.com/search?query=oat%20milk")
+    // What is clear by itself stays what it is, and another app takes over.
+    _ = await one.say("search for cats on YouTube")
+    #expect(one.hands.opened.last?.contains("youtube") == true)
+    _ = await one.say("search for dogs")
+    #expect(one.hands.opened.last?.contains("youtube") == true)
+    _ = await one.say("open WhatsApp")
+    _ = await one.say("search for dogs")
+    #expect(one.hands.opened.last?.contains("youtube") == false)
+    _ = await one.say("open Zepto")
+    one.phone.clear()
+    _ = await one.say("search for dogs")
+    #expect(one.hands.opened.last?.contains("zepto") == false)
+}
+
+@Test @MainActor func itRemembersTheTalkAfterItWasClosed() async {
+    let brain = PlanBrain([#"{"do":[],"say":"Lassi is a drink of yoghurt."}"#, #"{"do":[],"say":"From Punjab."}"#, #"{"do":[],"say":"Hm?"}"#])
+    let one = Stage(plans: brain)
+    _ = await one.say("what is lassi")
+    let new = Phone(hands: one.hands, ears: one.ears, mouth: one.mouth, store: PhoneStore(one.folder), vault: .empty) { @Sendable _ in brain }
+    new.say("where does it come from")
+    await one.until { !new.isBusy }
+    #expect(brain.asked[1].contains("what is lassi") && brain.asked[1].contains("a drink of yoghurt"))
+    new.clear()
+    new.say("and who drinks it")
+    await one.until { !new.isBusy }
+    #expect(!brain.asked[2].contains("lassi"), "a new talk begins from nothing")
+}
+
+@Test @MainActor func calledByMistakeItDoesntListen() async {
+    let one = Stage()
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday, one.phone.settings.heyFridayAway, one.hands.isInFront) = (true, true, true, false)
+    one.phone.updateWaking()
+    await one.until { one.phone.waking == .on && one.waker.room != nil }
+    one.ears.says = ["what's 5 plus 5"]
+    // Its own ears heard what that was.
+    let began = Date.now
+    let call = Task { await one.phone.calledFromOutside(stays: 0.2) }
+    await one.until { one.phone.isCalled }
+    one.waker.room?.yield(Overheard("we could fly today", sound: [], since: began))
+    #expect(await call.value == false && one.ears.listened == 0 && one.phone.turns.isEmpty && one.phone.star == .hidden)
+    // The name came late in a long sentence: no mistake.
+    let next = Date.now, second = Task { await one.phone.calledFromOutside(stays: 0.2) }
+    await one.until { one.phone.isCalled }
+    one.waker.room?.yield(Overheard("and then we went home and had dinner hey Friday", sound: [], since: next))
+    #expect(await second.value == false && one.ears.listened == 1 && one.phone.turns.last?.answer == "That's 10")
+}
+
+@Test @MainActor func calledByTheIPhoneItFollowsOnlyYou() async throws {
+    let one = Stage()
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday) = (true, true)
+    await one.until { one.phone.waking == .on }
+    let lesson = Task { try await one.phone.learnMyVoice() }
+    for line in Phone.lines { await one.until { one.phone.lesson?.line == line }; try await Task.sleep(for: .milliseconds(20)); one.waker.hears(line) }
+    try await lesson.value
+    // Friday was closed: only the iPhone listens.
+    one.hands.isInFront = false
+    one.phone.updateWaking()
+    one.waker.isMine = false
+    one.ears.says = ["what's 5 plus 5"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false)
+    #expect(one.phone.turns.isEmpty && one.mouth.said.isEmpty && one.phone.star == .hidden && one.phone.turnedAway != nil)
+    one.waker.isMine = true
+    one.ears.says = ["what's 5 plus 5"]
+    #expect(await one.phone.calledFromOutside(stays: 0.2) == false && one.phone.turns.last?.answer == "That's 10")
+}
+
+// MARK: A voice on the Mac
+
+/// A Mac with a voice of its own.
+@MainActor private final class SpeakingMac {
+    let host: LinkHost
+    private(set) var asked: [String] = [], hushed: [Int] = []
+    enum Way { case well, silent, never, halfway }
+    init(_ pairing: Pairing, _ way: Way, voices: [MacVoice] = [MacVoice(id: "ava", name: "Ava", about: "Woman")]) async throws {
+        let (open, opened) = AsyncStream.makeStream(of: Bool.self), (heard, feed) = AsyncStream.makeStream(of: ToMac.self)
+        host = try LinkHost(pairing, isOpen: { opened.yield($0) }) { line in
+            Task {
+                for await one in line.incoming {
+                    feed.yield(one)
+                    switch one {
+                    case .hello(_, _, let plays): line.send(.hello(version: 2, mac: "Mac", brain: "Claude")); if plays == true { line.send(.voices(voices)) }
+                    case .say(let id, let words, _, _) where !words.isEmpty:
+                        if way == .silent { line.send(.said(id: id, went: false)) }
+                        guard way == .well || way == .halfway else { break }
+                        line.send(.sound(id: id - 1, SmallSound.pack([0.1]), rate: 24000))
+                        for _ in 0..<3 { line.send(.sound(id: id, SmallSound.pack([0.1, 0.2]), rate: 24000)) }
+                        line.send(.said(id: id, went: way == .well))
+                    default: break
+                    }
+                }
+            }
+        }
+        for await isOpen in open where isOpen { break }
+        Task { for await one in heard { switch one { case .say(_, let words, let voice, _): asked.append("\(voice): \(words)"); case .hush(let id): hushed.append(id); default: break } } }
+    }
+}
+
+@MainActor private func withRu(_ way: SpeakingMac.Way, _ then: (Stage, SpeakingMac) async -> Void) async throws {
+    let pairing = Pairing(mac: "Mac"), mac = try await SpeakingMac(pairing, way)
+    defer { mac.host.close() }
+    let one = Stage()
+    (one.phone.macPort, one.phone.macPatience, one.phone.settings.alwaysSpeaks, one.phone.settings.voice) = (mac.host.port, 0.3, true, "kokoro:af_nicole")
+    try one.phone.pair(pairing.code)
+    await one.until { one.phone.macVoices.map(\.name) == ["Ava"] }
+    one.phone.pick(voice: "ru:ava")
+    #expect(one.phone.settings.macVoice == "ava" && one.phone.settings.spareVoice == "kokoro:af_nicole")
+    await one.until { !one.phone.isSpeaking && mac.asked.contains("ava: Hi, I'm Friday. This is how I sound.") }
+    await then(one, mac)
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func theMacSpeaksForTheIPhone() async throws {
+    try await withRu(.well) { one, mac in
+        #expect(one.mouth.said.isEmpty && one.mouth.played == [6] && one.phone.macVoiceTrouble == nil, "only what belongs to it")
+        _ = await one.say("what's 5 plus 5")
+        await one.until { one.mouth.played == [6, 6] && !one.phone.isSpeaking }
+        #expect(mac.asked.last == "ava: That's 10" && one.mouth.said.isEmpty)
+        // It is still there after Friday was closed, and gone with the Mac.
+        #expect(PhoneStore(one.folder).read([MacVoice].self, "voices.json")?.first?.id == "ava")
+        one.phone.forgetMac()
+        #expect(one.phone.macVoices.isEmpty && one.phone.settings.voice == "kokoro:af_nicole")
+    }
+}
+
+@Test(.timeLimit(.minutes(1)), arguments: [true, false]) @MainActor func ifTheMacCantYourOtherVoiceSpeaks(_ saysSo: Bool) async throws {
+    try await withRu(saysSo ? .silent : .never) { one, mac in
+        #expect(one.mouth.said == ["Hi, I'm Friday. This is how I sound."] && one.mouth.voice == "kokoro:af_nicole" && one.phone.macVoiceTrouble != nil)
+        #expect(saysSo || mac.hushed.count == 1, "nobody waits for it any more")
+        // Without the Mac nobody waits at all.
+        mac.host.close()
+        one.phone.hangUp()
+    }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func whatBeganIsntSaidTwice() async throws {
+    try await withRu(.halfway) { one, _ in #expect(one.mouth.played == [6] && one.mouth.said.isEmpty) }
+}
+
+/// The cart and the memory for apps, together.
+@Test @MainActor func afterTheCartItStillKnowsWhereYouAre() async {
+    let one = Stage()
+    _ = await one.say("open Zepto")
+    // Nothing is connected here, so "add" asks about that, and "search" just looks.
+    _ = await one.say("search for lassi")
+    #expect(one.hands.opened.last == "https://www.zepto.com/search?query=lassi")
+    #expect(Order.atZepto("search for lassi", isJust: true) == nil, "that is no wish for the cart")
+    #expect(Order.atZepto("add bread too", isJust: true) == .buy("bread", count: 1) && Order.atZepto("go to pay", isJust: true) == .basket(.pay))
 }

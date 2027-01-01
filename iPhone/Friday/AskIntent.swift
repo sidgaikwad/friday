@@ -1,5 +1,6 @@
 import AppIntents
 import PhoneKit
+import PhoneUI
 
 /// "Hey Friday" while Friday is behind, or isn't even running: iOS hears it (Vocal Shortcuts), or you press for it (Action button, Back Tap).
 /// The star comes up and listens, and you stay where you are. Friday only comes to the front to open another app.
@@ -10,6 +11,12 @@ struct HeyIntent: AudioRecordingIntent, LiveActivityIntent {
 
     @MainActor func perform() async throws -> some IntentResult {
         let phone = FridayPhoneApp.phone
+        guard phone.takesCalls else { return .result() }
+        phone.holdStar()
+        defer {
+            letGoOfSound(phone, hasStar: FridayPhoneApp.lockStar.isThere)
+            phone.letGoOfStar()
+        }
         guard await phone.calledFromOutside() else { return .result() }
         guard #available(iOS 26.0, *) else { await phone.staysBehind(); return .result() }
         do { try await continueInForeground(alwaysConfirm: false) } catch { await phone.staysBehind() }

@@ -241,6 +241,7 @@ Built on 30 December 2026, all in Swift, with the core, themes, star and weather
 - [x] **The look:** the star, 8 themes, the weather, day and night, very large text, a widget.
 - [x] **Siri, Control Center and the Action button:** built. Not tried, because the simulator can't.
 - [x] **The line to the Mac:** found by itself, encrypted, off until you turn it on, one iPhone. Every question from the Mac has its own number, so a late yes can't answer the next one.
+- [ ] **The Mac's questions on the iPhone, also for a task started on the Mac.** The first answer counts, on either one. Built, and tried in tests and in the simulator. With Friday closed on the iPhone nothing comes, because iOS doesn't allow it. *Done when: a real message is sent by a yes on a real iPhone.*
 - [ ] **A whole task on the Mac, asked for on the iPhone.** The request, the steps and the end came through; the task itself was stopped by a message on the Mac's screen.
 - [ ] **On a real iPhone:** talking, Siri, the camera, WhatsApp, and how warm it gets.
 - [ ] **Kokoro's voice on the phone.** Apple's voice speaks for now.
@@ -258,6 +259,9 @@ What we know already:
 - [ ] **The star's pill outside of Friday:** under the notch, out of the Dynamic Island, on the Lock Screen, or in a small floating window. Built, and looked at in the simulator. *Done when: it is seen on a real iPhone.*
 - [x] **"Hey Friday" when Friday is closed,** through the iPhone's Vocal Shortcuts. *Said out loud on a real iPhone 13, it opened WhatsApp without a tap.*
 - [ ] **Voices to download, and only your voice.** Built, not yet tried on a real iPhone.
+- [ ] **Ru on the iPhone.** The Mac makes the sound, the iPhone plays it. Built; three sentences came through the real line right. *Done when: a real iPhone has said one.*
+- [ ] **Nobody called, and it still starts.** The name must be heard by ears that don't expect it, and what the iPhone's own Vocal Shortcuts report is checked too. *Done when: an evening with the TV on, on a real iPhone, wakes it at most once.*
+- [ ] **It remembers.** The app you were in for 10 minutes and the talk for 30, also after Friday was closed. *Done when: "open Zepto", then "search for lassi", worked on a real iPhone.*
 - [ ] **Press in other iPhone apps, from the Mac.** On iOS 27, Apple's developer tools on a Mac can touch an iPhone in Developer Mode. Read about, not tried.
 - [ ] **Claude usage section.** The Mac reads the numbers and sends them to the phone. The phone shows them with their age.
 - [ ] **Your Claude subscription, on the phone alone.** Friday runs a shortcut, the shortcut uses the Claude app's "Ask Claude" action, and the answer comes back to Friday. It counts toward your plan. *Try this first on a real phone: each half is documented, but the two together are untested.*

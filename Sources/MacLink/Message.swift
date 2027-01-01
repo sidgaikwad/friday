@@ -4,8 +4,8 @@ import FridayCore
 
 /// What the iPhone says to the Mac.
 public enum ToMac: Codable, Equatable, Sendable {
-    /// The first thing said. The Mac takes nothing before it.
-    case hello(version: Int, phone: String)
+    /// The first thing said. The Mac takes nothing before it. `plays`: it can play what the Mac says. An older iPhone doesn't say.
+    case hello(version: Int, phone: String, plays: Bool? = nil)
     /// Do this, as if you had said it to the Mac.
     case ask(id: Int, said: String)
     /// Only a question for the Mac's AI, with a picture or without. Nothing is pressed.
@@ -15,6 +15,10 @@ public enum ToMac: Codable, Equatable, Sendable {
     /// Your words, or nothing if you had none.
     case words(id: Int, question: Int, String?)
     case stop(id: Int)
+    /// Say this with a voice that only the Mac has, and send the sound. Without words: only get ready.
+    case say(id: Int, String, voice: String, speed: Double)
+    /// Enough of that.
+    case hush(id: Int)
 }
 
 /// And the answers.
@@ -33,6 +37,23 @@ public enum ToPhone: Codable, Equatable, Sendable {
     case ended(id: Int, words: String, went: Bool)
     /// What is left of your Claude plan, if the Mac knows it.
     case plan(PlanUse)
+    /// The voices that only this Mac has. Only for an iPhone that can play them, and only after this it may ask for one.
+    case voices([MacVoice])
+    /// A piece of what it says, as it is made.
+    case sound(id: Int, Data, rate: Double)
+    case said(id: Int, went: Bool)
+}
+
+/// A voice on your Mac that is too big for an iPhone.
+public struct MacVoice: Codable, Equatable, Identifiable, Sendable {
+    public let id: String, name: String, about: String
+    public init(id: String, name: String, about: String) { (self.id, self.name, self.about) = (id, name, about) }
+}
+
+/// Sound on its way: two bytes for each number, half of what they need in memory. Nobody hears the difference.
+public enum SmallSound {
+    public static func pack(_ samples: [Float]) -> Data { samples.map { Int16((max(-1, min(1, $0)) * 32767).rounded()).littleEndian }.withUnsafeBytes { Data($0) } }
+    public static func read(_ data: Data) -> [Float] { stride(from: data.startIndex, to: data.endIndex - 1, by: 2).map { Float(Int16(bitPattern: UInt16(data[$0]) | UInt16(data[$0 + 1]) << 8)) / 32767 } }
 }
 
 /// 2: lists.
