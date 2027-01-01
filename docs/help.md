@@ -19,4 +19,4 @@
 
 ## Telling us
 
-Say what you asked, which app, what Friday answered, and your macOS version. **Activity** has the first three. Leave out names and messages. Never paste a key.
+Say what you asked, which app, what Friday answered, and your macOS version. **Activity** has what you asked and the answer. Leave out names and messages. Never paste a key.
