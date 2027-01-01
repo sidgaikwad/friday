@@ -121,3 +121,16 @@ func secretsAreNeverTyped(name: String) {
         #expect(Screen([button]).judgePress(button) == .risky(risk), "\(name)")
     }
 }
+
+/// A Mac may hand out the same name in pieces: a letter, and its sign or its vowel by itself.
+@Test func aNameInPiecesIsTheSameName() {
+    for (name, risk) in [("보내기", Risk.send), ("삭제", .delete), ("결제하기", .pay), ("ゴミ箱に入れる", .delete), ("ログイン", .signIn), ("संदेश भेजें", .send), ("ख़रीदें", .pay)] {
+        for written in [name.precomposedStringWithCanonicalMapping, name.decomposedStringWithCanonicalMapping] {
+            let button = Item(.button, written)
+            #expect(Screen([button]).judgePress(button) == .risky(risk), "\(name)")
+        }
+    }
+    for name in ["パスワード", "비밀번호"] {
+        guard case .never = Screen([]).judgeTyping(in: Item(.field, name.decomposedStringWithCanonicalMapping)) else { Issue.record("would type in \(name)"); continue }
+    }
+}
