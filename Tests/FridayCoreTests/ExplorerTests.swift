@@ -172,3 +172,9 @@ func aBoxWithWordsStopsBeforeTheQuestion(value: String, typing: String) async {
     guard case .stopped(let why) = result else { Issue.record("\(result)"); return }
     #expect(why.contains("it may send what is written"))
 }
+
+@Test func markIsAPersonUnlessSomethingIsMarked() {
+    let privacy = Privacy(ownNames: [String](), said: "add milk")
+    for name in ["Mark", "Chat with Mark", "Call Mark", "Mark Smith as admin"] { #expect(!privacy.mayShow(name), "\(name)") }
+    for name in ["Mark as read", "Mark all as read", "Mark completed", "Mark task as done"] { #expect(privacy.mayShow(name), "\(name)") }
+}
