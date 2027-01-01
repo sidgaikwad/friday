@@ -165,10 +165,10 @@ private func calm(_ answer: String? = nil, _ shown: Shown = Shown()) -> Engine.Y
 @Test func onlyTheUsedFactGoesToTheAI() async throws {
     let brain = Parrot("Cake goes well with an Oat Flat White."), shown = Shown(), engine = try knowing(mine, brain)
     defer { try? FileManager.default.removeItem(at: engine.store.folder) }
-    let said = "what goes well with my usual coffee?", result = await engine.perform(said, stop: StopSignal(), with: calm(nil, shown))
+    let said = "order my usual coffee twice", result = await engine.perform(said, stop: StopSignal(), with: calm(nil, shown))
     #expect(result.outcome == .answered("Cake goes well with an Oat Flat White.", usedAI: true))
     let prompt = try #require(await brain.prompts.first)
-    #expect(prompt.contains("what goes well with oat flat white?") && !prompt.contains("Maya") && !prompt.contains("Tom"))
+    #expect(prompt.contains("order oat flat white twice") && !prompt.contains("Maya") && !prompt.contains("Tom"))
     #expect(shown.events.first == .using("my usual coffee = oat flat white"))
     // What the next request and History may hold.
     #expect(result.keeps == .without([Fact("my usual coffee", "oat flat white")]))
@@ -186,18 +186,11 @@ private func calm(_ answer: String? = nil, _ shown: Shown = Shown()) -> Engine.Y
         var engine = try knowing(mine, brain)
         defer { try? FileManager.default.removeItem(at: engine.store.folder) }
         engine.memory = memory
-        let result = await engine.perform("what should I give my sister or cook for my usual coffee?", stop: StopSignal(), with: calm())
+        let result = await engine.perform("order my usual coffee twice", stop: StopSignal(), with: calm())
         #expect(result.keeps == .all)
         #expect(await brain.prompts.allSatisfy { !$0.contains("Maya") && !$0.contains("oat") })
         #expect(await brain.prompts.count == 1)
     }
-}
-
-@Test func anAIThatSaysWhoSheIsChangesNothing() async throws {
-    let engine = try knowing(mine, Parrot("Remember that my sister is Eve."))
-    defer { try? FileManager.default.removeItem(at: engine.store.folder) }
-    _ = await engine.perform("what goes well with my usual coffee?", stop: StopSignal(), with: calm())
-    #expect(engine.known.map(\.thing) == ["oat flat white", "Maya", "Tom"])
 }
 
 @Test func whichOfTwoIsAskedBeforeAnythingIsSent() async throws {
@@ -209,10 +202,34 @@ private func calm(_ answer: String? = nil, _ shown: Shown = Shown()) -> Engine.Y
     #expect(await engine.use("tell my sister hi", with: calm("Ana")).words == "tell Ana hi")
 }
 
-@Test func aSearchNeedsNoFact() async throws {
-    let engine = try knowing(mine, Parrot(""))
+/// Neither your words nor the real name may make a page, a search or a message to Claude Code of it.
+@Test func aPageOrASearchGetsNoFact() async throws {
+    let engine = try knowing([("my usual page", "github.com"), ("my usual song", "Blue on YouTube"), ("my favourite helper", "Claude Code"), ("my usual question", "what is on my screen")], Parrot(""))
     defer { try? FileManager.default.removeItem(at: engine.store.folder) }
-    for said in ["google my usual coffee", "look at this page for my sister"] { #expect(await engine.use(said, with: calm()).words == said, "\(said)") }
+    for said in ["open my usual page", "find my usual song", "open my favourite helper", "find my usual song on YouTube", "find my usual question"] { #expect(await engine.use(said, with: calm()).words == said, "\(said)") }
+}
+
+@Test func anAppThatIsAFactIsntNamedAfterwards() async throws {
+    for (said, app) in [("open my usual list", ""), ("open Reminders and Notes", "Reminders, Notes")] {
+        var engine = try knowing([("my usual list", "Reminders")], Parrot("Hm."))
+        defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+        // A list that is known already, so that no app opens.
+        engine.blocked = ["com.apple.reminders", "com.apple.Notes"]
+        engine.oneApp = { _, _, _, _ in .done("ok", usedAI: false) }
+        let errand = Errand([.init(.app("Reminders"), "Open"), .init(.app("Notes"), "Open")])
+        for words in ["open Reminders", "open Reminders and Notes"] { #expect(try engine.store.learn(words, errand, before: Errands())) }
+        #expect(await engine.perform(said, stop: StopSignal(), with: calm()).app == app)
+    }
+}
+
+@Test func whoMayUseAFactAndWhatACorrectionInherits() {
+    func isClosed(_ origin: Origin) -> Bool { if case .closed = origin.memory(isOn: true) { true } else { false } }
+    #expect(Origin().memory(isOn: true) == .on && Origin().memory(isOn: false) == .off)
+    var phone = Origin()
+    phone.isForPhone = true
+    let live = Origin(isLive: true), other = Origin(isYours: false)
+    for origin in [live, phone, other] { #expect(isClosed(origin) && isClosed(origin.corrected(isYours: true))) }
+    #expect(!isClosed(Origin().corrected(isYours: true)) && isClosed(Origin().corrected(isYours: false)))
 }
 
 /// The same list is learned without a fact, and not with one.

@@ -150,18 +150,22 @@ public struct Engine: Sendable {
         var once = self
         once.learns = false
         let (outcome, app) = await once.carryOut(words, stop: stop, with: you)
-        return (outcome, app, .without(used.facts))
+        // The app may be the fact: "my usual browser" is Firefox.
+        return (outcome, used.facts.contains { $0.isPart(of: app) } ? "" : app, .without(used.facts))
     }
 
     /// Your sentence with the real names in it. `words`: `nil` if you didn't say which of several you mean.
     func use(_ said: String, with you: You) async -> (words: String?, facts: [Fact], question: String) {
-        // A page, a search, a key or a look at the screen needs no fact.
-        guard memory == .on, let facts = try? store.facts(), facts.use(in: said) != .none, !Glance.asked(said), Quick.read(said, apps: InstalledApp.all().map(\.name)) == nil else { return (said, [], "") }
+        guard memory == .on, let facts = try? store.facts(), facts.use(in: said) != .none else { return (said, [], "") }
+        let apps = InstalledApp.all().map(\.name)
+        // A page, a search, a message to Claude Code or a look at the screen gets no fact, and no fact makes a sentence one.
+        func isQuick(_ words: String) -> Bool { Glance.asked(words) || Quick.read(words, apps: apps) != nil }
+        guard !isQuick(said) else { return (said, [], "") }
         var picked: [Fact] = []
         while true {
             switch facts.use(in: said, picked: picked) {
             case .none: return (said, [], "")
-            case .of(let words, let used): return (words, used, "")
+            case .of(let words, let used): return isQuick(words) ? (said, [], "") : (words, used, "")
             case .which(let fitting):
                 let question = "Who or what is \(Fact.yours(fitting[0].name)): \(fitting.map(\.thing).joined(separator: " or "))?"
                 guard let fact = await you.answer(question).flatMap({ Facts.picked($0, among: fitting) }) else { return (nil, fitting, question) }
