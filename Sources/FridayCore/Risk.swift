@@ -267,7 +267,9 @@ enum RiskyWords {
             "codice di verifica", "codice di sicurezza", "numero di carta", "numero della carta",
             "senha", "codigo de verificacao", "codigo de seguranca", "numero do cartao", "wachtwoord", "kaartnummer",
         ]
-        return anywhere.contains(where: name.hold) || name.are("pin") || name.start(with: "enter pin") || name.hold("pin code") || name.hold("your pin")
+        // "Add a PIN to your card" is a secret, "Add a pin to the map" is a place.
+        let isOnAMap = name.are("add a pin") || ["drop a pin", "drop pin", "place a pin", "add a pin to the map", "add a pin on the map"].contains(where: name.hold)
+        return anywhere.contains(where: name.hold) || name.hold("pin") && !isOnAMap || name.start(with: "enter pin") || name.hold("pin code") || name.hold("your pin")
             || ["パスワード", "暗証番号", "カード番号", "密码", "密碼", "卡号", "비밀번호", "카드 번호", "пароль", "номер карты", "पासवर्ड"].contains(where: name.holdPart)
     }
 }

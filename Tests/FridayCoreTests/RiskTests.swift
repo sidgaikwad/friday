@@ -113,3 +113,13 @@ func secretsAreNeverTyped(name: String) {
     #expect(Screen([Item(.field, "Search", focused: true)]).judgeReturn() == .ordinary)
     #expect(Screen([Item(.button, "Delete", focused: true)]).judgeReturn() == .risky(.delete))
 }
+
+@Test(arguments: ["UPI PIN", "Card PIN", "New PIN", "4-digit PIN", "Código PIN", "Enter a PIN", "Create a PIN", "UPI PIN (6 digits)", "Add a PIN to your card"])
+func everyPINIsSecret(name: String) {
+    guard case .never = Screen([]).judgeTyping(in: Item(.field, name)) else { Issue.record("would type in \(name)"); return }
+}
+
+@Test(arguments: ["Drop a pin", "Add a pin", "Place a pin", "Drop a pin on the map", "Add a pin to the map"])
+func aPinOnAMapIsNoSecret(name: String) {
+    #expect(Screen([]).judgeTyping(in: Item(.field, name)) == .ordinary)
+}
