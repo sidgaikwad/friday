@@ -29,6 +29,8 @@ public struct Recipe: Codable, Equatable, Sendable {
             // The words may also be in a summary, where they would be wrong the next time.
             parts = parts.map { $0.replacingOccurrences(of: inside, with: blank, options: .caseInsensitive) }
         }
+        // "Show tomorrow" is another button the next day.
+        guard !Errands.dependsOnToday(said) else { return nil }
         (self.app, self.words, self.parts) = (app, said, parts)
     }
 
