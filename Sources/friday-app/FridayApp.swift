@@ -18,6 +18,10 @@ typealias Choices = FridayUI.Settings
 @MainActor
 final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
     private lazy var store = script?.requests.contains(where: { $0 == "talk" || $0 == "yes" }) == true ? Store(.temporaryDirectory.appending(path: "friday-try")) : Store()
+    /// What is wrong with a file, until you were told. Each is said once.
+    private var untold: [String] = [], told: Set<String> = []
+    /// The settings couldn't be opened, so they aren't saved over.
+    private var settingsAreShut = false
     private var settingsFile: URL { store.folder.appending(path: "settings.json") }
     let model: AppModel
     /// For trying it out without anybody there.
@@ -132,6 +136,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     private func load() {
+        store.trouble = { [weak self] why in Task { @MainActor in self?.hear(why) } }
+        do { try store.checkSettings() } catch { settingsAreShut = true }
         model.history = store.history()
         model.spending = store.spending()
         model.planUse = store.planUse()
@@ -152,6 +158,23 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         let recipes = ((try? store.recipes()) ?? Recipes()).list.enumerated().map { Learned(id: "recipe \($0)", words: $1.shown, app: $1.app) }
         let lists = ((try? store.errands()) ?? Errands()).list.enumerated().map { Learned(id: "list \($0)", words: $1.words, app: "Several apps") }
         model.learned = lists + tasks + recipes
+        (model.hasOldLearned, model.hasOldHistory) = (store.hasOldLearned, store.hasOldHistory)
+    }
+
+    private func hear(_ trouble: String) {
+        guard told.insert(trouble).inserted else { return }
+        untold.append(trouble)
+        if work == nil, model.bar == .hidden { _ = tellTrouble() }
+    }
+
+    /// False if there is nothing to tell.
+    private func tellTrouble() -> Bool {
+        guard work == nil, !untold.isEmpty else { return false }
+        let words = untold.joined(separator: ". ")
+        untold = []
+        show(.stopped(words))
+        hideSoon(after: max(6, Double(words.split(separator: " ").count) / 2))
+        return true
     }
 
     // MARK: What the windows ask for
@@ -166,14 +189,14 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.act.forget = { [weak self] in self?.forget($0) }
         model.act.forgetAll = { [weak self] in
             guard let self else { return }
-            try? store.save(SavedTasks())
-            try? store.save(Recipes())
-            try? store.save(Errands())
+            do { try store.forgetLearned() } catch { show(.stopped("I couldn't delete all of what I learned: \(error.localizedDescription)")); hideSoon() }
             refreshLearned()
         }
         model.act.clearHistory = { [weak self] in
-            self?.model.history = []
-            try? self?.store.save([Entry]())
+            guard let self else { return }
+            model.history = []
+            do { try store.forgetHistory() } catch { show(.stopped("I couldn't delete all of your history: \(error.localizedDescription)")); hideSoon() }
+            refreshLearned()
         }
         model.act.allow = { [weak self] in self?.allow($0) }
         model.act.saveKey = { [weak self] in self?.saveKey($1, for: $0) }
@@ -283,7 +306,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     /// Everything you set takes effect at once.
     private func apply(from old: Choices?) {
         let new = model.settings
-        if old != nil { try? store.save(JSONEncoder().encode(new), settingsFile) }
+        if old != nil, !settingsAreShut { try? store.save(JSONEncoder().encode(new), settingsFile) }
         if old?.mouth != new.mouth { refreshVoices(keep: old == nil) }
         bar.isAtTop = new.barPlace == .top
         bar.isShared = new.showsWhenSharing
@@ -710,8 +733,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.lastSent = try? String(contentsOf: store.lastSent, encoding: .utf8)
         refreshLearned()
         if model.settings.keepsHistory {
-            model.history = (model.history + [Entry(said: said, app: app, ending: ending, words: words, seconds: seconds, usedAI: usedAI, way: way)]).suffix(500)
-            try? store.save(model.history)
+            let entry = Entry(said: said, app: app, ending: ending, words: words, seconds: seconds, usedAI: usedAI, way: way)
+            model.history = (try? store.add(entry)) ?? (model.history + [entry]).suffix(500)
         }
         if let go = liveResult {
             // The live talk says it.
@@ -756,8 +779,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     private func count(_ answer: BrainAnswer, from name: String) {
-        model.spending = Spent.adding(answer, from: name, to: model.spending)
-        try? store.save(model.spending)
+        model.spending = (try? store.add(answer, from: name)) ?? Spent.adding(answer, from: name, to: model.spending)
         if let use = answer.planUse {
             model.planUse = use
             phone.send(.plan(use))
@@ -913,7 +935,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             try? await Task.sleep(for: .seconds(seconds))
             // While you point at it, you are still reading.
             while !Task.isCancelled, bar.model.pointed { try? await Task.sleep(for: .seconds(0.5)) }
-            guard !Task.isCancelled, work == nil else { return }
+            guard !Task.isCancelled, work == nil, !tellTrouble() else { return }
             bar.show(.hidden)
             // The window keeps the result a little longer.
             try? await Task.sleep(for: .seconds(8))
@@ -1067,17 +1089,11 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private func forget(_ one: Learned) {
         guard let place = Int(one.id.split(separator: " ").last ?? "") else { return }
         if one.id.hasPrefix("task") {
-            guard var tasks = try? store.tasks() else { return }
-            _ = tasks.forget(place + 1)
-            try? store.save(tasks)
+            try? store.forgetTask(place)
         } else if one.id.hasPrefix("list") {
-            guard var lists = try? store.errands() else { return }
-            lists.forget(place)
-            try? store.save(lists)
+            try? store.forgetErrand(place)
         } else {
-            guard var recipes = try? store.recipes() else { return }
-            recipes.forget(place)
-            try? store.save(recipes)
+            try? store.forgetRecipe(place)
         }
         refreshLearned()
     }

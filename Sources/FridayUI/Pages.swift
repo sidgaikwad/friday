@@ -23,6 +23,8 @@ struct LearnedPage: View {
                     }
                 }
                 Text("A gap like ___ or ‹who› is filled with your new words. The rest stays as you said it, and can have names and messages in it.").font(.note).foregroundStyle(theme.faint).padding(.leading, 4)
+            }
+            if !model.learned.isEmpty || model.hasOldLearned {
                 Button("Forget everything") { sure = true }.buttonStyle(SoftButton(tone: theme.bad))
                     .confirmationDialog("Forget everything Friday has learned?", isPresented: $sure) {
                         Button("Forget everything", role: .destructive, action: model.act.forgetAll)
@@ -60,8 +62,8 @@ struct ActivityPage: View {
                 ForEach(days, id: \.0) { day, entries in
                     Part(day.formatted(.dateTime.weekday(.wide).day().month(.wide))) { ForEach(entries) { line($0) } }
                 }
-                Button("Clear history", action: model.act.clearHistory).buttonStyle(SoftButton(tone: theme.bad))
             }
+            if !model.history.isEmpty || model.hasOldHistory { Button("Clear history", action: model.act.clearHistory).buttonStyle(SoftButton(tone: theme.bad)) }
         }
     }
 
