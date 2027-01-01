@@ -13,7 +13,8 @@ public struct Recipe: Codable, Equatable, Sendable {
 
     /// `nil` if it can't be repeated safely, such as when the AI chose the words that were typed.
     init?(said: String, app: String, plans: [Plan]) {
-        guard !plans.isEmpty else { return nil }
+        // What stood in a box of yours is never kept.
+        guard !plans.isEmpty, !plans.contains(where: { $0.lines.contains { if case .change = $0.step { true } else { false } } }) else { return nil }
         var typed: Set<String> = []
         for line in plans.flatMap(\.lines) { if case .type(_, let text) = line.step { typed.insert(text) } }
         // Two blanks could be mixed up.

@@ -25,6 +25,10 @@ public struct Explorer: Sendable {
     public var before: [String] = []
     /// Hears about each of its own steps, and each one that didn't work, the way the AI is told.
     public var notes: @Sendable (String) -> Void = { _ in }
+    /// Your own words, if `wish` is only the AI's cut of them.
+    public var allowedBy: String?
+    /// Asked before the words in one of your boxes go to the AI. Without a yes they never do.
+    public var mayRead: @Sendable () async -> Bool = { false }
 
     public init(brain: any Brain, app: String, said: String, ownNames: some Sequence<String>) {
         self.init(brain: brain, app: app, wish: .init(said), ownNames: ownNames)
@@ -41,7 +45,7 @@ public struct Explorer: Sendable {
     private var said: String { wish.words }
 
     public func request(after done: [String], on screen: Screen) -> Planner.Sent {
-        var prompt = wish.told + "The app is \(quoted(app)). It is open.\n"
+        var prompt = wish.told + (wish.told.contains("⟦") ? "" : WhatWasRead.note(for: done.joined())) + "The app is \(quoted(app)). It is open.\n"
         prompt += done.isEmpty ? "Nothing was done yet.\n" : "So far:\n" + done.joined(separator: "\n") + "\n"
         prompt += "\nOn its screen now:\n" + privacy.describe(screen)
         return Planner.Sent(system: Self.instructions, prompt: prompt)
@@ -63,6 +67,8 @@ public struct Explorer: Sendable {
         /// Which steps failed, and which answers came on which screen. The same thing isn't tried a third time.
         var failures: [String: Int] = [:], rounds: [String: Int] = [:]
         var worked: [Plan] = [], wentWrong = false
+        /// If words of yours were read, the steps aren't kept.
+        var hasRead = before.contains { $0.contains("⟦") }
         func setBack() {
             setbacks += 1
             wentWrong = true
@@ -117,6 +123,16 @@ public struct Explorer: Sendable {
                 do {
                     switch try Planner.read(answer.text, mayLook: true) {
                     case .find(let what): return .find(what)
+                    case .words(let field):
+                        // The same box a second time would bring nothing new.
+                        guard let said = try words(in: field, on: screen) else { return .stopped("the AI asked for words that it may not have") }
+                        guard await mayRead() else { return .stopped("you didn't want me to read the words in \(field)") }
+                        let note = "The words in field \(quoted(field)): \(WhatWasRead.marked(said))"
+                        guard !done.contains(note) else { throw PlanRefused(problems: [.init(line: 1, reason: "you have those words already")]) }
+                        done.append(note)
+                        notes(note)
+                        hasRead = true
+                        continue
                     case .need(let question):
                         if try await lookAtOnePicture() { continue }
                         return .need(question)
@@ -134,6 +150,10 @@ public struct Explorer: Sendable {
                     for line in plan.lines {
                         // Found whatever its capitals, like every name.
                         switch line.step {
+                        case .change(let field, let old, _):
+                            guard ChangingWords.ask(for: allowedBy ?? said) else { throw PlanRefused(problems: [.init(line: line.number, reason: "the user didn't ask to change words that are there")]) }
+                            guard hasRead, done.contains(where: { $0.hasPrefix("The words in field \(quoted(field)): ") && $0.contains(old) }) else { throw PlanRefused(problems: [.init(line: line.number, reason: "ask for the words in that box first")]) }
+                            written = true
                         case .type(let field, let text): if !text.isEmpty, !RiskyWords.isSearch(Words(field)) { written = true }
                         case .press(let target), .maybePress(let target):
                             guard folded(target.name).hasSuffix(Helper.mark) else { break }
@@ -164,7 +184,7 @@ public struct Explorer: Sendable {
                     guard try await isKept(plan, in: target) else { return .stopped(Self.notKept) }
                     worked.append(plan)
                     // After a wrong turn, the steps aren't worth repeating.
-                    return .done(summary, recipe: !wentWrong ? Recipe(said: said, app: app, plans: worked) : nil, usedAI: true)
+                    return .done(summary, recipe: !wentWrong && !hasRead ? Recipe(said: said, app: app, plans: worked) : nil, usedAI: true)
                 case .paused:
                     worked.append(plan)
                     setbacks = 0
@@ -184,6 +204,16 @@ public struct Explorer: Sendable {
             }
             return .stopped("it took too many steps")
         } catch is CancellationError { return .stopped("it was told to stop") } catch { return .stopped("\(error)") }
+    }
+
+    /// What one box says. Never one that is for a secret, and nothing that looks like one.
+    private func words(in field: String, on screen: Screen) throws -> String? {
+        guard privacy.mayShow(field), case .one(let item) = screen.find(Target(.field, field)) else { throw PlanRefused(problems: [.init(line: 1, reason: "there is no such box")]) }
+        let secrets = ["password", "passcode", "stream key", "secret", "token", "pin code"]
+        guard item.kind == .field, case .ordinary = screen.judgeTyping(in: item), let value = item.value, !Glance.hasCardNumber(value),
+            !secrets.contains(where: { Words(item.name).hold($0) || Words(value).hold($0) })
+        else { return nil }
+        return String(value.prefix(4000))
     }
 
     private static let notKept = "it looked done, but after I left the box it didn't show any more. Please check it"
@@ -210,7 +240,7 @@ public struct Explorer: Sendable {
             switch line.step {
             case .press(let target), .maybePress(let target), .check(.see(let target, _)), .check(.gone(let target)):
                 target.kind == .row || target.kind == .title ? target.name : nil
-            case .open, .type, .key, .read, .ask, .done, .look: nil
+            case .open, .type, .change, .key, .read, .ask, .done, .look: nil
             }
         }
         return Permit(app: app, people: names.filter(privacy.mayShow), actions: [.press, .type])
@@ -236,15 +266,17 @@ public struct Explorer: Sendable {
     static let instructions = """
         You control a Mac app for the user, a few steps at a time. A program does your steps and checks each one. You have never seen this app before, so go by the names on its screen. Names that may be private are hidden from you, and only counted.
 
-        Answer with one of these four, and nothing else. No explanation, no code marks.
+        Answer with one of these five, and nothing else. No explanation, no code marks.
         1. The next steps.
         2. need "question": only if something is missing that only the user knows. One short question.
         3. find "what is missing": if it isn't here, but stands on a website or in another app.
-        4. cannot "reason": if this app can't do it, or if it needs sending, deleting, paying or signing in, which is not allowed here.
+        4. words field "name": if you have to know what stands in a box. The user is asked. Only for a box that "has words in it", and only if the request needs it.
+        5. cannot "reason": if this app can't do it, or if it needs sending, deleting, paying or signing in, which is not allowed here.
 
         One step per line:
         press KIND "name"
         type field "name" "text"
+        change field "name" "old words" "new words"
         look "what you expect to see"
         done "what was done"
         And checks:
@@ -258,6 +290,7 @@ public struct Explorer: Sendable {
         - After every press and type, the next line is a check, or look. Use look whenever you can't know what the screen will show. It must be the last line, and then you get the new screen.
         - The last line is look or done. Say done only after a see line that proves the user's whole request, such as see text "milk" or see field "Title" = "milk". Never say done for something you didn't prove.
         - A checkbox is "on" or "off": see checkbox "Dark mode" = "on". Press it only if it isn't right yet.
+        - change puts other words in the place of a part of what a box says, and leaves the rest as it is. Only if the user asked for a change, and after words field. Copy the old words exactly as they stand there, as few as you can. They must stand there once.
         - type works only in an empty box. It doesn't press Return. After typing, press the button that keeps it, if there is one.
         - A button called "Unnamed button 1" has no name and can't be pressed. If you need one of those, answer cannot, and a picture will be used to name it.
         - Once you have seen a form, you know it. So for several things of the same kind, don't use look between them: write the steps for as many as you can in one answer, with see field "Title" = "" after the button that opens the form.
@@ -293,6 +326,7 @@ private struct Plain<App: TargetApp>: TargetApp {
     func press(_ id: Int) async throws { try await app.press(id) }
     func type(_ text: String, into id: Int) async throws { try await app.type(text, into: id) }
     func clear(_ id: Int) async throws { try await app.clear(id) }
+    func change(_ old: String, to new: String, in id: Int) async throws { try await app.change(old, to: new, in: id) }
     func key(_ key: Step.Key) async throws { try await app.key(key) }
     func leaveBox() async throws -> Bool { try await app.leaveBox() }
     func picture(_ mayShow: @escaping @Sendable (String) -> Bool) async throws -> Data? { try await app.picture(mayShow) }

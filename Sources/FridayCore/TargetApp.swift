@@ -24,6 +24,8 @@ public protocol TargetApp {
     /// Adds text to the field with this `Item.id`, as a keyboard does.
     func type(_ text: String, into id: Int) async throws
     func clear(_ id: Int) async throws
+    /// Puts other words in the place of these in the field. The rest of what it says stays as it is.
+    func change(_ old: String, to new: String, in id: Int) async throws
     func key(_ key: Step.Key) async throws
     /// Moves the cursor out of a one-line box, so that the app keeps what was typed. False if there was none.
     func leaveBox() async throws -> Bool
@@ -43,6 +45,7 @@ public protocol TargetApp {
 }
 
 extension TargetApp {
+    public func change(_ old: String, to new: String, in id: Int) async throws { throw NothingDone("words that are there already can't be changed here") }
     public func leaveBox() async throws -> Bool { false }
     public func picture(_ mayShow: @escaping @Sendable (String) -> Bool) async throws -> Data? { nil }
     public func call(_ names: [Int: String]) {}

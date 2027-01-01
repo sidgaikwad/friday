@@ -66,7 +66,7 @@ extension SavedTask {
             switch line.step {
             case .press(let target) where target.kind == .row: people.append(target.name)
             case .type(_, let text): messages.append(text)
-            case .maybePress, .key, .read, .ask, .look: return nil
+            case .maybePress, .change, .key, .read, .ask, .look: return nil
             default: break
             }
         }
@@ -113,7 +113,7 @@ extension Step {
             case message: return .check(.see(target, value: SavedTask.what))
             default: return nil
             }
-        case .maybePress, .key, .read, .ask, .look: return nil
+        case .maybePress, .change, .key, .read, .ask, .look: return nil
         }
     }
 
@@ -128,7 +128,7 @@ extension Step {
         case .check(.gone(let target)): return .check(.gone(fill(target)))
         case .check(.see(let target, let value)): return .check(.see(fill(target), value: value.map(fill)))
         case .done(let text): return .done(text.replacingOccurrences(of: SavedTask.who, with: filling.who))
-        case .open, .maybePress, .key, .read, .ask, .look: return self
+        case .open, .maybePress, .change, .key, .read, .ask, .look: return self
         }
     }
 }

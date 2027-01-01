@@ -334,7 +334,7 @@ func askTheAI(_ said: String, _ place: Place, _ hands: AppHands, _ tasks: SavedT
         print("  Answered in \(seconds(since: start)). \(answer.tokensIn) tokens in, \(answer.tokensOut) out. To see all that was sent: ./friday sent\n")
         if let why = signal.why { return print("✋ You stopped me: \(why). Nothing was sent.") }
         switch reply {
-        case .cannot(let why), .find(let why): return print("I can't do that: \(why)")
+        case .cannot(let why), .find(let why), .words(let why): return print("I can't do that: \(why)")
         case .need(let missing):
             guard exchanges.count < 2, let more = question(missing) else { return print("Then I'll leave it. Nothing was sent.") }
             exchanges.append(.init(question: missing, answer: more))

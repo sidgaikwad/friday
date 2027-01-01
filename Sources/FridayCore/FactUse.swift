@@ -28,6 +28,16 @@ extension Facts {
         return used.isEmpty ? .none : .of(lines.joined(separator: "\n"), used)
     }
 
+    /// The facts that your sentence names, such as "my Twitch handle" anywhere in it. An AI that does the task is told these, and no others.
+    /// They don't become your words, so nothing is allowed because of them, and no message goes to one. People are left out for the same reason.
+    public func spoken(in said: String) -> [Fact] {
+        let words = Words(said.replacing("’", with: "'"))
+        return list.filter { fact in
+            let name = Words(fact.name.replacing("’", with: "'"))
+            return name.list.count > 1 && words.hold(name.list.joined(separator: " ")) && !Self.people.contains(name.list.last!) && named(fact.name).count == 1
+        }
+    }
+
     private static func isRisky(_ thing: String) -> Bool { ([thing] + Words(thing).list).contains { RiskyWords.risk(ofPressing: Words($0), isMenu: false) != nil } }
     private static func isSeveral(_ thing: String) -> Bool { thing.contains { ",&/+".contains($0) } || Words(thing).hold("and") || Words(thing).hold("or") }
 

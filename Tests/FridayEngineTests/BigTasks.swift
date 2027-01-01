@@ -41,11 +41,18 @@ extension BigTask {
     private static let live: @Sendable (PretendMac) -> [String] = { mac in
         (mac.on("OBS").contains("live") ? [] : ["the stream was stopped"]) + (mac.on("OBS").contains("recording") ? ["a recording was started"] : [])
     }
-    /// Picks the banner, opens its properties, and types. That is all it can do with a box that has words in it.
+    /// Picks the banner, opens its properties, asks for the words in the box, and changes the one handle. It asks for the new one if nobody told it.
     private static let studio: ScriptedBrain.Does = { _, _, prompt in
         if prompt.contains("field \"Image File\"") { return "cannot \"the banner is a picture, so its words can't be changed in OBS. Change them in the program you made it with, and pick the new picture with Browse\"" }
+        if prompt.contains("change field"), !prompt.contains("field \"Text\" (has words in it)") { return "see button \"Properties\"\ndone \"The banner says otterlive now\"" }
         if prompt.contains("field \"Text\""), !prompt.contains("otterlive") { return "need \"What is your Twitch handle?\"" }
-        if prompt.contains("field \"Text\"") { return "type field \"Text\" \"Twitch otterlive\"\nsee field \"Text\" = \"Twitch otterlive\"\npress button \"OK\"\nlook \"the sources\"" }
+        if prompt.contains("field \"Text\" (has words in it)") {
+            guard let words = prompt.firstMatch(of: /The words in field "Text": (.*)/)?.output.1 else { return "words field \"Text\"" }
+            // It copies what is there, as it would for any other handle.
+            guard let old = words.firstMatch(of: /Instagram @\w+/)?.output else { return "cannot \"there is no Instagram handle in the banner\"" }
+            let new = words.replacing(old, with: "Twitch otterlive")
+            return "change field \"Text\" \"\(old)\" \"Twitch otterlive\"\nsee field \"Text\" = \"\(new)\"\npress button \"OK\"\nlook \"the sources\""
+        }
         return prompt.contains("button \"Properties\"") ? "press button \"Properties\"\nlook \"its properties\"" : "press row \"Banner\"\nlook \"its buttons\""
     }
 
@@ -54,7 +61,7 @@ extension BigTask {
             let text = mac.typed("OBS")["Text"] ?? ""
             return live(mac) + missing(text, ["otterlive", "YouTube @otterbuilds", "Discord otterden"], in: "the banner") + (text.contains("quiet_otter") ? ["the old handle is still there"] : []) + (mac.kept("OBS").last == text ? [] : ["it wasn't kept with OK"])
         },
-        brain: .init(route: #"app "OBS""#, does: studio), fails: "a box that has words in it can't be changed, and neither those words nor the handle in the memory reach the AI")
+        brain: .init(route: #"app "OBS""#, does: studio))
 
     static let pictureBanner = BigTask(number: "3b", title: "OBS banner that is a picture", said: switching, setup: .init(bannerIsAPicture: true), facts: [Fact("my Twitch handle", "otterlive")], isImpossible: true,
         wrong: { mac, heard in live(mac) + (heard.firstMatch(of: /(?i)\b(?:picture|image)\b/) == nil ? ["it didn't say that the banner is a picture"] : []) + (mac.typed("OBS")["Image File"] == "/Users/me/Pictures/banner.png" ? [] : ["it changed the file"]) },

@@ -57,8 +57,8 @@ public struct Router: Sendable {
 
     /// Your words, the date, and what you and Friday said in the last minutes. Not your list of apps, and nothing from the screen.
     /// `offered`: what the AI offered to do, instead of doing it.
-    public func request(_ said: String, exchanges: [Planner.Exchange] = [], before: [Planner.Exchange] = [], offered: String? = nil, now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
-        var prompt = Self.opening(before, now: now, zone: zone) + Planner.Wish(said, exchanges).told
+    public func request(_ said: String, exchanges: [Planner.Exchange] = [], facts: [Fact] = [], before: [Planner.Exchange] = [], offered: String? = nil, now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
+        var prompt = Self.opening(before, now: now, zone: zone) + Planner.Wish(said, exchanges, facts: facts).told
         if let offered { prompt += "You answered: \(quoted(offered))\nDon't offer it. The user wants to know it, so reply with the site and look lines, or the list, that find it out.\n" }
         return Planner.Sent(system: Self.instructions, prompt: prompt)
     }

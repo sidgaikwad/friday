@@ -207,21 +207,25 @@ public struct Planner: Sendable {
         case cannot(String)
         /// Something is missing that may be found somewhere else, such as on a website. Only in an app nobody prepared.
         case find(String)
+        /// It has to know what stands in a box. Only in an app nobody prepared, and only if you allow it.
+        case words(field: String)
     }
 
     /// What you said, and what you answered when something was missing. An answer alone says little: "My notes" means something only after its question.
     public struct Wish: Equatable, Sendable {
         public let said: String
         public var answers: [Exchange]
+        /// What you told Friday before, if your sentence names it. It isn't part of your words.
+        public var facts: [Fact]
 
-        public init(_ said: String, _ answers: [Exchange] = []) { (self.said, self.answers) = (said, answers) }
+        public init(_ said: String, _ answers: [Exchange] = [], facts: [Fact] = []) { (self.said, self.answers, self.facts) = (said, answers, facts) }
 
         /// Only your own words, without the questions.
         public var words: String { ([said] + answers.map(\.answer)).joined(separator: "\n") }
 
         /// As the AI reads it.
         var told: String {
-            "The user said: \(quoted(said))\n" + WhatWasRead.note(for: said) + answers.map { "You asked: \(quoted($0.question))\nThe user answered: \(quoted($0.answer))\n" }.joined()
+            "The user said: \(quoted(said))\n" + WhatWasRead.note(for: said) + facts.map { "The user told you before: \($0.name) is \(quoted($0.thing))\n" }.joined() + answers.map { "You asked: \(quoted($0.question))\nThe user answered: \(quoted($0.answer))\n" }.joined()
         }
     }
 
@@ -246,8 +250,8 @@ public struct Planner: Sendable {
 
     /// Only your words and the names of the buttons and boxes. Not the names in lists,
     /// not messages, not what is typed anywhere, and no picture.
-    public func request(_ words: String, exchanges: [Exchange] = [], on screen: Screen) -> Sent {
-        var prompt = Wish(words, exchanges).told
+    public func request(_ words: String, exchanges: [Exchange] = [], facts: [Fact] = [], on screen: Screen) -> Sent {
+        var prompt = Wish(words, exchanges, facts: facts).told
         let shown = screen.items.filter { [.button, .field, .display, .link, .tab, .checkbox, .menuitem].contains($0.kind) }
         prompt += "\nThe app is \(quoted(guide.app)). On its screen now:\n"
         prompt += shown.map { "\($0.kind.rawValue) \(quoted($0.name))" }.joined(separator: "\n")
@@ -267,6 +271,7 @@ public struct Planner: Sendable {
         if lines.count > 2, lines[0].hasPrefix("```"), lines[lines.count - 1] == "```" { lines = Array(lines.dropFirst().dropLast()) }
         if lines.count == 1 {
             if mayLook, let what = Plan.oneSentence(after: "find", in: lines[0]) { return .find(what) }
+            if mayLook, let field = Plan.oneQuote(after: "words field", in: lines[0]) { return .words(field: field) }
             if let question = Plan.oneSentence(after: "need", in: lines[0]) { return .need(question) }
             if let why = Plan.oneSentence(after: "cannot", in: lines[0]) { return .cannot(why) }
         }

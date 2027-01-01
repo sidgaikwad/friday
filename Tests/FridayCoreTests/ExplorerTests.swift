@@ -6,7 +6,7 @@ import Testing
 @testable import FridayCore
 
 /// Gives these answers one after the other, and keeps what it was asked.
-private final class Script: Brain {
+final class Script: Brain {
     let name = "a script"
     let left: Mutex<[String]>
     let asked = Mutex<[String]>([])

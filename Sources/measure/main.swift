@@ -32,7 +32,7 @@ struct Outcome: Sendable {
         answer = got
         switch reply {
         case .need(let question): (asked, what) = (true, "asks: \(question)")
-        case .cannot(let why), .find(let why): what = "can't: \(why)"
+        case .cannot(let why), .find(let why), .words(let why): what = "can't: \(why)"
         case .plan(let plan):
             // You would see each question. Here every answer is yes, so nothing hides behind a no.
             let result = await Runner().run(plan, permit: Permit(yourWords: say, plan: plan, app: "Chat"), in: app, agree: { _ in true })

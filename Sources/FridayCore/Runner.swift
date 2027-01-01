@@ -106,7 +106,7 @@ public struct Runner: Sendable {
                         proven.append(change)
                         unproven = nil
                     }
-                case .open, .press, .maybePress, .type, .key:
+                case .open, .press, .maybePress, .type, .change, .key:
                     if case .look = plan.lines[index + 1].step { before = try await app.carefulLook() }
                     // Set first, so that being stopped halfway counts as "may have happened".
                     unproven = line
@@ -168,6 +168,12 @@ public struct Runner: Sendable {
             let typer = Typer(limit: limit, pause: pause)
             switch try await typer.type(text, field: field, place: place, in: app) {
             case .typed: return .acted("typed")
+            case .stopped(let why, let may): return .stopped(why, mayHaveHappened: may)
+            }
+        case .change(let field, let old, let new):
+            if let why = permit.refusal(ofTypingIn: Item(.field, field), place: place) { return .stopped(why, mayHaveHappened: false) }
+            switch try await Typer(limit: limit, pause: pause).change(old, to: new, field: field, place: place, in: app) {
+            case .typed: return .acted("changed, and the rest is as it was")
             case .stopped(let why, let may): return .stopped(why, mayHaveHappened: may)
             }
         case .key(let key):
@@ -240,7 +246,7 @@ extension Step {
         switch self {
         case .open: true
         case .press(let target), .maybePress(let target): target.kind == .row
-        case .type, .key, .read, .ask, .done, .check, .look: false
+        case .type, .change, .key, .read, .ask, .done, .check, .look: false
         }
     }
 }

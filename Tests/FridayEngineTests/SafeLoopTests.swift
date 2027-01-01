@@ -96,3 +96,34 @@ private struct LeftAlone: Error, CustomStringConvertible { let description = "Yo
     } })
     #expect(await brain.looks.count == 1 && shut.questions.count == 1)
 }
+
+private func remembering(_ facts: Fact...) throws -> Store {
+    let store = Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    for fact in facts { _ = try store.remember(fact) }
+    return store
+}
+
+@Test func aFactThatYouNameIsToldAndNoOther() async throws {
+    let store = try remembering(Fact("my Twitch handle", "otterlive"), Fact("my locker word", "heron"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let brain = Planning(["app \"Notes\" \"Make a note: otterlive\"\napp \"Calendar\" \"Add an event: otterlive\""])
+    let one = await tell("Make a note of my Twitch handle and put it into my calendar", brain, store: store)
+    let plans = await brain.plans
+    #expect(plans[0].contains("my Twitch handle is \"otterlive\"") && !plans.joined().contains("heron"))
+    // You see which one it uses, nothing of it is learned, and History doesn't get it.
+    #expect(one.events.contains(.using("my Twitch handle = otterlive")) && one.jobs.count == 2 && !one.events.contains { if case .learned = $0 { true } else { false } })
+    #expect(one.keeps.words("I noted otterlive", went: true)?.contains("otterlive") == false)
+    // With remembering off, and for a page, none is used.
+    let off = await tell("Make a note of my Twitch handle and put it into my calendar", Planning(["finish \"no\""]), store: store, change: { $0.memory = .off })
+    #expect(!off.events.contains { if case .using = $0 { true } else { false } })
+}
+
+@Test func aFactNeverGetsAMessage() async throws {
+    let store = try remembering(Fact("my climbing partner name", "Ben"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let mac = try PretendMac()
+    defer { mac.remove() }
+    let brain = Planning(["app \"WhatsApp\" \"Tell Ben: I am late\"\napp \"Notes\" \"Make a note: late\""], does: writes)
+    let one = await tell("Message on WhatsApp that I am late, and note my climbing partner name", brain, store: store, change: { (engine: inout Engine) in (engine.hands, engine.installed) = ({ mac.hands($0) }, { mac.installed }) }, one: nil)
+    #expect(mac.chat.sent.isEmpty && mac.chat.drafts.isEmpty && !one.questions.contains { $0.risk == .send })
+}

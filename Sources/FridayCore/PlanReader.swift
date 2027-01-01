@@ -45,8 +45,9 @@ extension Plan {
 extension Plan {
     /// Reads a line such as `need "Who is it for?"`. `nil` if it is anything else.
     static func oneQuote(after word: String, in line: String) -> String? {
-        guard let pieces = try? split(Substring(line)), pieces.count == 2, pieces[0] == .word(word),
-            case .quote(let text) = pieces[1], text.contains(where: { !$0.isWhitespace })
+        let words = word.split(separator: " ").map { Piece.word(String($0)) }
+        guard let pieces = try? split(Substring(line)), pieces.count == words.count + 1, Array(pieces.dropLast()) == words,
+            case .quote(let text)? = pieces.last, text.contains(where: { !$0.isWhitespace })
         else { return nil }
         return text
     }
@@ -83,7 +84,8 @@ private func brokenRules(_ lines: [(number: Int, step: Step?)], mayLook: Bool) -
                 problems.append(.init(line: line.number, reason: "this step has no check after it; add a see or gone line"))
             }
         }
-        if case .type(_, let text) = step, text.unicodeScalars.contains(where: isControl) {
+        if case .change = step, !mayLook { problems.append(.init(line: line.number, reason: "change can't be used here")) }
+        if let text = step.written, text.unicodeScalars.contains(where: isControl) {
             problems.append(.init(
                 line: line.number, reason: "typed text can't hold a Tab, a new line or another control character"))
         }
@@ -108,6 +110,16 @@ private func brokenRules(_ lines: [(number: Int, step: Step?)], mayLook: Bool) -
         }
     }
     return problems
+}
+
+extension Step {
+    /// What it writes in a box.
+    fileprivate var written: String? {
+        switch self {
+        case .type(_, let text), .change(_, _, let text): text
+        default: nil
+        }
+    }
 }
 
 private struct BadLine: Error {
@@ -138,6 +150,11 @@ private func readStep(_ line: Substring) throws(BadLine) -> Step {
             throw expected(#"type field "name" "text""#)
         }
         return .type(field: try filled(field), text: try filled(text))
+    case (.word("change"), let rest):
+        guard rest.count == 4, rest[0] == .word("field"), case .quote(let field) = rest[1], case .quote(let old) = rest[2], case .quote(let new) = rest[3] else {
+            throw expected(#"change field "name" "old words" "new words""#)
+        }
+        return .change(field: try filled(field), old: try filled(old), new: try filled(new))
     case (.word("key"), let rest):
         let name = try onlyQuote(rest, form: #"key "Return""#)
         guard let key = Step.Key(rawValue: name) else {
