@@ -34,8 +34,8 @@ struct When: Equatable {
         }
 
         // "In 20 minutes", "in an hour and a half", "in half an hour".
-        let short = #"\b(?:in|after) \#(span)(?: from now)?\b"#, long = #"\b(?:in|after) \#(count) (days?|weeks?)(?: from now)?\b"#
-        // The first one counts: "in a week to check in 2 hours before the flight".
+        let short = #"\b(?:in|after) (?!(?:an?|one) second\b)\#(span)(?: from now)?\b"#, long = #"\b(?:in|after) \#(count) (days?|weeks?)(?: from now)?\b"#
+        // "Hand in a second copy" is no time. The first one counts: "in a week to check in 2 hours before the flight".
         let daysAt = text.first(long)?.range.lowerBound ?? text.endIndex
         if let first = text.first(short), first.range.lowerBound < daysAt, let seconds = length(first.parts[0] ?? "") {
             text.replaceSubrange(first.range, with: " ")
@@ -152,7 +152,7 @@ struct When: Equatable {
     }
 
     /// "10 minutes", "1.5 hours", "two and a half hours", "an hour and a half", "three quarters of an hour".
-    private static let piece = #"(?:(\d{1,4}\.\d+|\#(count))(?: and a (half|quarter))?[ -]\#(unit)(?: and a (half|quarter))?|(?:an? )?(half|quarter|three[ -]quarters?)(?: of)?(?: an?)?[ -]\#(unit))\b"#
+    private static let piece = #"(?:(\d{1,4}\.\d+|\#(count))(?: and (?:an? )?(half|quarter|three[ -]quarters?))?[ -]\#(unit)(?: and a (half|quarter))?|(?:an? )?(half|quarter|three[ -]quarters?)(?: of)?(?: an?)?[ -]\#(unit))\b"#
     private static let unit = "(hours?|hrs?|minutes?|mins?|seconds?|secs?)"
     /// "2 hours and 15 minutes".
     static let span = #"\#(piece)(?:(?:,? and|,)? \#(piece))*"#

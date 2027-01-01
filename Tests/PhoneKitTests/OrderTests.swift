@@ -306,3 +306,13 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     #expect(Order.read("remind me tonight at 12 to pack", now: day(31, 0, 30), calendar: calendar) == .remind("Pack", day(1, 0, month: 1, year: 2027)))
     #expect(Order.read("remind me at 2 at night to pack", now: day(31, 1), calendar: calendar) == .remind("Pack", day(31, 2)))
 }
+
+/// "Two and half hours" was 30 minutes, and "hand in a second copy" was due in one second.
+@Test func halvesWithoutAnAAndASecondCopy() {
+    let tests: [(String, Order)] = [
+        ("set a timer for two and half hours", .timer(seconds: 9000)), ("set a timer for one and three quarter hours", .timer(seconds: 6300)), ("set a timer for two and three quarters hours", .timer(seconds: 9900)), ("set a timer for 2 and a quarter hours", .timer(seconds: 8100)),
+        ("set a timer for one hour and half an hour", .timer(seconds: 5400)),
+        ("remind me tomorrow at 9 to hand in a second copy", .remind("Hand in a second copy", day(31, 9))), ("remind me in 30 seconds to look", .remind("Look", now.addingTimeInterval(30))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+}
