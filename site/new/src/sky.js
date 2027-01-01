@@ -8,7 +8,7 @@ const star = new Path2D(starPath), rnd = (a = 1, b = 0) => b + Math.random() * (
 
 /// `at` says where the star is: { x, y, size }. All in the units of the screen it lies on.
 export class Sky {
-  constructor(canvas, w, h) { this.canvas = canvas; this.c = canvas.getContext("2d"); this.w = w; this.h = h; this.light = [.55, .8, 1]; this.shown = [...this.light]; this.at = { x: w / 2, y: h / 2, size: 200 }; this.now = { ...this.at }; this.energy = .42; this.lively = .42; this.flare = 0; this.time = rnd(50); this.weather = "none"; this.night = true; this.sparks = true; this.calm = false; this.dust = []; this.things = []; this.dots = 2; }
+  constructor(canvas, w, h) { this.canvas = canvas; this.c = canvas.getContext("2d"); this.w = w; this.h = h; this.light = [.55, .8, 1]; this.shown = [...this.light]; this.at = { x: w / 2, y: h / 2, size: 200 }; this.now = { ...this.at }; this.energy = .42; this.lively = .42; this.flare = 0; this.time = rnd(50); this.weather = "none"; this.night = true; this.sparks = true; this.calm = false; this.away = 0; this.dust = []; this.things = []; this.dots = 2; }
   resize(w, h) { this.w = w; this.h = h; this.sized = false; }
   burst() { this.flare = 1; }
   draw(step) {
@@ -17,7 +17,7 @@ export class Sky {
     const k = 1 - Math.exp(-step * 7); for (const n of ["x", "y", "size"]) this.now[n] += (this.at[n] - this.now[n]) * (this.first ? k : 1); this.first = true;
     this.shown = this.shown.map((v, i) => v + (this.light[i] - v) * k); this.lively += (this.energy - this.lively) * k; this.flare *= Math.exp(-step * 3.2);
     if (this.weather !== "none") this.fall(step);
-    const { x, y, size } = this.now, { night, flare } = this, light = this.shown, e = Math.min(1.25, this.lively + flare * .5), u = size / 46; if (size < 2) return;
+    const { x, y } = this.now, size = this.now.size * (1 - this.away), { night, flare } = this, light = this.shown, e = Math.min(1.25, this.lively + flare * .5), u = size / 46; if (size < 2) return;
     c.save(); c.translate(x, y);
     // By day the star needs a piece of night behind it.
     if (!night) { const g = c.createRadialGradient(0, 0, 0, 0, 0, 18 * u); g.addColorStop(0, css(light.map(v => v * .32), .88)); g.addColorStop(.6, css(light.map(v => v * .5), .4)); g.addColorStop(1, css(light, 0)); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 18 * u, 0, TAU); c.fill(); }

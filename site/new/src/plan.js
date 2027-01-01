@@ -5,7 +5,7 @@ export const isTall = (w, h) => w / h < 1.05;
 export const isLow = (w, h) => !isTall(w, h) && h <= 520;
 /// `split`: 0 is the desk alone, 1 is both. `share`: how much the kitchen takes. The Mac is at the left and the kitchen with the iPhone at the right, because most people hold their phone in the right hand; on a tall page the kitchen is above. `edge`: where the wall between them stands. `free`: what the bar at the top, the pill at the bottom and, on a tall page, the headline need.
 /// `solo`: the task needs nothing but the iPhone, so the kitchen takes the whole page. There the iPhone stands on the counter, with the can at its left; both together are in the middle.
-/// While nothing runs, the Mac and the iPhone stand a little closer. From there the scrolling pushes them back: see `mark` in src/page.js.
+/// While nothing runs, the Mac and the iPhone stand a little closer. From there the scrolling pushes them back: see src/push.js.
 /// `u`: how many points one unit of the room takes. The Mac's screen is 3.2 units wide. It is never so small that a picture would end before the page does, but for the left side of a low and very wide page, where the wall fades into the dark.
 export function plan(w, h, { split, share, free, solo, near = 0, needs = 360 }) {
   if (isLow(w, h)) return lying(w, h, { split, share, free, solo, near, needs });

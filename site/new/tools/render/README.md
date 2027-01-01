@@ -12,6 +12,7 @@ The desk, the kitchen, the counter and the iPhone in the air are drawn by Blende
 - `sees.py`: the long table behind the part that moves sideways, far out of focus. It becomes `assets/safe/room.webp`.
 - `letters.py`: the letters of the name. F, r, d, a and y share one curve. It writes `../letters.json`, and `bun tools/word.js` makes the logo out of it. Both need nothing but Python with numpy, and Blender brings one.
 - `name.py`: the same letters in thick frosted glass on the desk, lit by nothing but the star, for 16 places of the star and once without it. `get.py`: the desk at night with only the MacBook on it. `end.py` cuts both and writes `src/end.js`, which tells the page where the star and the screen are.
+- `away.py`: the Mac, the iPhone with its stand, and the stand alone, each cut out of the desk with its shadow and its reflection, and the room behind them. Glass and shadows can't be cut out with an edge, so `desk.py` draws the desk again without them (`do=bare,alone,cut`), and what differs is the layer. It writes `src/away.js`, which tells the page where they are, and says how far the layers together are from the whole picture.
 - `desk.py`, `kitchen.py`, `flight.py`: the scenes. `cut.py`, `finish.py`: lens glow, exact screen colours, cutting and saving, and `src/places.js`, which tells the page where things are.
 
 `sh draw.sh <folder for the big pictures>` draws everything and puts it into `assets/`. On an M5 with 16 GB that takes half an hour and more, and no window opens.
