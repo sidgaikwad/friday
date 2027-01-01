@@ -22,3 +22,16 @@ import Testing
     #expect(PhoneVoices.read("supertonic:F1")?.voice == "F1" && PhoneVoices.read("kokoro:af_heart")?.model == .kokoro)
     #expect(PhoneVoices.read("") == nil && PhoneVoices.read("com.apple.voice.compact.en-IN.Rishi") == nil && PhoneVoices.read("phonon:nobody") == nil)
 }
+
+@Test @MainActor func aWholeDayHasNoClock() {
+    let day = Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 5))!, now = day.addingTimeInterval(-7200)
+    #expect(Said.when(day, isAllDay: true, now: now) == "tomorrow" && Said.when(now, isAllDay: true, now: now) == "today" && Said.when(day.addingTimeInterval(20 * 86400), isAllDay: true, now: now).hasPrefix("on ") && !Said.when(day.addingTimeInterval(20 * 86400), isAllDay: true, now: now).contains(" at "))
+    func hours(_ count: Double) -> Date { day.addingTimeInterval(count * 3600) }
+    // A trip of three days stays one, whatever time you say. One whole day with a time gets an hour of it.
+    let trip = Hands.moved((day, hours(72) - 1, true), to: hours(48 + 17), hasTime: true)
+    #expect(trip.start == hours(48) && trip.end == hours(120) - 1 && trip.isAllDay)
+    let visit = Hands.moved((day, hours(24) - 1, true), to: hours(17), hasTime: true)
+    #expect(visit.start == hours(17) && visit.end == hours(18) && !visit.isAllDay)
+    let lunch = Hands.moved((hours(13), hours(14), false), to: hours(24), hasTime: false)
+    #expect(lunch.start == hours(37) && lunch.end == hours(38) && !lunch.isAllDay)
+}
