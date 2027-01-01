@@ -80,7 +80,8 @@ private final class Taker: Sendable {
     let words = ContinuousClock.now
     try await Task.sleep(for: .milliseconds(600))
     room.makes(1...1)
-    room.mic.words(at: words + .seconds(later + (later > 0 ? 0.6 : 0)))
+    // Counted from the hole, because a slow Mac sleeps longer than asked.
+    room.mic.words(at: later > 0 ? .now + .seconds(later) : words)
     room.mic.over(end)
     try room.mic.open(.fromBehind, next.take)
     room.makes(2...2)
