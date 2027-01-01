@@ -92,7 +92,11 @@ struct Words {
     func hold(_ phrase: String) -> Bool { joined.contains(" \(phrase) ") }
     func are(_ phrase: String) -> Bool { joined == " \(phrase) " }
     /// For languages written without spaces. By code points: in Hindi a vowel joins the letter before it, and then that is another letter.
-    func holdPart(_ part: String) -> Bool { joined.unicodeScalars.contains(folded(part).unicodeScalars) }
+    func holdPart(_ part: String) -> Bool {
+        // The dot of ख़ is often left out.
+        func points(_ text: String) -> [Unicode.Scalar] { text.unicodeScalars.filter { $0 != "\u{93C}" } }
+        return points(joined).contains(points(folded(part)))
+    }
 }
 
 /// The words, in English, Spanish, French, German, Italian, Portuguese and Dutch, with
