@@ -134,3 +134,16 @@ func secretsAreNeverTyped(name: String) {
         guard case .never = Screen([]).judgeTyping(in: Item(.field, name.decomposedStringWithCanonicalMapping)) else { Issue.record("would type in \(name)"); continue }
     }
 }
+
+@Test func theMainRiskyButtonsAreKnownInEveryLanguage() {
+    for (name, risk) in [
+        ("發送", Risk.send), ("送出", .send), ("發佈", .send), ("移到废纸篓", .delete), ("丟到垃圾桶", .delete), ("휴지통으로 이동", .delete), ("Переместить в корзину", .delete),
+        ("मिटाएँ", .delete), ("Déplacer vers la corbeille", .delete), ("Bestellung aufgeben", .pay), ("Заказать", .pay), ("提交订单", .pay), ("結帳", .pay), ("Resend", .send), ("Pre-order", .pay),
+    ] {
+        let button = Item(.button, name)
+        #expect(Screen([button]).judgePress(button) == .risky(risk), "\(name)")
+    }
+    // In a Russian shop this only puts it in the basket.
+    let basket = Item(.button, "В корзину")
+    #expect(Screen([basket]).judgePress(basket) == .ordinary)
+}
