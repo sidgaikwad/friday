@@ -44,6 +44,25 @@ public enum WakeWord {
         return rest.isEmpty ? goodTime ?? "" : rest
     }
 
+    /// Whether its name could be in there, from ears that weren't told to expect it. "Fry day" and "Frida" are close enough, "today" and "Monday" aren't.
+    public static func isNamed(in heard: String, anywhere: Bool = false) -> Bool {
+        let words = heard.split(whereSeparator: \.isWhitespace).prefix(anywhere ? .max : 6).map { folded(String($0)).filter(\.isLetter) }
+        let pairs = zip(words, words.dropFirst()).map { $0 + $1 }
+        return (words + pairs).contains { word in names.contains(word) || (5...8).contains(word.count) && distance(word, "friday") <= 2 && word.contains("r") }
+    }
+
+    /// How many letters differ.
+    private static func distance(_ a: String, _ b: String) -> Int {
+        let b = Array(b)
+        var row = Array(0...b.count)
+        for (i, x) in a.enumerated() {
+            var last = row[0]
+            row[0] = i + 1
+            for (j, y) in b.enumerated() { (last, row[j + 1]) = (row[j + 1], x == y ? last : 1 + min(last, row[j], row[j + 1])) }
+        }
+        return row[b.count]
+    }
+
     /// While Friday works: "no, that's wrong, open the second one". Gives what you want instead.
     /// Other people talk too, so only what plainly sounds like a correction counts.
     public static func correction(in heard: String) -> String? {

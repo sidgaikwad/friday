@@ -81,3 +81,18 @@ final class PhoneMic {
     // Made outside of the main actor, because the phone calls it on its sound thread.
     private nonisolated static func tap(_ users: Users) -> AVAudioNodeTapBlock { { buffer, _ in for hear in users.all.withLock({ Array($0.values) }) { hear(buffer) } } }
 }
+
+/// At the end of iOS's own "Hey Friday". If sound is still open then and the star isn't there, iOS ends Friday on the spot.
+/// The star can be missing: you turned Live Activities off for Friday, or swiped it away.
+@MainActor
+public func letGoOfSound(_ phone: Phone, hasStar: Bool) {
+    #if os(iOS)
+    guard !phone.isCalled else { return }
+    if !hasStar {
+        phone.deafen()
+        // In front of you it can listen again once this is over.
+        Task { try? await Task.sleep(for: .seconds(1)); phone.updateWaking() }
+    }
+    if !PhoneMic.shared.isOpen { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+    #endif
+}

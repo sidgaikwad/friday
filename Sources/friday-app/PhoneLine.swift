@@ -9,10 +9,12 @@ import MacLink
     private var host: LinkHost?
     private var call: LinkHost.Call?
     /// What the iPhone's app understands.
-    private var version = 1
+    private var version = 1, plays = false
     private var retry: Task<Void, Never>?
     private let secret = "iPhone", known = "iPhoneIsPaired"
     var heard: (ToMac) -> Void = { _ in }
+    /// It has said its name, so it can be told things.
+    var came: () -> Void = {}
     /// It is gone. Nobody waits for an answer there any more.
     var left: () -> Void = {}
 
@@ -32,6 +34,9 @@ import MacLink
     }
 
     func send(_ message: ToPhone) { if message.since <= version { call?.send(message) } }
+
+    /// So that you can pick one on the iPhone.
+    func tell(_ voices: [MacVoice]) { if plays { call?.send(.voices(voices)) } }
 
     /// A new secret, so the old one opens nothing any more.
     func forget() {
@@ -90,14 +95,15 @@ import MacLink
         for await message in line.incoming {
             if call === line { heard(message); continue }
             // First its name and version, then everything else.
-            guard model.settings.iPhone || isPractice, case .hello(let version, _) = message, linkVersions.contains(version) else { break }
+            guard model.settings.iPhone || isPractice, case .hello(let version, _, let plays) = message, linkVersions.contains(version) else { break }
             let old = call
-            (call, self.version) = (line, version)
+            (call, self.version, self.plays) = (line, version, plays == true)
             old?.close()
             if !isPractice { UserDefaults.standard.set(true, forKey: known) }
             model.iPhone = PairedPhone(isPaired: true, isHere: true)
             line.send(.hello(version: linkVersion, mac: Host.current().localizedName ?? "Mac", brain: model.services.first { $0.id == model.settings.brain }?.name ?? ""))
             if let use = model.planUse { line.send(.plan(use)) }
+            came()
         }
         line.close()
         guard call === line else { return }

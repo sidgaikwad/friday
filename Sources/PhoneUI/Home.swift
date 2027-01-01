@@ -14,6 +14,10 @@ struct Home: View {
     @Binding var starSize: Double
     @Binding var sheet: PhoneRoom.Sheet?
     @State private var draft = ""
+    /// You pushed the pill away. The next thing brings it back.
+    @State private var isPutAway = false
+    /// What you were writing when the Mac asked. It isn't the answer.
+    @State private var kept = ""
     @State private var photo: Data?
     @FocusState private var typing: Bool
 
@@ -32,6 +36,10 @@ struct Home: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { below }
         .contentShape(.rect)
         .onTapGesture { typing = false }
+        .onChange(of: phone.turns.last?.id) { isPutAway = false }
+        .onChange(of: phone.isListening) { if phone.isListening { isPutAway = false } }
+        .modifier(ConnectsZepto(phone: phone))
+        .onChange(of: macWaits) { if macWaits { (kept, draft) = (draft, "") } else { if draft.isEmpty { draft = kept }; kept = "" } }
         .animation(calm ? nil : .spring(duration: 0.45, bounce: 0), value: phone.turns.isEmpty)
         .animation(calm ? nil : .spring(duration: 0.35, bounce: 0), value: phone.agreeing)
         .animation(calm ? nil : .spring(duration: 0.35, bounce: 0), value: typing)
@@ -45,8 +53,21 @@ struct Home: View {
                 .contentShape(.circle.inset(by: size * 0.16))
         }
         .buttonStyle(Pressed())
+        // A swipe is no tap: whoever pushes something away doesn't want to talk.
+        .highPriorityGesture(DragGesture(minimumDistance: 14).onEnded { if $0.translation.height < -28, phone.isListening { phone.stop() } })
         .accessibilityLabel(phone.isListening ? "I'm done talking" : phone.isBusy ? "Stop" : "Talk to Friday")
         .onGeometryChange(for: CGPoint.self) { let box = $0.frame(in: .global); return CGPoint(x: box.midX, y: box.midY) } action: { (star, starSize) = ($0, size) }
+    }
+
+    // MARK: A question from the Mac
+
+    /// A task that you started there waits for you.
+    private var macWaits: Bool { phone.isFromMac && (phone.agreeing != nil || phone.missing != nil) }
+    /// That, or what came of it.
+    private var macSays: String? {
+        guard phone.isFromMac else { return nil }
+        if macWaits { return "Your Mac asks" }
+        return switch phone.star { case .working(let words, _, _), .done(let words), .stopped(let words): words; default: nil }
     }
 
     // MARK: At rest
@@ -55,14 +76,14 @@ struct Home: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             bigStar(typing ? 170 : 330).transition(calm ? .opacity : .scale(scale: 0.45).combined(with: .opacity)).padding(.vertical, typing ? -30 : -46)
-            Text(phone.isListening ? (heard.isEmpty ? "I'm listening" : heard) : greeting)
+            Text(phone.isListening ? (heard.isEmpty ? "I'm listening" : heard) : macSays ?? greeting)
                 .font(.title.weight(.semibold)).multilineTextAlignment(.center).lineLimit(5).minimumScaleFactor(0.7).contentTransition(.opacity)
                 .padding(.horizontal, 28)
-            Text(phone.isListening ? "Tap the star when you're done" : phone.waking == .on ? "Tap the star, or say \u{201C}Hey Friday\u{201D}" : "Tap the star and talk")
+            Text(phone.isListening ? "Tap the star when you're done" : macWaits ? "Answer here, or there" : macSays != nil ? " " : phone.waking == .on ? "Tap the star, or say \u{201C}Hey Friday\u{201D}" : "Tap the star and talk")
                 .font(.subheadline).foregroundStyle(theme.quiet).padding(.top, 8)
             Spacer(minLength: 0)
             Spacer(minLength: 0)
-            if !phone.isListening, !typing { ideas.padding(.bottom, 14).transition(.opacity) }
+            if !phone.isListening, !typing, macSays == nil { ideas.padding(.bottom, 14).transition(.opacity) }
         }
         .frame(maxWidth: .infinity)
     }
@@ -94,7 +115,9 @@ struct Home: View {
 
     /// The same pill as on the Mac. A question keeps the big star, and its own card with buttons for a finger.
     private var pill: BarState {
-        switch phone.star {
+        // Nothing below it says how that went.
+        if macSays != nil, !macWaits { return phone.star }
+        return switch phone.star {
         case .asking, .hidden: .hidden
         // What you said is right below it already.
         case .thinking: .thinking("Thinking")
@@ -103,14 +126,16 @@ struct Home: View {
         default: phone.star
         }
     }
-    private var inPill: Bool { pill != .hidden }
+    private var inPill: Bool { pill != .hidden && !isPutAway }
+    /// While it listens, it stops listening. While it works, it goes on, and the answer comes below.
+    private func putAway() { if phone.isListening { phone.stop() } else { isPutAway = true } }
 
     private var talk: some View {
         VStack(spacing: 0) {
             ZStack {
                 // The pill opens from the star, and folds back into it.
                 bigStar(150).scaleEffect(inPill ? 0.35 : 1).opacity(inPill ? 0 : 1).allowsHitTesting(!inPill).accessibilityHidden(inPill)
-                PhonePill(state: inPill ? pill : .hidden, trail: phone.trail, light: theme.light, voice: phone.voice) { phone.stop() }
+                PhonePill(state: inPill ? pill : .hidden, trail: phone.trail, light: theme.light, voice: phone.voice, onStop: { phone.stop() }, onAway: putAway)
             }
             .frame(maxWidth: .infinity).frame(height: 150).padding(.top, -26).padding(.bottom, -24)
             .animation(calm ? nil : .spring(duration: 0.4, bounce: 0), value: inPill)
@@ -130,6 +155,8 @@ struct Home: View {
 
     @ViewBuilder private var below: some View {
         VStack(spacing: 10) {
+            // With an empty screen it stands there in big letters.
+            if macWaits, !phone.turns.isEmpty { Label("Your Mac asks", systemImage: "laptopcomputer").font(.footnote.weight(.semibold)).foregroundStyle(theme.quiet).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).transition(.opacity) }
             if let question = phone.agreeing { Agree(question: question, voice: phone.voice) { phone.agree($0) }.transition(.move(edge: .bottom).combined(with: .opacity)) }
             if let missing = phone.missing {
                 let one = NamedAnswers.read(missing)
@@ -140,6 +167,7 @@ struct Home: View {
                             ForEach(one.choices, id: \.self) { words in Button { phone.say(words) } label: { Text(words).font(.body.weight(.medium)).lineLimit(1).padding(.horizontal, 16).frame(minHeight: 44).contentShape(.capsule) }.buttonStyle(Pressed()).glassy(.capsule) }
                         }
                     }
+                    if !phone.choices.isEmpty { Picks(all: phone.choices) { phone.pick($0) }.transition(.move(edge: .bottom).combined(with: .opacity)) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 22)
             }
@@ -269,7 +297,7 @@ struct Agree: View {
                 Spacer(minLength: 0)
                 if ask.ears == .open || ask.ears == .notYou { VoiceBars(voice: voice, tone: theme.warn, calm: calm) }
             }
-            if !ask.message.isEmpty { ScrollView { Text(ask.message).font(.body).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 150).fixedSize(horizontal: false, vertical: true) }
+            if !ask.message.isEmpty { ScrollView { Text(ask.message).font(.body).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 210).fixedSize(horizontal: false, vertical: true) }
             if let hint = ask.hint { Text(hint).font(.footnote.weight(.medium)).foregroundStyle(theme.warn).contentTransition(.opacity) }
             HStack(spacing: 10) {
                 Button { answer(false) } label: {
@@ -292,6 +320,34 @@ struct Agree: View {
         .padding(.horizontal, 14)
         .animation(calm ? nil : .spring(duration: 0.35, bounce: 0), value: ask)
         .onChange(of: isSoon) { left = 1; if isSoon { withAnimation(.linear(duration: Ask.moment)) { left = 0 } } }
+    }
+}
+
+/// Too long for small buttons, such as what a shop has. The numbers are for saying them.
+struct Picks: View {
+    @Environment(\.theme) private var theme
+    let all: [String]
+    /// `nil`: none of them.
+    let pick: (Int?) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                ForEach(Array(all.enumerated()), id: \.offset) { place, words in
+                    Button { pick(place) } label: {
+                        HStack(spacing: 12) {
+                            Text("\(place + 1)").font(.footnote.weight(.bold).monospacedDigit()).foregroundStyle(theme.onGlow).frame(width: 26, height: 26).background(theme.warn, in: .circle)
+                            Text(words).font(.body.weight(.medium)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 52).contentShape(.rect(cornerRadius: 20))
+                    }
+                    .buttonStyle(Pressed()).glassy(.rect(cornerRadius: 20, style: .continuous))
+                    .accessibilityLabel("\(place + 1): \(words)")
+                }
+                Button { pick(nil) } label: { Text("None of these").font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }.buttonStyle(Pressed()).foregroundStyle(theme.quiet)
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize).frame(maxHeight: 330).fixedSize(horizontal: false, vertical: true)
     }
 }
 

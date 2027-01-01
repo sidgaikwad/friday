@@ -15,6 +15,8 @@ public final class LockStar {
     private var shown: Sight?, turns = 0
     /// When it came up over another app last. iOS takes it away again after 6 seconds.
     private var raised = Date.distantPast
+    /// There is something new that you should see. It comes up once for that. You can swipe it away like any note, and then it stays away until the next new thing.
+    private var isDue = false
     /// Until then the answer stays, so that you can read it.
     private var readable = Date.distantPast
     /// It is there, so it can come up over other apps.
@@ -89,22 +91,30 @@ public final class LockStar {
     /// iOS shows a sign of its own for the phrase it heard, and nobody can turn that off. Two at once is one too many, so "I'm listening" waits until that one is gone.
     private func isTooSoon(_ sight: Sight) -> Bool { sight.glance == .listening && -phone.calledAt.timeIntervalSinceNow < 2.5 }
 
+    /// Whether that is something new, or only the same with other words. A question and the wait for its answer are one thing.
+    private func isNew(_ sight: Sight) -> Bool {
+        guard Self.loud.contains(sight.glance) else { return false }
+        let waits: Set<StarGlance> = [.asking, .listening]
+        guard let shown, shown.glance == sight.glance || waits.isSuperset(of: [shown.glance, sight.glance]) else { return true }
+        return shown.words != sight.words || shown.question != sight.question
+    }
+
     /// Whether it comes up now, over the app you are in. While it is still up, a new one would push the old one out and get lost itself, so then it only changes in place.
     private func raises(_ sight: Sight) -> Bool {
         again?.cancel()
-        guard Self.loud.contains(sight.glance) || sight.glance.isAwake, UIApplication.shared.applicationState != .active else { return false }
+        guard isDue, UIApplication.shared.applicationState != .active else { return false }
         // Only this one can be tapped to go on, so it comes up in any case.
         guard sight.glance == .offering || !isElsewhere() else { return false }
         guard !isTooSoon(sight) else { return false }
         let since = -raised.timeIntervalSinceNow
-        if since > Self.gone { raised = .now; return true }
+        if since > Self.gone { (raised, isDue) = (.now, false); return true }
         // Too little time left to read it, or to tap it: it comes once more.
         let needs = sight.glance == .offering ? Self.up / 2 : min(Self.up, 1.5 + 0.05 * Double(sight.words?.count ?? 0))
         guard Self.up - since < needs, !sight.glance.isAwake else { return false }
         again = Task {
             try? await Task.sleep(for: .seconds(Self.gone + 0.1 - since))
             guard !Task.isCancelled, let one, shown == sight, UIApplication.shared.applicationState != .active else { return }
-            raised = .now
+            (raised, isDue) = (.now, false)
             await Self.update(one, content(sight), comesUp: true)
         }
         readable = .now.addingTimeInterval(Self.gone - since + Self.up + 0.5)
@@ -134,6 +144,8 @@ public final class LockStar {
             return one = nil
         }
         turns += 1
+        // What it asked or found and couldn't show yet stays due, until something else takes its place.
+        if isNew(sight) { isDue = true } else if !Self.loud.contains(sight.glance), !sight.glance.isAwake { isDue = false }
         var isThere = false
         readable = [.done, .failed].contains(sight.glance) && sight.words != nil ? .now.addingTimeInterval(Self.up + 0.5) : .distantPast
         if let one { isThere = await Self.update(one, content(sight), comesUp: raises(sight)) }

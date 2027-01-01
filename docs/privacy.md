@@ -15,6 +15,7 @@ Friday has no server and no account, and it reports nothing to us. Things go out
 | A voice from ElevenLabs or Hugging Face | ElevenLabs, or Hugging Face and fal.ai | What Friday says. Not your voice |
 | "Open YouTube", "search for..." | that website, in your browser | As if you had typed it |
 | Downloading a voice model | Hugging Face | A normal download |
+| Friday asks you something, and your iPhone is connected | your iPhone, over an encrypted line with no server in between | The question, **with the name and the message in it,** also for a task you started on the Mac. To stop it, turn off **iPhone > Take requests from my iPhone** |
 
 What each company keeps, and for how long, is in its own terms.
 
@@ -27,10 +28,15 @@ What each company keeps, and for how long, is in its own terms.
 | A question or photo, with your own key | that company | Your words, the date, what you two said just before, and the photo |
 | A question, when the Claude app answers | Apple's Shortcuts on the iPhone, then that app, so Anthropic | Your words, the date and what you two said just before. Of a photo, only its words. That app may keep it as a chat |
 | "On my Mac..." or "Your Mac" answers | your Mac, over an encrypted line with no server in between | Your words, or the photo. From there, the first table counts |
+| You picked a voice that lives on your Mac | your Mac, over the same line | What Friday says, so that the Mac can say it. It sends back the sound and keeps neither |
+| "Add milk to my Zepto cart", with Zepto not connected | Zepto, in its app or on its website | What to search for, as if you had typed it there. No login and nothing else |
+| **Settings > Zepto > Connect Zepto,** only if you want it | Zepto | Your number and the code, which you type on Zepto's own page. Friday doesn't see them. Zepto also learns that an app called Friday asks. It gives Friday a key that may be good for more than Friday needs, even for ordering. Friday uses it only for what is in the next line |
+| "Add milk to my Zepto cart", with Zepto connected | Zepto | What to search for, which of your saved addresses it is for, what goes in the cart or out of it, and a made-up number for this iPhone. Friday reads your saved addresses there, and keeps the one you picked in the Keychain |
+| **Place order,** which only your finger can press | Zepto | A real order for what is in that cart, to that address, to be paid online, without a tip. Zepto only gives a page for paying after an order, so that page comes after the press. It opens in your browser, and what you type there goes to Zepto or its payment company, never through Friday. Friday keeps the order's number, its total and the address of that page in the Keychain. That page's address goes to no AI. The number and the total are in Friday's answer to you, so they go along if you ask an AI something right after |
 
 Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stays open there too: what isn't meant for Friday is turned into words on the iPhone and forgotten at once. **Settings > Privacy** shows exactly what was sent last. Contacts are only read to find the person you name.
 
-**The star over other apps** shows what Friday heard and answered, so somebody next to you can read it. On the Lock Screen it shows no words, but an answer from just before you locked the iPhone may stay for some seconds. You can turn it off in **Settings > Voice**.
+**The star over other apps** shows what Friday heard and answered, so somebody next to you can read it. Questions from your Mac come up there too, with the name and the message. On the Lock Screen it shows no words, but an answer from just before you locked the iPhone may stay for some seconds. An iPhone without a passcode never tells Friday that it is locked, so there the words do show. You can turn it off in **Settings > Voice**.
 
 **Vocal Shortcuts** belong to iOS, not to Friday. If you set one up, Apple's software listens for the phrase, [on the iPhone](https://support.apple.com/guide/iphone/use-vocal-shortcuts-iph7f242ea2c/ios). Friday's microphone only starts after it.
 
@@ -39,7 +45,7 @@ Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stay
 - **Your voice,** unless live talk is on. It becomes text on your Mac.
 - **Names of people, notes and lists that you didn't say,** unless you ask about your screen. In an unknown app, a name Friday isn't sure about is hidden, and only counted.
 - **What is typed in a box,** unless you ask about your screen. Passwords always.
-- **Your keys.** They are in the Mac's Keychain, never in a file or a log.
+- **Your keys.** They are in the Keychain of your Mac or your iPhone, never in a file or a log. Zepto's key only ever goes back to Zepto. **Disconnect** deletes it, your address and the last order's page from the iPhone, and asks Zepto to end it. What is in the cart at Zepto stays there, and so does an order.
 
 ## When she looks at your screen
 

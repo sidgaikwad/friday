@@ -34,6 +34,11 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
     /// Listens again after each answer.
     public var goesOn = false
     public var voice = ""
+    /// What speaks while your Mac can't be reached, if the voice you chose lives there. The one you had before.
+    public var spareVoice = ""
+    /// The voice on your Mac that you chose, written "ru:savannah".
+    public var macVoice: String? { voice.hasPrefix(Self.mac) ? String(voice.dropFirst(Self.mac.count)) : nil }
+    public static let mac = "ru:"
     public var speed = 1.0
     public var language = "en-IN"
     public var haptics = true
@@ -48,7 +53,7 @@ public struct PhoneSettings: Codable, Equatable, Sendable {
         let box = try decoder.container(keyedBy: CodingKeys.self)
         func read<T: Decodable>(_ key: CodingKeys, _ into: inout T) { if let value = try? box.decodeIfPresent(T.self, forKey: key) { into = value } }
         read(.palette, &palette); read(.look, &look); read(.weather, &weather); read(.brain, &brain); read(.models, &models); read(.messenger, &messenger); read(.speaks, &speaks); read(.alwaysSpeaks, &alwaysSpeaks)
-        read(.goesOn, &goesOn); read(.voice, &voice); read(.speed, &speed); read(.language, &language); read(.haptics, &haptics); read(.keepsHistory, &keepsHistory); read(.welcomed, &welcomed)
+        read(.goesOn, &goesOn); read(.voice, &voice); read(.spareVoice, &spareVoice); read(.speed, &speed); read(.language, &language); read(.haptics, &haptics); read(.keepsHistory, &keepsHistory); read(.welcomed, &welcomed)
         read(.heyFriday, &heyFriday); read(.heyFridayAway, &heyFridayAway); read(.onlyMyVoice, &onlyMyVoice); read(.hearsAnswers, &hearsAnswers); read(.sounds, &sounds); read(.sparks, &sparks); read(.lockStar, &lockStar); read(.starFromBottom, &starFromBottom)
     }
 }
@@ -82,20 +87,35 @@ public struct PhoneSpent: Codable, Equatable, Identifiable, Sendable {
     public var id: String { "\(day.timeIntervalSince1970) \(brain)" }
 }
 
-/// The app's own files. They can't be read while the phone is locked.
+/// The app's own files. What you said can't be read while the phone is locked. What you chose, and how your voice sounds, can:
+/// "Hey Friday" may start the app on a locked phone, and without these it would speak with the wrong voice, and to anybody.
 public struct PhoneStore: Sendable {
     let folder: URL
     public init(_ folder: URL = .applicationSupportDirectory.appending(path: "Friday")) { self.folder = folder }
+    static let choices = "settings.json", voice = "voice.json"
+    /// Both are needed on a locked phone, once it was unlocked after a restart.
+    private static let early: Set = [choices, voice]
 
     func read<T: Decodable>(_ type: T.Type, _ name: String) -> T? { (try? Data(contentsOf: folder.appending(path: name))).flatMap { try? JSONDecoder().decode(type, from: $0) } }
+    /// It is there, and nobody may read it now. That isn't the same as nothing being there.
+    func isShut(_ name: String) -> Bool {
+        let place = folder.appending(path: name)
+        return FileManager.default.fileExists(atPath: place.path) && (try? Data(contentsOf: place, options: .mappedIfSafe)) == nil
+    }
     func forget(_ name: String) { try? FileManager.default.removeItem(at: folder.appending(path: name)) }
     func write(_ value: some Encodable, _ name: String) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         #if os(iOS)
-        let how: Data.WritingOptions = [.atomic, .completeFileProtection]
+        let how: Data.WritingOptions = [.atomic, Self.early.contains(name) ? .completeFileProtectionUntilFirstUserAuthentication : .completeFileProtection]
         #else
         let how: Data.WritingOptions = [.atomic]
         #endif
         try? JSONEncoder().encode(value).write(to: folder.appending(path: name), options: how)
+    }
+    /// An older Friday locked these away with the rest.
+    func openEarly() {
+        #if os(iOS)
+        for name in Self.early { try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: folder.appending(path: name).path) }
+        #endif
     }
 }

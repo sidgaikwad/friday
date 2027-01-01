@@ -64,6 +64,8 @@ If you typed, it listens too, without a sound: moving bars show it. If you say n
 
 An unclear answer is asked again, and no answer means no.
 
+**If you connected your iPhone,** it asks there too, and the first answer counts. Friday must be open there, or listening behind other apps: [what comes when](iphone.md#when-your-mac-asks-you-something).
+
 ## The voice
 
 Pick these in **Voice**. All of them run on your Mac.

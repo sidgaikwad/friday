@@ -24,6 +24,8 @@ public final class Hearing: PhoneEars {
 
     public var isAllowed: Bool { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized && SFSpeechRecognizer.authorizationStatus() == .authorized }
 
+    public var isRefused: Bool { [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .audio)) || [.denied, .restricted].contains(SFSpeechRecognizer.authorizationStatus()) }
+
     public static func languages() -> [(id: String, name: String)] {
         SFSpeechRecognizer.supportedLocales().filter { SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition == true }.map { ($0.identifier, Locale.current.localizedString(forIdentifier: $0.identifier) ?? $0.identifier) }.sorted { $0.1 < $1.1 }
     }
@@ -100,6 +102,16 @@ public final class Hearing: PhoneEars {
     }
 }
 
+extension AsyncThrowingStream where Element == VoicePiece, Failure == any Error {
+    /// The same, the way the loudspeaker wants it.
+    var sounds: AsyncThrowingStream<Sound, any Error> {
+        let (stream, out) = AsyncThrowingStream<Sound, any Error>.makeStream()
+        let work = Task { do { for try await one in self { out.yield((one.samples, one.rate)) }; out.finish() } catch { out.finish(throwing: error) } }
+        out.onTermination = { _ in work.cancel() }
+        return stream
+    }
+}
+
 /// The last 8 seconds of sound, in memory only.
 final class Kept: Sendable {
     private let all = Mutex<[Float]>([])
@@ -145,13 +157,53 @@ public final class Speaking: NSObject, PhoneMouth, AVSpeechSynthesizerDelegate {
     public override init() { super.init(); speaker.delegate = self }
 
     /// The best ones first. More can be added in the phone's settings.
-    public static func voices() -> [(id: String, name: String, about: String)] {
+    /// iOS can take seconds for this list. On the main thread Friday would stand still, and once iOS ended it for that.
+    public nonisolated static func voices() async -> [(id: String, name: String, about: String)] {
+        await Task.detached { list() }.value
+    }
+    private nonisolated static func list() -> [(id: String, name: String, about: String)] {
         AVSpeechSynthesisVoice.speechVoices().filter { ["en", "hi", "mr"].contains($0.language.prefix(2)) && !$0.voiceTraits.contains(.isNoveltyVoice) }
             .sorted { ($0.quality.rawValue, $1.name) > ($1.quality.rawValue, $0.name) }
             .map { ($0.identifier, $0.name, (Locale.current.localizedString(forIdentifier: $0.language) ?? $0.language) + ($0.quality == .default ? "" : $0.quality == .premium ? ", best" : ", better")) }
     }
 
     public func say(_ words: String, voice: String, speed: Double) async {
+        openUp()
+        let mine = turn
+        if let sound = await PhoneVoices.shared.sound(words, voice, speed: speed, isInFront: isInFront) {
+            guard turn == mine else { return }
+            if (try? await loud.play(sound.samples, rate: sound.rate)) != nil { return quiet() }
+        }
+        guard turn == mine else { return }
+        let one = AVSpeechUtterance(string: words)
+        // Hindi words need a voice that can read them.
+        let isIndian = words.unicodeScalars.contains { (0x0900...0x097F).contains($0.value) }
+        let picked = AVSpeechSynthesisVoice(identifier: voice)
+        if isIndian, picked?.language.hasPrefix("en") != false { one.voice = AVSpeechSynthesisVoice(language: "hi-IN") } else if let picked { one.voice = picked } else {
+            let best = await Self.voices().first { $0.about.hasSuffix("best") }
+            guard turn == mine else { return }
+            one.voice = best.flatMap { AVSpeechSynthesisVoice(identifier: $0.id) } ?? AVSpeechSynthesisVoice(language: "en-IN")
+        }
+        one.rate = min(AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * Float(1 + (speed - 1) * 0.35))
+        await withCheckedContinuation { go in
+            going = go
+            speaker.speak(one)
+        }
+        quiet()
+    }
+
+    public func getReady(_ voice: String) { PhoneVoices.shared.warmUp(voice) }
+
+    public func play(_ pieces: AsyncThrowingStream<VoicePiece, any Error>) async -> Bool {
+        openUp()
+        let mine = turn
+        do { try await loud.play(pieces.sounds) } catch { if turn == mine { return false } }
+        if turn == mine { quiet() }
+        return true
+    }
+
+    /// What was said before ends, and this may be heard.
+    private func openUp() {
         hush()
         #if os(iOS)
         // While it listens for its name, the way sound works stays as it is.
@@ -161,24 +213,6 @@ public final class Speaking: NSObject, PhoneMouth, AVSpeechSynthesizerDelegate {
         }
         #endif
         turn += 1
-        let mine = turn
-        // In the background an iPhone may refuse the big voices, so there Apple's speaks.
-        if isInFront, let sound = await PhoneVoices.shared.sound(words, voice, speed: speed, waits: false) {
-            guard turn == mine else { return }
-            if (try? await loud.play(sound.samples, rate: sound.rate)) != nil { return quiet() }
-        }
-        guard turn == mine else { return }
-        let one = AVSpeechUtterance(string: words)
-        // Hindi words need a voice that can read them.
-        let isIndian = words.unicodeScalars.contains { (0x0900...0x097F).contains($0.value) }
-        let picked = AVSpeechSynthesisVoice(identifier: voice)
-        one.voice = isIndian && picked?.language.hasPrefix("en") != false ? AVSpeechSynthesisVoice(language: "hi-IN") : picked ?? Self.voices().first { $0.about.hasSuffix("best") }.flatMap { AVSpeechSynthesisVoice(identifier: $0.id) } ?? AVSpeechSynthesisVoice(language: "en-IN")
-        one.rate = min(AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * Float(1 + (speed - 1) * 0.35))
-        await withCheckedContinuation { go in
-            going = go
-            speaker.speak(one)
-        }
-        quiet()
     }
 
     private var isInFront: Bool {
