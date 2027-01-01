@@ -101,7 +101,7 @@ public final class Hands: PhoneHands {
     public func reminders() async throws -> String {
         let all = try await open().sorted { ($0.dueDateComponents?.date ?? .distantFuture) < ($1.dueDateComponents?.date ?? .distantFuture) }
         guard !all.isEmpty else { return "There is nothing on your list." }
-        let parts = all.prefix(6).map { one in (one.title ?? "Something") + (one.dueDateComponents?.date.map { ", \(Said.when($0))" } ?? "") }
+        let parts = all.prefix(6).map { one in (one.title ?? "Something") + (one.dueDateComponents.flatMap { parts in parts.date.map { ", \(Said.when($0, isAllDay: parts.hour == nil))" } } ?? "") }
         return "On your list: " + parts.joined(separator: ". ") + (all.count > 6 ? ". And \(all.count - 6) more." : ".")
     }
 
@@ -148,7 +148,7 @@ public final class Hands: PhoneHands {
             guard what != "all" else { throw PhoneTrouble("I take events away one by one. Say which") }
             let old = try one(try await events(what), "event", what) { $0.title ?? "Something" }
             guard !old.hasAttendees else { throw PhoneTrouble("Others are invited to that. Please cancel it in Calendar yourself") }
-            let new = EKEvent(eventStore: events), title = old.title ?? "It", when = Said.when(old.startDate)
+            let new = EKEvent(eventStore: events), title = old.title ?? "It", when = Said.when(old.startDate, isAllDay: old.isAllDay)
             (new.title, new.startDate, new.endDate, new.calendar, new.location, new.notes, new.isAllDay) = (old.title, old.startDate, old.endDate, old.calendar, old.location, old.notes, old.isAllDay)
             try events.remove(old, span: .thisEvent, commit: true)
             return Did("\(title) \(when) is out of your calendar") { [events] in try? events.save(new, span: .thisEvent, commit: true) }
@@ -158,13 +158,21 @@ public final class Hands: PhoneHands {
     public func move(_ title: String, to date: Date, hasTime: Bool) async throws -> Did {
         let one = try one(try await events(title), "event", title) { $0.title ?? "Something" }
         guard !one.hasAttendees else { throw PhoneTrouble("Others are invited to that. Please move it in Calendar yourself") }
-        let (start, end) = (one.startDate!, one.endDate!), calendar = Calendar.current
-        let clock = calendar.dateComponents([.hour, .minute], from: start)
-        let new = hasTime ? date : calendar.date(bySettingHour: clock.hour ?? 9, minute: clock.minute ?? 0, second: 0, of: date) ?? date
-        (one.startDate, one.endDate) = (new, new.addingTimeInterval(end.timeIntervalSince(start)))
+        let (start, end) = (one.startDate!, one.endDate!)
+        let isAllDay = one.isAllDay, to = Self.moved((start, end, isAllDay), to: date, hasTime: hasTime), new = to.start
+        (one.isAllDay, one.startDate, one.endDate) = (to.isAllDay, new, to.end)
         try events.save(one, span: .thisEvent, commit: true)
         guard let id = one.eventIdentifier, events.event(withIdentifier: id)?.startDate == new else { throw PhoneTrouble("The calendar didn't keep it") }
-        return Did("\(one.title ?? "It") is now \(Said.when(new))") { [events] in if let one = events.event(withIdentifier: id) { (one.startDate, one.endDate) = (start, end); try? events.save(one, span: .thisEvent, commit: true) } }
+        return Did("\(one.title ?? "It") is now \(Said.when(new, isAllDay: to.isAllDay))") { [events] in if let one = events.event(withIdentifier: id) { (one.isAllDay, one.startDate, one.endDate) = (isAllDay, start, end); try? events.save(one, span: .thisEvent, commit: true) } }
+    }
+
+    typealias Span = (start: Date, end: Date, isAllDay: Bool)
+    static func moved(_ one: Span, to date: Date, hasTime: Bool, calendar: Calendar = .current) -> Span {
+        let midnight = calendar.startOfDay(for: date), length = one.end.timeIntervalSince(one.start)
+        if one.isAllDay { return hasTime && date != midnight && length <= 86400 ? (date, date.addingTimeInterval(3600), false) : (midnight, midnight.addingTimeInterval(length), true) }
+        let clock = calendar.dateComponents([.hour, .minute], from: one.start)
+        let new = hasTime ? date : calendar.date(bySettingHour: clock.hour ?? 9, minute: clock.minute ?? 0, second: 0, of: date) ?? date
+        return (new, new.addingTimeInterval(length), false)
     }
 
     // MARK: The iPhone itself
@@ -265,14 +273,14 @@ private func names(_ go: CheckedContinuation<[String], Never>) -> @Sendable ([EK
 
 /// Times and lists the way people say them.
 enum Said {
-    static func when(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
-        let time = date.formatted(date: .omitted, time: .shortened)
+    static func when(_ date: Date, isAllDay: Bool = false, now: Date = .now, calendar: Calendar = .current) -> String {
+        let time = isAllDay ? "" : " at \(date.formatted(date: .omitted, time: .shortened))"
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
         switch days {
-        case 0: return "today at \(time)"
-        case 1: return "tomorrow at \(time)"
-        case 2..<7: return "on \(date.formatted(.dateTime.weekday(.wide))) at \(time)"
-        default: return "on \(date.formatted(.dateTime.day().month(.wide))) at \(time)"
+        case 0: return "today\(time)"
+        case 1: return "tomorrow\(time)"
+        case 2..<7: return "on \(date.formatted(.dateTime.weekday(.wide)))\(time)"
+        default: return "on \(date.formatted(.dateTime.day().month(.wide)))\(time)"
         }
     }
 
