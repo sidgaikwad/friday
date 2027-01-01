@@ -40,7 +40,7 @@ public final class Conversation {
     /// Hears sentences without the name, and when each began.
     public var overheard: (String, Date) -> Overheard = { _, _ in .nothing }
 
-    private let room = Microphone()
+    private let room: Microphone
     private let listener = Listener()
     private let print = VoicePrint()
     private let speaker: Loudspeaker
@@ -57,7 +57,7 @@ public final class Conversation {
     private var work: Task<Void, Never>?
 
     /// `volume` 0: only to try it out.
-    public init(volume: Float = 1) { speaker = Loudspeaker(volume: volume) }
+    public init(volume: Float = 1, room: Microphone = Microphone()) { (speaker, self.room) = (Loudspeaker(volume: volume), room) }
 
     /// You will want an answer soon.
     public func warmUp() { Task { [mouth, ears] in
@@ -106,11 +106,11 @@ public final class Conversation {
         await sound(for: seconds).asyncMap(understand).flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    /// The answer to a question, and whether it was your voice.
+    /// The answer to a question, and whether it was your voice. Without words if it couldn't be understood. `nil`: nobody said anything in time.
     public func answer(for seconds: Double) async -> Spoken? {
         guard let sound = await sound(for: seconds) else { return nil }
         let words = await understand(sound)
-        return words.isEmpty ? nil : Spoken(words, isYours: await isMine(sound))
+        return words.isEmpty ? Spoken("", isYours: false) : Spoken(words, isYours: await isMine(sound))
     }
 
     /// Everybody counts as you while it follows any voice.
@@ -126,7 +126,7 @@ public final class Conversation {
     /// The next sentence as sound, for learning your voice.
     public func sound(for seconds: Double) async -> [Float]? {
         finishWait(nil)
-        guard Microphone.isAllowed else { return nil }
+        guard room.mayOpen else { return nil }
         lastWait += 1
         let id = lastWait
         let limit = Task {
@@ -143,10 +143,10 @@ public final class Conversation {
         }
     }
 
-    private var isHearing = false
+    var isHearing = false
     private var hearingSince = Date.distantPast
 
-    private func finishWait(_ sound: [Float]?) {
+    func finishWait(_ sound: [Float]?) {
         guard let one = waiting else { return }
         waiting = nil
         one.go.resume(returning: sound)
@@ -284,7 +284,7 @@ public final class Conversation {
         began()
         if !request.isEmpty { return asked(Spoken(request)) }
         // Only called: the request comes next. This loop must keep hearing, so somebody else waits.
-        Task { if let one = await answer(for: 7) { asked(one) } else { nothing() } }
+        Task { if let one = await answer(for: 7), !one.words.isEmpty { asked(one) } else { nothing() } }
     }
 
     private func understand(_ sound: [Float]) async -> String { await understand(sound, quietly: false) }
