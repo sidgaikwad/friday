@@ -22,7 +22,7 @@ struct LearnedPage: View {
                         }
                     }
                 }
-                Text("A gap like ___ or ‹who› is filled with your new words. The rest stays as you said it, with names and messages in it.").font(.note).foregroundStyle(theme.faint).padding(.leading, 4)
+                Text("A gap like ___ or ‹who› is filled with your new words. The rest stays as you said it, and can have names and messages in it.").font(.note).foregroundStyle(theme.faint).padding(.leading, 4)
                 Button("Forget everything") { sure = true }.buttonStyle(SoftButton(tone: theme.bad))
                     .confirmationDialog("Forget everything Friday has learned?", isPresented: $sure) {
                         Button("Forget everything", role: .destructive, action: model.act.forgetAll)
