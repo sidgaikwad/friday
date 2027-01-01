@@ -63,6 +63,7 @@ import Testing
     let gym = [("gym/RID=820546200", "Monday"), ("gym", "Tuesday"), ("gym", "Wednesday")]
     #expect(try Hands.one(gym, "event", "gym", id: \.0, \.0).1 == "Monday", "the next one is meant, also if it was moved before")
     #expect(throws: PhoneTrouble.self) { try Hands.one(gym + [("other gym", "Monday")], "event", "gym", id: \.0, \.0) }
+    #expect(throws: PhoneTrouble.self, "a slash alone is part of the name") { try Hands.one([("home/1", "Monday"), ("home/2", "Tuesday")], "event", "gym", id: \.0, \.0) }
 }
 
 @Test func whatBeganTheDayBeforeIsSaidRight() {

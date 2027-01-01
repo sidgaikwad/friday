@@ -131,7 +131,7 @@ public final class Hands: PhoneHands {
     /// More than one could be meant: then you say which, not Friday. Of one that repeats, the next is meant: a day of it that was moved has the same name and "/RID=" behind it.
     static func one<T>(_ all: [T], _ kind: String, _ what: String?, id: (T) -> String, _ name: (T) -> String) throws -> T {
         guard let first = all.first else { throw PhoneTrouble(what.map { "I didn't find \u{201C}\($0)\u{201D}" } ?? "There is no \(kind)") }
-        guard Set(all.map { id($0).prefix { $0 != "/" } }).count == 1 else { throw PhoneTrouble("There is more than one: \(all.prefix(3).map(name).joined(separator: ", ")). Say its name") }
+        guard Set(all.map { id($0).components(separatedBy: "/RID=")[0] }).count == 1 else { throw PhoneTrouble("There is more than one: \(all.prefix(3).map(name).joined(separator: ", ")). Say its name") }
         return first
     }
 
