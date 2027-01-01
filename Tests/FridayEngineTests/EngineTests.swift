@@ -398,3 +398,17 @@ private func say(_ said: String, _ routes: [String], sees: String = "The handle 
     _ = await engine.perform("what is my chirp handle", stop: StopSignal(), with: .init(tell: { _ in }, agree: { _ in true }, answer: { _ in nil }))
     #expect(try store.errands().list.isEmpty)
 }
+
+@Test func whatFridayCanFindOutItDoesntOffer() async throws {
+    let offer = "I don't know it, but it is on your profile page. Want me to open it?", list = "site \"chirp.example/me\" \"Your profile\"\nlook \"Which handle is on the profile?\""
+    let one = await say("What's my Chirp handle?", [offer, list])
+    #expect(one.outcome == .answered("The handle is @quiet_otter.", usedAI: true) && one.opened == ["https://chirp.example/me"] && one.asked == ["Look at Google Chrome?"])
+    let prompts = await one.brain.prompts
+    #expect(prompts.count == 2 && prompts[1].contains(offer) && prompts[1].contains("Don't offer it"))
+    // The AI's offer is no word of yours.
+    #expect(!prompts[1].contains("The user answered"))
+    // It is told once. After that, its answer is the answer.
+    let stubborn = await say("What's my Chirp handle?", [offer])
+    #expect(stubborn.outcome == .answered(offer, usedAI: true) && stubborn.opened.isEmpty)
+    #expect(await stubborn.brain.prompts.count == 2)
+}

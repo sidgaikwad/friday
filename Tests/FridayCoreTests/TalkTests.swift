@@ -55,3 +55,12 @@ import Testing
 @Test func areYouThereIsAnswered() {
     for said in ["Are you there?", "Friday, are you there"] { #expect(SmallTalk.reply(to: said) == "Yes, I'm here.", "\(said)") }
 }
+
+@Test func anOfferToLookIsNoAnswer() {
+    for answer in ["I don't know it. Want me to open it?", "It's on your page. Shall I open your profile?", "I can't look that up. Would you like me to quickly check a website?", "I don’t know. Should I look it up?"] { #expect(Router.onlyOffers(answer), "\(answer)") }
+    for answer in ["It is 12 degrees.", "Do you want to open it?", "Want me to explain it?", "You can open your profile.", "He asked: shall I open it? Then he left.", ""] { #expect(!Router.onlyOffers(answer), "\(answer)") }
+}
+
+@Test func theAIIsToldToGoAndLook() {
+    #expect(Router.instructions.contains("never ask whether to open it") && !Router.instructions.contains("offer to open a website"))
+}

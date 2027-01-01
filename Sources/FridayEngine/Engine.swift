@@ -328,9 +328,9 @@ public struct Engine: Sendable {
 
     func route(_ said: String, among installed: [InstalledApp], with you: You) async throws -> Way {
         let router = Router(brain: try await brain())
-        var exchanges: [Planner.Exchange] = []
+        var exchanges: [Planner.Exchange] = [], offered: String?
         while true {
-            let sent = router.request(said, exchanges: exchanges, before: before)
+            let sent = router.request(said, exchanges: exchanges, before: before, offered: offered)
             try store.save(Data(sent.description.utf8), store.lastSent)
             you.tell(.thinking)
             you.tell(.way(.once))
@@ -338,6 +338,8 @@ public struct Engine: Sendable {
             answered(router.brain.name, answer)
             try Task.checkCancellation()
             switch route {
+            // You asked for it already. Once, so that it always ends.
+            case .answer(let words) where offered == nil && Asked(said) != .no && Router.onlyOffers(words): offered = words
             case .answer(let words): return .end(.answered(words, usedAI: true))
             case .look: return .end(try await look(Planner.Wish(said, exchanges).words, asksFirst: true, with: you))
             case .site(let address):
