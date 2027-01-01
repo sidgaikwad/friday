@@ -115,21 +115,30 @@ public final class Hands: PhoneHands {
         return ids.compactMap { events.calendarItem(withIdentifier: $0) as? EKReminder }
     }
 
-    /// The events of the next two months whose name fits.
-    private func events(_ title: String?) async throws -> [EKEvent] {
+    /// The events of the next two months.
+    private func coming() async throws -> [EKEvent] {
         guard (try? await events.requestFullAccessToEvents()) == true else { throw PhoneTrouble(refused("Calendars")) }
-        let all = events.events(matching: events.predicateForEvents(withStart: .now, end: .now.addingTimeInterval(62 * 86400), calendars: nil)).filter(\.calendar.allowsContentModifications).sorted { $0.startDate < $1.startDate }
-        return title.map { title in all.filter { Self.fits($0.title, title) } } ?? all
+        return events.events(matching: events.predicateForEvents(withStart: .now, end: .now.addingTimeInterval(62 * 86400), calendars: nil)).filter(\.calendar.allowsContentModifications).sorted { $0.startDate < $1.startDate }
     }
 
     /// Every word you said is a word of its name, give or take a last "s". By beginnings, "Sam" would take the meeting with Samantha away.
-    static func fits(_ name: String?, _ said: String) -> Bool {
+    /// Only to say what there is, `beginning` is enough.
+    static func fits(_ name: String?, _ said: String, beginning: Bool = false) -> Bool {
         let all = [name ?? "", said].map { $0.lowercased().split { !$0.isLetter && !$0.isNumber } }, words = all[1].filter { !["the", "my", "with", "a", "to", "about", "s"].contains($0) }
-        return !words.isEmpty && words.allSatisfy { word in all[0].contains { $0 == word || $0 == word + "s" || $0 + "s" == word } }
+        return !words.isEmpty && words.allSatisfy { word in all[0].contains { $0 == word || $0 == word + "s" || $0 + "s" == word || beginning && $0.hasPrefix(word) } }
+    }
+
+    private static func one(_ all: [EKEvent], _ what: String?) throws -> EKEvent {
+        try one(what.map { what in all.filter { fits($0.title, what) } } ?? all, "event", what, near: all.compactMap(\.title), id: { $0.calendarItemExternalIdentifier ?? $0.calendarItemIdentifier }) { $0.title ?? "Something" }
     }
 
     /// More than one could be meant: then you say which, not Friday. Of one that repeats, the next is meant: a day of it that was moved has the same name and "/RID=" behind it.
-    static func one<T>(_ all: [T], _ kind: String, _ what: String?, id: (T) -> String, _ name: (T) -> String) throws -> T {
+    /// If nothing fits, it says which of the names `near` begin that way.
+    static func one<T>(_ all: [T], _ kind: String, _ what: String?, near: [String] = [], id: (T) -> String, _ name: (T) -> String) throws -> T {
+        if all.isEmpty, let what {
+            let names = near.filter { fits($0, what, beginning: true) }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            if !names.isEmpty { throw PhoneTrouble("I found no \u{201C}\(what)\u{201D}. There is \(names.prefix(3).joined(separator: ", ")). Say its name") }
+        }
         guard let first = all.first else { throw PhoneTrouble(what.map { "I didn't find \u{201C}\($0)\u{201D}" } ?? "There is no \(kind)") }
         guard Set(all.map { id($0).components(separatedBy: "/RID=")[0] }).count == 1 else { throw PhoneTrouble("There is more than one: \(all.prefix(3).map(name).joined(separator: ", ")). Say its name") }
         return first
@@ -142,14 +151,14 @@ public final class Hands: PhoneHands {
             let all = try await open(), isAll = what == "all"
             // The whole list at once is too much to lose by a word heard wrong.
             guard !isAll else { throw PhoneTrouble("I take reminders away one by one. Say which") }
-            let old = try Self.one(what.map { what in all.filter { Self.fits($0.title, what) } } ?? all, "reminder", what, id: \.calendarItemIdentifier) { $0.title ?? "Something" }
+            let old = try Self.one(what.map { what in all.filter { Self.fits($0.title, what) } } ?? all, "reminder", what, near: all.compactMap(\.title), id: \.calendarItemIdentifier) { $0.title ?? "Something" }
             old.isCompleted = true
             try events.save(old, commit: true)
             let id = old.calendarItemIdentifier
             return Did("Ticked off: \(old.title ?? "it")") { [events] in if let old = events.calendarItem(withIdentifier: id) as? EKReminder { old.isCompleted = false; try? events.save(old, commit: true) } }
         case .event:
             guard what != "all" else { throw PhoneTrouble("I take events away one by one. Say which") }
-            let old = try Self.one(try await events(what), "event", what, id: { $0.calendarItemExternalIdentifier ?? $0.calendarItemIdentifier }) { $0.title ?? "Something" }
+            let old = try Self.one(try await coming(), what)
             guard !old.hasAttendees else { throw PhoneTrouble("Others are invited to that. Please cancel it in Calendar yourself") }
             let new = EKEvent(eventStore: events), title = old.title ?? "It", when = Said.when(old.startDate, isAllDay: old.isAllDay)
             (new.title, new.startDate, new.endDate, new.calendar, new.location, new.notes, new.isAllDay) = (old.title, old.startDate, old.endDate, old.calendar, old.location, old.notes, old.isAllDay)
@@ -159,7 +168,7 @@ public final class Hands: PhoneHands {
     }
 
     public func move(_ title: String, to date: Date, hasTime: Bool) async throws -> Did {
-        let one = try Self.one(try await events(title), "event", title, id: { $0.calendarItemExternalIdentifier ?? $0.calendarItemIdentifier }) { $0.title ?? "Something" }
+        let one = try Self.one(try await coming(), title)
         guard !one.hasAttendees else { throw PhoneTrouble("Others are invited to that. Please move it in Calendar yourself") }
         let (start, end) = (one.startDate!, one.endDate!)
         let isAllDay = one.isAllDay, to = Self.moved((start, end, isAllDay), to: date, hasTime: hasTime), new = to.start
