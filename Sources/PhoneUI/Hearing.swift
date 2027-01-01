@@ -41,16 +41,16 @@ public final class Hearing: PhoneEars {
         let (stream, out) = AsyncThrowingStream.makeStream(of: Heard.self)
         self.out = out
         heard = ""
-        Task { [turn] in do { try await open(language, turn) } catch { if turn == self.turn { end(error) } } }
+        Task { [turn] in do { try await open(language, turn) } catch { if turn == self.turn { end(.lost, error) } } }
         return stream
     }
 
     /// Takes what was said so far.
     public func stop() {
-        guard let request else { if out != nil { end(nil) }; return }
-        mic.over(isAll: true)
+        guard let request else { if out != nil { end(.lost) }; return }
+        mic.over(.tapped)
         request.endAudio()
-        wait(0.8)
+        wait(0.8, .lost)
     }
 
     private func open(_ language: String, _ mine: Int) async throws {
@@ -67,37 +67,39 @@ public final class Hearing: PhoneEars {
         guard let out else { return }
         self.request = request
         // Before the microphone: what waited behind the sentence before comes at once.
-        task = recognizer.recognitionTask(with: request, resultHandler: result { [weak self, mine = ObjectIdentifier(request)] words, isFinal, error in
+        task = recognizer.recognitionTask(with: request, resultHandler: result { [weak self, mine = ObjectIdentifier(request)] words, at, isFinal, error in
             // The one before may still have something to say.
             guard let self, self.request.map(ObjectIdentifier.init) == mine else { return }
-            got(words, isFinal, error)
+            got(words, at, isFinal, error)
         })
         try mic.open(span, tap(request, out, kept))
         out.yield(.ready)
-        wait(7)
+        wait(7, .quiet)
     }
 
-    private func got(_ words: String?, _ isFinal: Bool, _ error: (any Error)?) {
+    private func got(_ words: String?, _ at: ContinuousClock.Instant, _ isFinal: Bool, _ error: (any Error)?) {
         guard task != nil else { return }
         if let words, !words.isEmpty, words != heard {
             heard = words
-            out?.yield(.words(words))
-            // Long enough to think of a word, short enough not to wait for.
-            wait(1.3)
+            out?.yield(.words(words, at: at))
+            mic.words(at: at)
+            // Long enough to think of a word, short enough not to wait for. Behind a yes the two seconds count, and who waits says when they are over.
+            if span != .fromBehind { wait(1.3, .quiet) }
         }
-        // "No speech" is no trouble.
-        if isFinal || error != nil { end(heard.isEmpty && error != nil && (error as? NSError)?.code != 1110 ? PhoneTrouble("I couldn't hear that. Please try again") : nil, isAll: true) }
+        guard let how = OpenMic.End(isFinal: isFinal, error: (error as? NSError)?.code, knewWords: !heard.isEmpty) else { return }
+        end(how, heard.isEmpty && how == .lost ? PhoneTrouble("I couldn't hear that. Please try again") : nil)
     }
 
-    private func wait(_ seconds: Double) {
+    private func wait(_ seconds: Double, _ how: OpenMic.End) {
         quiet?.cancel()
-        quiet = Task { try? await Task.sleep(for: .seconds(seconds)); if !Task.isCancelled { end(nil) } }
+        quiet = Task { try? await Task.sleep(for: .seconds(seconds)); if !Task.isCancelled { end(how) } }
     }
 
-    private func end(_ error: (any Error)?, isAll: Bool = false) {
+    private func end(_ how: OpenMic.End, _ error: (any Error)? = nil) {
         if let kept, error == nil { out?.yield(.sound(kept.voice)) }
+        if how == .lost { out?.yield(.missed) }
         if let error { out?.finish(throwing: error) }
-        if error == nil { mic.over(isAll: isAll) } else { mic.close() }
+        if error == nil { mic.over(how) } else { mic.close() }
         quit()
     }
 
@@ -148,13 +150,13 @@ private func tap(_ request: SFSpeechAudioBufferRecognitionRequest, _ out: AsyncT
         guard let data = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
         let sum = UnsafeBufferPointer(start: data, count: Int(buffer.frameLength)).reduce(0) { $0 + $1 * $1 }
         let loud = min(1, Double((sum / Float(buffer.frameLength)).squareRoot()) * 9)
-        out.yield(isBefore ? .before(loud) : .loud(loud))
+        out.yield(isBefore ? .before(loud) : .loud(loud, at: .now))
     }
 }
-private func result(_ got: @escaping @MainActor @Sendable (String?, Bool, (any Error)?) -> Void) -> @Sendable (SFSpeechRecognitionResult?, (any Error)?) -> Void {
+private func result(_ got: @escaping @MainActor @Sendable (String?, ContinuousClock.Instant, Bool, (any Error)?) -> Void) -> @Sendable (SFSpeechRecognitionResult?, (any Error)?) -> Void {
     { result, error in
-        let words = result?.bestTranscription.formattedString, isFinal = result?.isFinal == true
-        Task { @MainActor in got(words, isFinal, error) }
+        let words = result?.bestTranscription.formattedString, isFinal = result?.isFinal == true, now = ContinuousClock.now
+        Task { @MainActor in got(words, now, isFinal, error) }
     }
 }
 
