@@ -1,11 +1,15 @@
 import Brains
+import Foundation
 import FridayCore
 import FridayUI
 
 /// The brains you can pick from, and how each is reached.
 enum BrainChoice {
+    /// Whether this build may use a plan you already pay for. ./bundle writes it into the app.
+    static let plans = Bundle.main.object(forInfoDictionaryKey: "FridayPlans") as? Bool ?? true
+
     /// Until you pick one: a plan you already pay for, if its tool is on this Mac. If not, your own key.
-    static var usual: String { ClaudeCode.find() != nil ? "claude-plan" : ChatGPTPlan.find() != nil ? "chatgpt-plan" : "claude" }
+    static var usual: String { !plans ? "claude" : ClaudeCode.find() != nil ? "claude-plan" : ChatGPTPlan.find() != nil ? "chatgpt-plan" : "claude" }
 
     static func all() -> [Service] {
         func one(_ id: String, _ name: String, _ about: String, _ company: String, _ models: [Service.Model]) -> Service {
@@ -25,9 +29,7 @@ enum BrainChoice {
             sends: "Your words and the names of an app's own buttons go to OpenAI, through Codex, the tool inside the ChatGPT app. Its tools are switched off and it gets none of your files, except your own notes for Codex (AGENTS.md), if you have any. It uses your plan's limits, with no extra bill. When an app's buttons have no names, and Screen Recording is on, one picture of its window goes too, with private things covered. If you ask about your screen, one picture of the window in front goes, with everything in it.",
             needsKey: false, hasKey: false)
         gpt.models = ChatGPTPlan.models.map { .init(id: $0.id, name: $0.name, about: $0.about) }
-        return [
-            plan,
-            gpt,
+        return (plans ? [plan, gpt] : []) + [
             one("claude", "Claude", "With your own key", "Anthropic", claude),
             one("openai", "OpenAI", "With your own key", "OpenAI", usual(.openAI)),
             one("google", "Google Gemini", "With your own key", "Google", usual(.google)),

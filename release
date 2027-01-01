@@ -15,7 +15,8 @@ cp "$speech/LICENSE" "$app/Contents/Resources/Licenses/FluidAudio.txt"
 cp -R "$speech/ThirdPartyLicenses" "$app/Contents/Resources/Licenses/FluidAudio-parts"
 chmod -R u+w "$app/Contents/Resources/Licenses"
 strip -S -x -o dist/friday-app .build/practice/release/friday-app 2>/dev/null
-./bundle dist/friday-app "$app" -
+# Without the Claude and ChatGPT plans: both companies have rules for apps that use them. To put them in, set this to true, and change docs/keys.md.
+PLANS=false ./bundle dist/friday-app "$app" -
 rm dist/friday-app
 ln -s /Applications dist/image/Applications
 rm -f dist/Friday-macOS.dmg
@@ -28,6 +29,7 @@ hdiutil attach -quiet -nobrowse -readonly -mountpoint "$place" dist/Friday-macOS
 trap 'hdiutil detach -quiet "$place" || true; rmdir "$place" 2>/dev/null || true' EXIT
 codesign --verify --strict "$place/Friday.app"
 [ "$(plutil -extract CFBundleShortVersionString raw "$place/Friday.app/Contents/Info.plist")" = "$version" ]
+[ "$(plutil -extract FridayPlans raw "$place/Friday.app/Contents/Info.plist")" = false ]
 # Its voice program starts without a window, and ends when nobody talks to it.
 "$place/Friday.app/Contents/MacOS/friday-app" speak < /dev/null
 (cd dist && shasum -a 256 Friday-macOS.dmg > SHA256SUMS)

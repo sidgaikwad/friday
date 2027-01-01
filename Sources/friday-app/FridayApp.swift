@@ -89,6 +89,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         var settings = Choices()
         settings.brain = BrainChoice.usual
         if let data = try? Data(contentsOf: file) { settings = Choices.read(data) }
+        if !BrainChoice.plans, settings.brain.hasSuffix("-plan") { settings.brain = BrainChoice.usual }
         model = AppModel(settings)
         super.init()
     }

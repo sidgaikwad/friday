@@ -1,5 +1,6 @@
 #!/bin/sh
 # Puts the built program into an app: ./bundle <program> <Friday.app> <who signs, or - for nobody>
+# PLANS=false leaves out the Claude and ChatGPT plans as brains, so that only your own keys are offered.
 set -eu
 program=$1 app=$2 who=$3
 here=$(cd "$(dirname "$0")" && pwd)
@@ -21,6 +22,7 @@ cat > "$app/Contents/Info.plist" <<P
 <key>CFBundleVersion</key><string>$version</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
+<key>FridayPlans</key><${PLANS:-true}/>
 <key>NSHighResolutionCapable</key><true/>
 <key>CFBundleIconFile</key><string>Friday</string>
 <key>NSMicrophoneUsageDescription</key><string>To hear what you want done. The sound stays on this Mac unless you turn on live talk.</string>
