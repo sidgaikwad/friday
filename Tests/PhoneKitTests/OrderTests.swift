@@ -95,6 +95,16 @@ private func read(_ said: String) -> Order { Order.read(said, now: now, calendar
     #expect(search.url.absoluteString.contains("cheap%20flights%20to%20Goa") && page.url.host() == "github.com")
 }
 
+/// The ears write small numbers as words. "Thirty five minutes" was a timer of 5.
+@Test func numbersInWords() {
+    let tests: [(String, Order)] = [
+        ("set a timer for thirty five minutes", .timer(seconds: 2100)), ("set a timer for fifty-five minutes", .timer(seconds: 3300)), ("set a timer for twenty two minutes", .timer(seconds: 1320)), ("set a timer for thirteen minutes", .timer(seconds: 780)),
+        ("set an eighteen minute timer", .timer(seconds: 1080)), ("set a timer for twenty five minutes", .timer(seconds: 1500)), ("set a timer for ninety seconds", .timer(seconds: 90)),
+        ("remind me to leave in thirty five minutes", .remind("Leave", day(30, 10, 35))), ("remind me in fourteen days to pay", .remind("Pay", day(13, 9, month: 1, year: 2027))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+}
+
 /// A question must never do something.
 @Test(arguments: ["Why is the sky blue?", "how do I set an alarm", "don't remind me", "should I call Mum", "what is a timer", "who was the first person on the moon", "what is the capital of Australia", "tell me a joke", "write a poem about rain", "call it a day", "what's the meaning of schedule", "book a table", "did I set a timer", "what's on my Mac", "how are you"])
 func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) }
