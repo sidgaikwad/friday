@@ -82,7 +82,10 @@ public struct Router: Sendable {
     }
 
     static func read(_ text: String) -> Route {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Some answers come wrapped as code.
+        let lines = text.split(whereSeparator: \.isNewline)
+        if lines.count == 3, lines[0].hasPrefix("```"), lines[2] == "```" { text = lines[1].trimmingCharacters(in: .whitespaces) }
         if !text.contains(where: \.isNewline) {
             if text.lowercased() == "look" { return .look }
             if let name = Plan.oneQuote(after: "app", in: text) { return .app(name) }
