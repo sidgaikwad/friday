@@ -151,7 +151,7 @@ func aNameFromAPictureIsAlwaysAskedAbout(press: String) async {
 
 /// It may be the arrow that sends them, and one "May I press it?" doesn't say so.
 @Test func aNameFromAPictureIsNotPressedWhileABoxHoldsWords() async {
-    for (box, presses) in [(Item(.field, "Message", value: "I'm late", id: 2), 0), (Item(.field, "Message", value: "", id: 2), 1), (Item(.field, "Search", value: "milk", id: 2), 1)] {
+    for (box, presses) in [(Item(.field, "Message", value: "I'm late", id: 2), 0), (Item(.field, "Message", id: 2), 0), (Item(.field, "Message", value: "", id: 2), 1), (Item(.field, "Search", value: "milk", id: 2), 1)] {
         let app = Iconic()
         app.box = box
         let brain = Seeing(script: Script("cannot \"no button for it\"", "press button \"Attach (from a picture)\"\nsee text \"Attachment\"\ndone \"Attached\""))

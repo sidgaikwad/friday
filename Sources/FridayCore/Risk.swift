@@ -15,8 +15,8 @@ enum Judgement: Equatable {
 }
 
 extension Screen {
-    /// Whether something is written in a box, other than what is searched for.
-    var holdsWords: Bool { items.contains { $0.kind == .field && $0.value?.isEmpty == false && !RiskyWords.isSearch(Words($0.name)) } }
+    /// Whether something is written in a box, other than what is searched for. A box that can't be read may hold words too.
+    var holdsWords: Bool { items.contains { $0.kind == .field && $0.value?.isEmpty != true && !RiskyWords.isSearch(Words($0.name)) } }
 
     /// Judges a press from the thing's own name and the words around it.
     func judgePress(_ item: Item) -> Judgement {
