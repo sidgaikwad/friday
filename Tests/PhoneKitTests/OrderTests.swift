@@ -264,3 +264,15 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     for said in ["what's the time, Friday", "what's the time Friday?", "what time is it Friday"] { #expect(read(said) == .clock(isDate: false), "\(said)") }
     #expect(read("remind me to buy milk, Friday") == .remind("Buy milk", nil) && read("open WhatsApp, Friday") == .open(PhoneApp.named("WhatsApp")!) && read("turn the torch on Friday") == .light(true))
 }
+
+/// "Tonight at 12" was noon, and "tonight at midnight" was the midnight before.
+@Test func afterMidnightIsStillTonight() {
+    let tests: [(String, Order)] = [
+        ("remind me tonight at midnight to pack", .remind("Pack", day(31, 0))), ("remind me tonight at 12 to pack", .remind("Pack", day(31, 0))), ("remind me tonight at 12:30 to pack", .remind("Pack", day(31, 0, 30))), ("remind me tonight at 1 to pack", .remind("Pack", day(31, 1))),
+        ("remind me tonight at 2 am to pack", .remind("Pack", day(31, 2))), ("remind me tomorrow night at 12 to pack", .remind("Pack", day(1, 0, month: 1, year: 2027))),
+        ("remind me tonight at 9 to pack", .remind("Pack", day(30, 21))), ("remind me this evening at 6 to pack", .remind("Pack", day(30, 18))), ("remind me at midnight to pack", .remind("Pack", day(31, 0))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+    // After midnight "tonight" is this same night.
+    #expect(Order.read("remind me tonight at 2 to pack", now: day(31, 0, 30), calendar: calendar) == .remind("Pack", day(31, 2)))
+}

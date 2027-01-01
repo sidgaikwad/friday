@@ -48,6 +48,7 @@ struct When: Equatable {
         }
 
         // The day.
+        let isTonight = text.first(#"\btonight\b"#) != nil
         var day: Date?, part: String?
         if take(#"\bday after tomorrow\b"#) != nil { day = calendar.date(byAdding: .day, value: 2, to: now) }
         else if let parts = take(#"\btomorrow(?: (morning|afternoon|evening|night))?\b"#) { (day, part) = (calendar.date(byAdding: .day, value: 1, to: now), parts[1]) }
@@ -79,6 +80,12 @@ struct When: Equatable {
             // Nobody means 5 at night without saying so.
             default: if (1...6).contains(hour) { hour += 12 }
             }
+        }
+        // "Tonight at 12", and at 1 or 2, is after midnight, so it is the next day. Unless it is that late already.
+        if isTonight || part == "night", clock.isSure ? hour < 5 : clock.hour == 12 || clock.hour < 5 {
+            hour = clock.hour % 12
+            let isLate = calendar.component(.hour, from: now) < 5 && day.map { calendar.isDate($0, inSameDayAs: now) } ?? true
+            if !isLate { day = calendar.date(byAdding: .day, value: 1, to: day ?? now) }
         }
         guard hour < 24, var date = at((hour, clock.minute), of: day ?? now, calendar) else { return nil }
         let isToday = calendar.isDate(date, inSameDayAs: now)
