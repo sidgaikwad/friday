@@ -95,6 +95,16 @@ private func read(_ said: String) -> Order { Order.read(said, now: now, calendar
     #expect(search.url.absoluteString.contains("cheap%20flights%20to%20Goa") && page.url.host() == "github.com")
 }
 
+/// At the end, "Friday" is the day after "on" or "next", and the name after anything else.
+@Test func fridayIsADayToo() {
+    let friday = day(1, 9, month: 1, year: 2027)
+    for end in ["on Friday", "on Friday.", "next Friday", "this Friday", "by Friday", "on friday please"] { #expect(read("remind me to water the plants \(end)") == .remind("Water the plants", friday), "\(end)") }
+    #expect(read("move dentist to Friday") == .move("dentist", friday, hasTime: false) && read("move the dentist until Friday") == .move("dentist", friday, hasTime: false))
+    #expect(read("schedule lunch with Sam at 1 on Friday") == .event("Lunch with Sam", day(1, 13, month: 1, year: 2027), minutes: 60) && read("wake me up at 6 am on Friday") == .alarm(day(1, 6, month: 1, year: 2027)))
+    for said in ["what's the time, Friday", "what's the time Friday?", "what time is it Friday"] { #expect(read(said) == .clock(isDate: false), "\(said)") }
+    #expect(read("remind me to buy milk, Friday") == .remind("Buy milk", nil) && read("open WhatsApp, Friday") == .open(PhoneApp.named("WhatsApp")!) && read("turn the torch on Friday") == .light(true))
+}
+
 /// A question must never do something.
 @Test(arguments: ["Why is the sky blue?", "how do I set an alarm", "don't remind me", "should I call Mum", "what is a timer", "who was the first person on the moon", "what is the capital of Australia", "tell me a joke", "write a poem about rain", "call it a day", "what's the meaning of schedule", "book a table", "did I set a timer", "what's on my Mac", "how are you"])
 func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) }
