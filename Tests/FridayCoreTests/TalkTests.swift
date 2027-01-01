@@ -51,3 +51,7 @@ import Testing
     #expect(Router.read("```text\nneed \"In which app?\"\n```\n") == .need("In which app?"))
     #expect(Router.read("```\nlook\n```") == .look)
 }
+
+@Test func areYouThereIsAnswered() {
+    for said in ["Are you there?", "Friday, are you there"] { #expect(SmallTalk.reply(to: said) == "Yes, I'm here.", "\(said)") }
+}
