@@ -79,26 +79,32 @@ public final class Hands: PhoneHands {
         (new.title, new.startDate, new.endDate, new.calendar) = (title, date, date.addingTimeInterval(Double(minutes) * 60), calendar)
         let days = Order.days(from: date, minutes: minutes)
         if days != nil { (new.isAllDay, new.endDate) = (true, date.addingTimeInterval(Double(minutes) * 60 - 3600)) }
-        let clash = days != nil ? nil : events.events(matching: events.predicateForEvents(withStart: new.startDate, end: new.endDate, calendars: nil)).first { !$0.isAllDay }
+        let clash = days != nil ? nil : events.events(matching: events.predicateForEvents(withStart: new.startDate, end: new.endDate, calendars: nil)).first { !$0.isAllDay && Self.meet((new.startDate, new.endDate), ($0.startDate, $0.endDate)) }
         try events.save(new, span: .thisEvent, commit: true)
         guard let id = new.eventIdentifier, events.event(withIdentifier: id) != nil else { throw PhoneTrouble("The calendar didn't keep it") }
         let words = "\(title) is in your calendar \(days.map { Said.days(date, $0) } ?? Said.when(date))" + (clash.map { ". \($0.title ?? "Something else") is at the same time" } ?? "")
         return Did(words) { [events] in if let old = events.event(withIdentifier: id) { try? events.remove(old, span: .thisEvent, commit: true) } }
     }
 
+    /// The calendar also gives what only touches: one thing ends at 9, the next begins then.
+    static func meet(_ one: (start: Date, end: Date), _ other: (start: Date, end: Date)) -> Bool { one.start < other.end && other.start < one.end }
+
+    /// A party that ends at midnight is not on the next day.
+    static func isLeft(_ from: Date, _ to: Date, from start: Date) -> Bool { to > start || from >= start }
+
     public func agenda(_ day: Order.Day) async throws -> String {
         guard (try? await events.requestFullAccessToEvents()) == true else { throw PhoneTrouble(refused("Calendars")) }
         let calendar = Calendar.current, today = calendar.startOfDay(for: .now)
         let start = day == .tomorrow ? calendar.date(byAdding: .day, value: 1, to: today)! : .now
         let end = calendar.date(byAdding: .day, value: day == .week ? 7 : day == .tomorrow ? 2 : 1, to: today)!
-        let found = events.events(matching: events.predicateForEvents(withStart: start, end: end, calendars: nil)).sorted { $0.startDate < $1.startDate }
-        return Said.agenda(found.map { ($0.title ?? "Something", $0.startDate, $0.isAllDay) }, day)
+        let found = events.events(matching: events.predicateForEvents(withStart: start, end: end, calendars: nil)).filter { Self.isLeft($0.startDate, $0.endDate, from: start) }.sorted { $0.startDate < $1.startDate }
+        return Said.agenda(found.map { Said.seen($0.title ?? "Something", $0.startDate, $0.endDate, $0.isAllDay, from: calendar.startOfDay(for: start)) }, day)
     }
 
     public func reminders() async throws -> String {
         let all = try await open().sorted { ($0.dueDateComponents?.date ?? .distantFuture) < ($1.dueDateComponents?.date ?? .distantFuture) }
         guard !all.isEmpty else { return "There is nothing on your list." }
-        let parts = all.prefix(6).map { one in (one.title ?? "Something") + (one.dueDateComponents?.date.map { ", \(Said.when($0))" } ?? "") }
+        let parts = all.prefix(6).map { one in (one.title ?? "Something") + (one.dueDateComponents.flatMap { parts in parts.date.map { ", \(Said.when($0, isAllDay: parts.hour == nil))" } } ?? "") }
         return "On your list: " + parts.joined(separator: ". ") + (all.count > 6 ? ". And \(all.count - 6) more." : ".")
     }
 
@@ -116,16 +122,16 @@ public final class Hands: PhoneHands {
         return title.map { title in all.filter { Self.fits($0.title, title) } } ?? all
     }
 
-    /// Every word you said is in its name.
-    private static func fits(_ name: String?, _ said: String) -> Bool {
-        let name = (name ?? "").lowercased(), words = said.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { !["the", "my", "with", "a", "to", "about"].contains($0) }
-        return !words.isEmpty && words.allSatisfy { name.contains($0) }
+    /// Every word you said is a word of its name, give or take a last "s". By beginnings, "Sam" would take the meeting with Samantha away.
+    static func fits(_ name: String?, _ said: String) -> Bool {
+        let all = [name ?? "", said].map { $0.lowercased().split { !$0.isLetter && !$0.isNumber } }, words = all[1].filter { !["the", "my", "with", "a", "to", "about", "s"].contains($0) }
+        return !words.isEmpty && words.allSatisfy { word in all[0].contains { $0 == word || $0 == word + "s" || $0 + "s" == word } }
     }
 
-    /// More than one could be meant: then you say which, not Friday.
-    private func one<T>(_ all: [T], _ kind: String, _ what: String?, _ name: (T) -> String) throws -> T {
+    /// More than one could be meant: then you say which, not Friday. Of one that repeats, the next is meant: a day of it that was moved has the same name and "/RID=" behind it.
+    static func one<T>(_ all: [T], _ kind: String, _ what: String?, id: (T) -> String, _ name: (T) -> String) throws -> T {
         guard let first = all.first else { throw PhoneTrouble(what.map { "I didn't find \u{201C}\($0)\u{201D}" } ?? "There is no \(kind)") }
-        guard all.count == 1 else { throw PhoneTrouble("There is more than one: \(all.prefix(3).map(name).joined(separator: ", ")). Say its name") }
+        guard Set(all.map { id($0).components(separatedBy: "/RID=")[0] }).count == 1 else { throw PhoneTrouble("There is more than one: \(all.prefix(3).map(name).joined(separator: ", ")). Say its name") }
         return first
     }
 
@@ -136,16 +142,16 @@ public final class Hands: PhoneHands {
             let all = try await open(), isAll = what == "all"
             // The whole list at once is too much to lose by a word heard wrong.
             guard !isAll else { throw PhoneTrouble("I take reminders away one by one. Say which") }
-            let old = try one(what.map { what in all.filter { Self.fits($0.title, what) } } ?? all, "reminder", what) { $0.title ?? "Something" }
+            let old = try Self.one(what.map { what in all.filter { Self.fits($0.title, what) } } ?? all, "reminder", what, id: \.calendarItemIdentifier) { $0.title ?? "Something" }
             old.isCompleted = true
             try events.save(old, commit: true)
             let id = old.calendarItemIdentifier
             return Did("Ticked off: \(old.title ?? "it")") { [events] in if let old = events.calendarItem(withIdentifier: id) as? EKReminder { old.isCompleted = false; try? events.save(old, commit: true) } }
         case .event:
             guard what != "all" else { throw PhoneTrouble("I take events away one by one. Say which") }
-            let old = try one(try await events(what), "event", what) { $0.title ?? "Something" }
+            let old = try Self.one(try await events(what), "event", what, id: { $0.calendarItemExternalIdentifier ?? $0.calendarItemIdentifier }) { $0.title ?? "Something" }
             guard !old.hasAttendees else { throw PhoneTrouble("Others are invited to that. Please cancel it in Calendar yourself") }
-            let new = EKEvent(eventStore: events), title = old.title ?? "It", when = Said.when(old.startDate)
+            let new = EKEvent(eventStore: events), title = old.title ?? "It", when = Said.when(old.startDate, isAllDay: old.isAllDay)
             (new.title, new.startDate, new.endDate, new.calendar, new.location, new.notes, new.isAllDay) = (old.title, old.startDate, old.endDate, old.calendar, old.location, old.notes, old.isAllDay)
             try events.remove(old, span: .thisEvent, commit: true)
             return Did("\(title) \(when) is out of your calendar") { [events] in try? events.save(new, span: .thisEvent, commit: true) }
@@ -153,15 +159,23 @@ public final class Hands: PhoneHands {
     }
 
     public func move(_ title: String, to date: Date, hasTime: Bool) async throws -> Did {
-        let one = try one(try await events(title), "event", title) { $0.title ?? "Something" }
+        let one = try Self.one(try await events(title), "event", title, id: { $0.calendarItemExternalIdentifier ?? $0.calendarItemIdentifier }) { $0.title ?? "Something" }
         guard !one.hasAttendees else { throw PhoneTrouble("Others are invited to that. Please move it in Calendar yourself") }
-        let (start, end) = (one.startDate!, one.endDate!), calendar = Calendar.current
-        let clock = calendar.dateComponents([.hour, .minute], from: start)
-        let new = hasTime ? date : calendar.date(bySettingHour: clock.hour ?? 9, minute: clock.minute ?? 0, second: 0, of: date) ?? date
-        (one.startDate, one.endDate) = (new, new.addingTimeInterval(end.timeIntervalSince(start)))
+        let (start, end) = (one.startDate!, one.endDate!)
+        let isAllDay = one.isAllDay, to = Self.moved((start, end, isAllDay), to: date, hasTime: hasTime), new = to.start
+        (one.isAllDay, one.startDate, one.endDate) = (to.isAllDay, new, to.end)
         try events.save(one, span: .thisEvent, commit: true)
         guard let id = one.eventIdentifier, events.event(withIdentifier: id)?.startDate == new else { throw PhoneTrouble("The calendar didn't keep it") }
-        return Did("\(one.title ?? "It") is now \(Said.when(new))") { [events] in if let one = events.event(withIdentifier: id) { (one.startDate, one.endDate) = (start, end); try? events.save(one, span: .thisEvent, commit: true) } }
+        return Did("\(one.title ?? "It") is now \(Said.when(new, isAllDay: to.isAllDay))") { [events] in if let one = events.event(withIdentifier: id) { (one.isAllDay, one.startDate, one.endDate) = (isAllDay, start, end); try? events.save(one, span: .thisEvent, commit: true) } }
+    }
+
+    typealias Span = (start: Date, end: Date, isAllDay: Bool)
+    static func moved(_ one: Span, to date: Date, hasTime: Bool, calendar: Calendar = .current) -> Span {
+        let midnight = calendar.startOfDay(for: date), length = one.end.timeIntervalSince(one.start)
+        if one.isAllDay { return hasTime && date != midnight && length <= 86400 ? (date, date.addingTimeInterval(3600), false) : (midnight, midnight.addingTimeInterval(length), true) }
+        let clock = calendar.dateComponents([.hour, .minute], from: one.start)
+        let new = hasTime ? date : calendar.date(bySettingHour: clock.hour ?? 9, minute: clock.minute ?? 0, second: 0, of: date) ?? date
+        return (new, new.addingTimeInterval(length), false)
     }
 
     // MARK: The iPhone itself
@@ -187,12 +201,12 @@ public final class Hands: PhoneHands {
 
     // MARK: Timers and alarms
 
-    public func timer(_ seconds: Int) async throws -> Did { try await ring("Timer: \(Said.length(seconds))", at: .now.addingTimeInterval(Double(seconds)), "The timer rings in \(Said.length(seconds))", .timer) }
+    public func timer(_ seconds: Int) async throws -> Did { try await ring("Timer: \(Said.length(seconds))", at: .now.addingTimeInterval(Double(seconds)), "The timer rings in \(Said.length(seconds))", .timer, seconds) }
     public func alarm(_ date: Date) async throws -> Did { try await ring("Alarm", at: date, "The alarm rings \(Said.when(date))", .alarm) }
 
     #if canImport(AlarmKit)
     /// Rings like the Clock app, also when the phone is silent.
-    private func ring(_ title: String, at date: Date, _ words: String, _ kind: Order.Kind) async throws -> Did {
+    private func ring(_ title: String, at date: Date, _ words: String, _ kind: Order.Kind, _ length: Int? = nil) async throws -> Did {
         guard #available(iOS 26, *) else { throw PhoneTrouble("Timers and alarms need iOS 26. I can set a reminder instead") }
         let manager = AlarmManager.shared
         guard (try? await manager.requestAuthorization()) == .authorized else { throw PhoneTrouble(refused("Alarms")) }
@@ -201,11 +215,11 @@ public final class Hands: PhoneHands {
         let id = UUID()
         do { _ = try await manager.schedule(id: id, configuration: .alarm(schedule: .fixed(date), attributes: look)) } catch { throw PhoneTrouble("The iPhone didn't take the alarm") }
         guard try manager.alarms.contains(where: { $0.id == id }) else { throw PhoneTrouble("The iPhone didn't keep the alarm") }
-        rings[id.uuidString] = "\(kind.rawValue) \(date.timeIntervalSinceReferenceDate)"
+        rings[id.uuidString] = "\(kind.rawValue) \(length.map { "\($0) " } ?? "")\(date.timeIntervalSinceReferenceDate)"
         return Did(words) { [weak self] in try? AlarmManager.shared.cancel(id: id); self?.rings[id.uuidString] = nil }
     }
 
-    /// Which of Friday's own rings is a timer and which an alarm, and when. The Clock app's are its own: no app sees those.
+    /// Which of Friday's own rings is a timer and how long, which an alarm, and when. The Clock app's are its own: no app sees those.
     private var rings: [String: String] {
         get { UserDefaults.standard.dictionary(forKey: "rings") as? [String: String] ?? [:] }
         set { UserDefaults.standard.set(newValue, forKey: "rings") }
@@ -215,14 +229,15 @@ public final class Hands: PhoneHands {
         guard #available(iOS 26, *) else { throw PhoneTrouble("Timers and alarms need iOS 26") }
         let there = Set((try? AlarmManager.shared.alarms.map(\.id.uuidString)) ?? [])
         rings = rings.filter { there.contains($0.key) }
-        let mine = rings.compactMap { id, words -> (id: String, date: Date)? in
+        let mine = rings.compactMap { id, words -> (id: String, date: Date, length: Int?)? in
             let parts = words.split(separator: " ")
-            return parts.first.map(String.init) == kind.rawValue ? parts.last.flatMap { Double($0) }.map { (id, Date(timeIntervalSinceReferenceDate: $0)) } : nil
+            return parts.first.map(String.init) == kind.rawValue ? parts.last.flatMap { Double($0) }.map { (id, Date(timeIntervalSinceReferenceDate: $0), parts.count == 3 ? Int(parts[1]) : nil) } : nil
         }.sorted { $0.date < $1.date }
         guard !mine.isEmpty else { throw PhoneTrouble("I have no \(kind.rawValue) running. One you set in the Clock app, only you can stop") }
         // Without a name, the one that was set last is meant if there is only one; else you say which.
-        let named = what.flatMap { what in what == "all" ? mine : mine.filter { Said.when($0.date).localizedCaseInsensitiveContains(what) || $0.date.formatted(date: .omitted, time: .shortened).hasPrefix(what) } } ?? mine
-        guard what == "all" || named.count == 1, !named.isEmpty else { throw PhoneTrouble("There is more than one: \(mine.prefix(3).map { Said.when($0.date) }.joined(separator: ", ")). Say \u{201C}cancel all \(kind.rawValue)s\u{201D}, or which") }
+        let named = what.flatMap { what in what == "all" ? mine : mine.filter { Said.fits(what, $0.date, $0.length) } } ?? mine
+        guard !named.isEmpty else { throw PhoneTrouble("I have no \(kind.rawValue) like that. There is: \(mine.prefix(3).map { Said.ring($0.date, $0.length) }.joined(separator: ", "))") }
+        guard what == "all" || named.count == 1 else { throw PhoneTrouble("There is more than one: \(mine.prefix(3).map { Said.ring($0.date, $0.length) }.joined(separator: ", ")). Say \u{201C}cancel all \(kind.rawValue)s\u{201D}, or which") }
         for one in named { if let id = UUID(uuidString: one.id) { try? AlarmManager.shared.cancel(id: id) }; rings[one.id] = nil }
         let left = Set((try? AlarmManager.shared.alarms.map(\.id.uuidString)) ?? [])
         guard named.allSatisfy({ !left.contains($0.id) }) else { throw PhoneTrouble("The iPhone didn't take the \(kind.rawValue) away") }
@@ -231,7 +246,7 @@ public final class Hands: PhoneHands {
     @available(iOS 26, *)
     private struct Nothing: AlarmMetadata {}
     #else
-    private func ring(_ title: String, at date: Date, _ words: String, _ kind: Order.Kind) async throws -> Did { throw PhoneTrouble("Timers and alarms only work on the iPhone") }
+    private func ring(_ title: String, at date: Date, _ words: String, _ kind: Order.Kind, _ length: Int? = nil) async throws -> Did { throw PhoneTrouble("Timers and alarms only work on the iPhone") }
     private func silence(_ kind: Order.Kind, _ what: String?) async throws -> Did { throw PhoneTrouble("Timers and alarms only work on the iPhone") }
     #endif
 
@@ -242,16 +257,21 @@ public final class Hands: PhoneHands {
         guard (try? await store.requestAccess(for: .contacts)) == true else { return nil }
         let keys = [CNContactPhoneNumbersKey, CNContactGivenNameKey, CNContactFamilyNameKey, CNContactNicknameKey].map { $0 as CNKeyDescriptor } + [CNContactFormatter.descriptorForRequiredKeys(for: .fullName)]
         guard let found = try? store.unifiedContacts(matching: CNContact.predicateForContacts(matchingName: who), keysToFetch: keys) else { return nil }
-        let people = found.compactMap { one -> (name: String, exact: Bool, number: String)? in
+        let people = found.map { one -> Person in
             let numbers = one.phoneNumbers
             let mobile = numbers.first { [CNLabelPhoneNumberMobile, CNLabelPhoneNumberiPhone].contains($0.label) } ?? (numbers.count == 1 ? numbers.first : nil)
-            guard let number = mobile?.value.stringValue else { return nil }
             let full = CNContactFormatter.string(from: one, style: .fullName) ?? who, wanted = who.lowercased()
-            return (full, [full, one.givenName, one.nickname].contains { $0.lowercased() == wanted }, number)
+            return (full, [full, one.givenName, one.nickname].contains { $0.lowercased() == wanted }, mobile?.value.stringValue, !numbers.isEmpty)
         }
-        // Two people called Sam: then you choose, not Friday.
-        let exact = people.filter(\.exact), best = exact.isEmpty ? people : exact
-        return best.count == 1 ? (best[0].name, best[0].number) : nil
+        return Self.meant(people)
+    }
+
+    /// `number`: none also if there are several and none is marked as the mobile one.
+    typealias Person = (name: String, exact: Bool, number: String?, hasAny: Bool)
+    static func meant(_ people: [Person]) -> (name: String, number: String)? {
+        // Two people called Sam: then you choose, not Friday. And Samantha isn't called because Sam has no number.
+        let exact = people.filter(\.exact), best = (exact.isEmpty ? people : exact).filter(\.hasAny)
+        return best.count == 1 ? best[0].number.map { (best[0].name, $0) } : nil
     }
 
     private func refused(_ what: String) -> String { "I'm not allowed to use \(what) yet. You can turn it on in the Settings app, under Friday" }
@@ -262,14 +282,33 @@ private func names(_ go: CheckedContinuation<[String], Never>) -> @Sendable ([EK
 
 /// Times and lists the way people say them.
 enum Said {
-    static func when(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
-        let time = date.formatted(date: .omitted, time: .shortened)
+    /// "The 10 minute timer", "my 7 am alarm", "tomorrow's". Only a timer has a length.
+    static func fits(_ what: String, _ date: Date, _ length: Int?, now: Date = .now) -> Bool {
+        if let length { return Order.read("set a timer for \(what)", now: now) == .timer(seconds: length) }
+        let (day, clock) = (when(date, now: now).lowercased(), Calendar.current.dateComponents([.hour, .minute], from: date))
+        let days = what.matches(of: /\b(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/.ignoresCase()).map { $0.output.lowercased() }
+        guard days.allSatisfy({ day.contains($0 == "tonight" ? "today" : $0) }) else { return false }
+        let part = what.firstMatch(of: /\b(?:morning|afternoon|evening|night|tonight)\b/.ignoresCase())?.output.lowercased()
+        guard part == nil || (part == "morning") == (clock.hour! < 12) else { return false }
+        // "Tonight's" has no clock in it.
+        guard what.contains(/\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight)\b/.ignoresCase()) else { return !days.isEmpty || part != nil }
+        guard case .alarm(let wanted) = Order.read("set an alarm at \(what)", now: now) else { return false }
+        // "My 7 alarm" can be either half of the day.
+        let half = part != nil || what.contains(/\d ?[ap]\.?m\b|\b(?:noon|midnight)\b/.ignoresCase()) ? 24 : 12, other = Calendar.current.dateComponents([.hour, .minute], from: wanted)
+        return clock.hour! % half == other.hour! % half && clock.minute == other.minute
+    }
+
+    /// What you can call it, when there is more than one: a timer by its length, an alarm by its time.
+    static func ring(_ date: Date, _ length: Int?, now: Date = .now) -> String { length.map { Said.length($0) } ?? when(date, now: now) }
+
+    static func when(_ date: Date, isAllDay: Bool = false, now: Date = .now, calendar: Calendar = .current) -> String {
+        let time = isAllDay ? "" : " at \(date.formatted(date: .omitted, time: .shortened))"
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
         switch days {
-        case 0: return "today at \(time)"
-        case 1: return "tomorrow at \(time)"
-        case 2..<7: return "on \(date.formatted(.dateTime.weekday(.wide))) at \(time)"
-        default: return "on \(date.formatted(.dateTime.day().month(.wide))) at \(time)"
+        case 0: return "today\(time)"
+        case 1: return "tomorrow\(time)"
+        case 2..<7: return "on \(date.formatted(.dateTime.weekday(.wide)))\(time)"
+        default: return "on \(date.formatted(.dateTime.day().month(.wide)))\(time)"
         }
     }
 
@@ -284,11 +323,19 @@ enum Said {
         [(seconds / 3600, "hour"), (seconds % 3600 / 60, "minute"), (seconds % 60, "second")].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }.joined(separator: " and ")
     }
 
-    static func agenda(_ all: [(title: String, date: Date, isAllDay: Bool)], _ day: Order.Day) -> String {
+    /// `until`: it began before the first day you asked about.
+    typealias Seen = (title: String, date: Date, isAllDay: Bool, until: Date?)
+    static func seen(_ title: String, _ start: Date, _ end: Date, _ isAllDay: Bool, from first: Date, calendar: Calendar = .current) -> Seen {
+        guard start < first else { return (title, start, isAllDay, nil) }
+        let isWhole = isAllDay || end >= calendar.date(byAdding: .day, value: 1, to: first)!
+        return (title, first, isWhole, isWhole ? nil : end)
+    }
+
+    static func agenda(_ all: [Seen], _ day: Order.Day) -> String {
         let name = switch day { case .today: "today"; case .tomorrow: "tomorrow"; case .week: "this week" }
         guard !all.isEmpty else { return day == .today ? "Nothing more in your calendar today." : "Nothing in your calendar \(name)." }
         let parts = all.prefix(6).map { one in
-            let time = one.isAllDay ? "all day" : "at \(one.date.formatted(date: .omitted, time: .shortened))"
+            let time = one.isAllDay ? "all day" : one.until.map { "until \($0.formatted(date: .omitted, time: .shortened))" } ?? "at \(one.date.formatted(date: .omitted, time: .shortened))"
             return "\(one.title) \(day == .week ? "on \(one.date.formatted(.dateTime.weekday(.wide))) " : "")\(time)"
         }
         let list = parts.count == 1 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts.last!

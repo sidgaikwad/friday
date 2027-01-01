@@ -33,9 +33,11 @@ public enum WakeWord {
         }
         guard before.allSatisfy({ greetings.contains($0) || besideGreetings.contains($0) }), before.isEmpty || before.contains(where: greetings.contains) else { return nil }
         // "Hello, Friday works for me": here it is the day.
-        guard !day.contains(next) else { return nil }
+        let pauses = words[place].last.map { ",.!?:".contains($0) } == true
+        // "Hey Friday, is it raining?": after a greeting and with a pause, you ask it something.
+        let asks = !before.isEmpty && pauses && ["is", "was", "will", "would", "should", "the", "at", "for", "after", "before"].contains(next)
+        guard asks || !day.contains(next) else { return nil }
         if before.isEmpty, !next.isEmpty {
-            let pauses = words[place].last.map { ",.!?:".contains($0) } == true
             let asksYou = ["can", "could", "would", "will"].contains(next) && plain(place + 2) == "you"
             guard asksYou || (starters.contains(next) && (pauses || !unclear.contains(next))) else { return nil }
         }
@@ -96,7 +98,9 @@ public enum WakeWord {
 
     /// You changed your mind while Friday waits for an answer.
     public static func isNeverMind(_ heard: String) -> Bool {
-        ["never mind", "nevermind", "cancel", "stop", "forget it", "forget about it", "cancel that", "cancel it", "leave it"].contains(Words(heard).list.filter { !["friday", "please", "oh", "no", "just"].contains($0) }.joined(separator: " "))
+        // "Stop! Stop!" is one stop.
+        let words = Words(heard).list.filter { !["friday", "please", "oh", "no", "just"].contains($0) }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }
+        return ["never mind", "nevermind", "cancel", "stop", "forget it", "forget about it", "cancel that", "cancel it", "leave it", "stop it", "stop that", "stop now"].contains(words.joined(separator: " "))
     }
 
     /// What you answered when Friday asked for something. `nil` if you only called it, or only said that you will answer: the answer comes next.
@@ -111,9 +115,9 @@ public enum WakeWord {
 
     /// Only a clear yes or no, for answering a question out loud. Anything else is `nil`, and is asked again.
     public static func answer(in heard: String) -> Bool? {
-        let words = heard.lowercased().split { !$0.isLetter && $0 != "'" }.map(String.init)
-        guard !words.isEmpty, words.count <= 5 else { return nil }
+        let words = heard.lowercased().replacing("’", with: "'").split { !$0.isLetter && $0 != "'" }.map(String.init)
         let no: Set = ["no", "nope", "don't", "dont", "stop", "cancel", "wait", "not", "never", "nahi", "nako", "mat"]
+        guard !words.isEmpty, words.count <= 5 || words.allSatisfy(no.contains) else { return nil }
         if words.contains(where: no.contains) { return false }
         let yes: Set = ["yes", "yeah", "yep", "sure", "okay", "ok", "send", "haan", "ha", "ho", "please", "go", "ahead", "it", "do"]
         return ["yes", "yeah", "yep", "sure", "send", "haan", "ho", "okay", "ok"].contains(words[0]) && words.allSatisfy(yes.contains) ? true : nil

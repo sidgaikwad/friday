@@ -11,7 +11,7 @@ public enum FrontApp {
         let name = app.localizedName ?? "that app"
         guard app.processIdentifier != getpid(), id != "dev.friday.app" else { throw QuickTrouble("My own window is in front. Say it while the other app is") }
         guard !blocked.contains(id) else { throw QuickTrouble("You told me to leave \(name) alone") }
-        guard !InstalledApp.never.contains(id) else { throw QuickTrouble("I never touch \(name)") }
+        guard !InstalledApp.isNever(id) else { throw QuickTrouble("I never touch \(name)") }
         guard !key.needsBrowser || Site.browsers.values.contains(name) || isBrowser(id) else { throw QuickTrouble("That works in a browser, and \(name) is in front") }
         let (code, flags, times): (Int, CGEventFlags, Int) = switch key {
         case .scrollDown: (kVK_PageDown, [], 1)

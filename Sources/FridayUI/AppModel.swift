@@ -79,6 +79,8 @@ public struct Settings: Codable, Equatable, Sendable {
         func settings(_ all: [String: Any]) -> Settings? { (try? JSONSerialization.data(withJSONObject: all)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } }
         let readable = yours.filter { name, value in settings(usual.merging([name: value]) { $1 }) != nil }
         guard var settings = settings(usual.merging(readable) { $1 }) else { return Settings() }
+        // If it can't tell whether only your voice counts, it doesn't listen for its name at all.
+        if yours["onlyMyVoice"] != nil, readable["onlyMyVoice"] == nil { settings.heyFriday = false }
         // Nobody chose the old usual key, and it opens Raycast.
         if yours["ignoreBelow"] == nil, settings.talkKey == .oldTalk { settings.talkKey = .usualTalk }
         // Until 30 December 2026 there was only snow.

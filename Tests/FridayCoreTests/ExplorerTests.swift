@@ -178,3 +178,9 @@ func aBoxWithWordsStopsBeforeTheQuestion(value: String, typing: String) async {
     for name in ["Mark", "Chat with Mark", "Call Mark", "Mark Smith as admin"] { #expect(!privacy.mayShow(name), "\(name)") }
     for name in ["Mark as read", "Mark all as read", "Mark completed", "Mark task as done"] { #expect(privacy.mayShow(name), "\(name)") }
 }
+
+@Test func aPhoneNumberInPairsIsHidden() {
+    let privacy = Privacy(ownNames: [String](), said: "add milk")
+    for name in ["Call 98 20 33 44 11", "Phone 06 12 34 56 78", "Code 48 21 93"] { #expect(!privacy.mayShow(name), "\(name)") }
+    for name in ["Timer 2", "Page 2 of 10", "Alarm 07:30"] { #expect(privacy.mayShow(name), "\(name)") }
+}
