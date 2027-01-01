@@ -316,3 +316,11 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     ]
     for (said, order) in tests { #expect(read(said) == order, "\(said)") }
 }
+
+/// "18:30 in the evening" was 9 in the morning.
+@Test func aTimeOfDayAfterTwentyFourHours() {
+    let tests: [(String, Order)] = [
+        ("remind me tomorrow at 18:30 in the evening to pack", .remind("Pack", day(31, 18, 30))), ("remind me tomorrow at 15 in the afternoon to pack", .remind("Pack", day(31, 15))), ("wake me up at 22:15 at night", .alarm(day(30, 22, 15))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+}
