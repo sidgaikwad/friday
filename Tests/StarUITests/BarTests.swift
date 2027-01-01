@@ -193,3 +193,14 @@ import Testing
         #expect(!one.isRow && whole.height >= one.height + 15 && whole.width <= AskPlan.widest, "\(whole.height) is as high as one line: \(one.height)")
     }
 }
+
+import Foundation
+import SwiftUI
+import Testing
+
+@Test @MainActor func everyAnswerToPickIsInThePill() {
+    for ears in [Ask.Ears.off, .open] {
+        let ask = Ask("Which airport?", choices: ["Charles de Gaulle", "Frankfurt am Main", "Amsterdam Schiphol"], place: "Web", ears: ears), plan = AskPlan(ask)
+        #expect(AskPlan.controls(ask) + 2 * AskPlan.end <= plan.width && plan.width < BarView<EmptyView>.space.width, "\(ears): \(AskPlan.controls(ask)) in \(plan.width)")
+    }
+}

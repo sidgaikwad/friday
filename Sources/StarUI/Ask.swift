@@ -95,7 +95,8 @@ public struct Ask: Codable, Hashable, Sendable {
             starY = height / 2
             lift = (high - 16) / 2
         } else {
-            width = Self.start + textWidth + 16
+            // Three long answers need more room than the words.
+            width = max(Self.start + textWidth + 16, controls + 2 * Self.end)
             height = 13 + high + 9 + Self.button + Self.end
             starY = 21
             if title > textWidth {
