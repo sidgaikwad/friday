@@ -121,6 +121,7 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 - **The search** (`src/ask.js`) is Friday's pill. It compares words in the browser, without AI, and shows the short answers from `docs/answers.md` first.
 - **The picture for shared links,** `assets/share.jpg`, is the first screen at 1200 by 630 points, without the cards. Take it again when that screen changes.
 - Nothing is drawn while nothing moves.
+- While the next part comes up over the desk, the desk holds still, and only its darkness changes. Before, each small move of the mouse drew the whole desk anew under it. A card also grew away from the mouse, lost it and came back, about ten times a second: that was a flicker.
 - People who turn movement off get the same page. The windows and the iPhone are then simply there, without flying.
 - Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: 60 pictures a second while a task runs, while the iPhone travels, and while you scroll, also through the sideways part. In Safari, in the iPhone simulator, a task, the whole page and the docs ran without an error. How smooth it is there says little about a real iPhone. **Not tried:** Safari on the Mac, an older Mac, a real phone.
 
