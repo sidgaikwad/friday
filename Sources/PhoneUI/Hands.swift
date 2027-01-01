@@ -95,7 +95,7 @@ public final class Hands: PhoneHands {
         let start = day == .tomorrow ? calendar.date(byAdding: .day, value: 1, to: today)! : .now
         let end = calendar.date(byAdding: .day, value: day == .week ? 7 : day == .tomorrow ? 2 : 1, to: today)!
         let found = events.events(matching: events.predicateForEvents(withStart: start, end: end, calendars: nil)).sorted { $0.startDate < $1.startDate }
-        return Said.agenda(found.map { ($0.title ?? "Something", $0.startDate, $0.isAllDay) }, day)
+        return Said.agenda(found.map { Said.seen($0.title ?? "Something", $0.startDate, $0.endDate, $0.isAllDay, from: calendar.startOfDay(for: start)) }, day)
     }
 
     public func reminders() async throws -> String {
@@ -299,11 +299,19 @@ enum Said {
         [(seconds / 3600, "hour"), (seconds % 3600 / 60, "minute"), (seconds % 60, "second")].filter { $0.0 > 0 }.map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }.joined(separator: " and ")
     }
 
-    static func agenda(_ all: [(title: String, date: Date, isAllDay: Bool)], _ day: Order.Day) -> String {
+    /// `until`: it began before the first day you asked about.
+    typealias Seen = (title: String, date: Date, isAllDay: Bool, until: Date?)
+    static func seen(_ title: String, _ start: Date, _ end: Date, _ isAllDay: Bool, from first: Date, calendar: Calendar = .current) -> Seen {
+        guard start < first else { return (title, start, isAllDay, nil) }
+        let isWhole = isAllDay || end >= calendar.date(byAdding: .day, value: 1, to: first)!
+        return (title, first, isWhole, isWhole ? nil : end)
+    }
+
+    static func agenda(_ all: [Seen], _ day: Order.Day) -> String {
         let name = switch day { case .today: "today"; case .tomorrow: "tomorrow"; case .week: "this week" }
         guard !all.isEmpty else { return day == .today ? "Nothing more in your calendar today." : "Nothing in your calendar \(name)." }
         let parts = all.prefix(6).map { one in
-            let time = one.isAllDay ? "all day" : "at \(one.date.formatted(date: .omitted, time: .shortened))"
+            let time = one.isAllDay ? "all day" : one.until.map { "until \($0.formatted(date: .omitted, time: .shortened))" } ?? "at \(one.date.formatted(date: .omitted, time: .shortened))"
             return "\(one.title) \(day == .week ? "on \(one.date.formatted(.dateTime.weekday(.wide))) " : "")\(time)"
         }
         let list = parts.count == 1 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts.last!
