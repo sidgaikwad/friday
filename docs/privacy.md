@@ -10,6 +10,7 @@ Friday has no server and no account, and it reports nothing to us. Things go out
 | A repeat of a saved task | nobody | |
 | It is stuck on a button with no name, and Screen Recording is on | your brain | One picture of that window, with private things covered |
 | **You ask about your screen:** "what should I fill here?" | your brain | One picture of the window in front, **with everything you can see in it,** and the name of the app. Only password boxes and card numbers are covered |
+| You ask for something that is written on a website: "what's the cheapest train to Jaipur?" | that website, in your browser. Then your brain, **after your yes** | The address. Then one picture of that window, as above, for each page that is read. Your brain writes the address before any page is read, from your words and what you two said in the last 10 minutes |
 | Live line on, in an unknown app | OpenAI or Google | The same words and names as above. No picture |
 | **Live talk** on | OpenAI or Google | **Your voice,** what was said in the last 10 minutes, and how each task ended, with the names in it |
 | A voice from ElevenLabs or Hugging Face | ElevenLabs, or Hugging Face and fal.ai | What Friday says. Not your voice |
@@ -51,7 +52,7 @@ Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stay
 
 ## When it looks at your screen
 
-- **Only when you ask.** "Look at this page", "what does this error mean?" and the like. If you didn't plainly ask but it needs to see something, it asks first and says which app.
+- **Only when you ask.** "Look at this page", "what does this error mean?" and the like. If you didn't plainly ask but it needs to see something, it asks first and says which app. A page that Friday opened to answer your question is one of those.
 - **One window, one picture, one answer.** Not the whole screen, and not again by herself. The picture is never saved on your Mac.
 - **Never** a password manager, or an app you told it to leave alone in **Safety**.
 - **What is covered:** password boxes it can find, and numbers that look like a bank card. A password you made visible, a code or a private message is not covered. Close it first, or don't ask.
@@ -68,7 +69,7 @@ In `~/Library/Application Support/Friday`:
 |---|---|---|
 | Saved tasks | The steps, with blanks. In Notes and Calculator no name and no message is kept. In any other app, and for a request with several apps, your sentence can stay as you said it, **with names and messages in it** | **Learned** to delete, **Privacy** to turn off |
 | History | What you asked and how it went, **with the names in it** | **Privacy** |
-| What you told it to remember | Only what you said yourself, such as "remember that my sister is called Maya", at most 100 of them, in `facts.json`. Friday tells you again when you ask "what do you know about me?". In "message my sister I'm late" it puts "Maya" where you said "my sister", shows you "my sister = Maya", and your brain gets that sentence: **the one that is used, never the others and never the list.** If two fit, or a message would go out, you are asked first. What you say to have something remembered, told or forgotten goes to no AI and not into the history. Passwords, codes, card numbers and keys are refused, and so is what looks like one | **Privacy** to turn off; then none is used either. "Forget my sister" deletes one. "Forget everything" deletes all of them, after you press Delete |
+| What you told it to remember | Only what you said yourself, such as "remember that my sister is called Maya", at most 100 of them, in `facts.json`. Friday tells you again when you ask "what do you know about me?", or "what do you know about my sister?". In "message my sister I'm late" it puts "Maya" where you said "my sister", shows you "my sister = Maya", and your brain gets that sentence: **the one that is used, never the others and never the list.** If two fit, or a message would go out, you are asked first. What you say to have something remembered, told or forgotten goes to no AI and not into the history. Passwords, codes, card numbers and keys are refused, and so is what looks like one | **Privacy** to turn off; then none is used either. "Forget my sister" deletes one. "Forget everything" deletes all of them, after you press Delete |
 | The last request | What was last sent to your brain, **word for word**. The next one takes its place. Deleting the history leaves it | Delete `last-sent-to-ai.txt` |
 | What it cost | How much each brain was used, and when. None of your words | Delete `spending.json` and `plan-use.json` |
 | Voice models | What hears and speaks. The two usual ones, Parakeet Redux and Kokoro, are in `~/Library/Application Support/FluidAudio` and `~/.cache/fluidaudio` instead, where other programs can share them | **Voice** |
@@ -79,7 +80,7 @@ After a request that used one, the history and your next request keep your own w
 
 It is used only in a few kinds of sentence, and only right at their start: "message my sister...", "send happy birthday to my sister", "open my sister's chat", "order my usual coffee". Everywhere else your words stay as they are, and go to your brain like any others. None is used in live talk, for a request from your iPhone, or if Friday isn't sure that it was your voice. Nor if Friday itself, without your brain, would make a website, a search, a message to Claude Code or a look at your screen of the sentence.
 
-Three limits of "remember": a sentence that Friday doesn't read as one goes to your brain like any other. In live talk your voice goes to that company, so Friday keeps nothing you say there. And a voice from ElevenLabs or Hugging Face gets everything Friday says aloud, so also "your sister is Maya".
+Three limits of "remember": a sentence that Friday doesn't read as one goes to your brain like any other. If it is nearly one, such as "remember my sister", Friday keeps nothing, tells you what to say, and no AI hears it. Your brain knows that Friday can remember and with which words, but not what. In live talk your voice goes to that company, so Friday keeps nothing you say there. And a voice from ElevenLabs or Hugging Face gets everything Friday says aloud, so also "your sister is Maya".
 
 If you turn on "only my voice", a print of your voice is kept on the Mac too.
 

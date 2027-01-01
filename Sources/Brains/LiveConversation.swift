@@ -155,6 +155,7 @@ public final class LiveConversation {
             You can't see the screen and you can't press anything yourself. When the user wants something done on the Mac or in an app, or asks about something on their screen, call \(doIt.name) at once, even if something seems to be missing. Say at most "On it" before.
             Never say that something was done unless the result says so. If it says that it didn't work, say so plainly.
             For questions and small talk, just answer. If you don't know, say so. You have no news and no weather.
+            \(Facts.toldToTheAI) In this live talk nothing is kept, so tell them to type it in Friday's window.
             """
         if !before.isEmpty { text += "\n\nJust before this, you two said:\n" + before.map { "User: \($0.question)\nYou: \($0.answer)" }.joined(separator: "\n") }
         return text

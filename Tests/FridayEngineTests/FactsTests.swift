@@ -64,6 +64,22 @@ extension Engine {
     #expect(engine.files.isEmpty)
 }
 
+@Test func whatIsNearlyRightGetsHelpAndNoSmallTalk() async {
+    var engine = quiet()
+    defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+    #expect(await engine.says("remember that my chirp handle is quiet underscore otter") == "no: I kept nothing just now. Say: “remember that my chirp handle is called …”. To hear what I know, ask “what do you know about me?”")
+    #expect(await engine.says("Remember my Chirp handle quiet otter").contains("Say: “remember that my … is …”"))
+    #expect(await engine.says("What do you know about my chirp handle?").hasPrefix("You haven't told me that. Say: “remember that my chirp handle is called"))
+    #expect(engine.files.isEmpty)
+    // Said that way, it is kept, and told again.
+    _ = await engine.says("remember that my chirp handle is called quiet underscore otter")
+    #expect(await engine.says("What do you know about my Chirp handle?") == "Your chirp handle is quiet underscore otter.")
+    engine.memory = .closed("not you")
+    for said in ["What do you know about my chirp handle?", "remember my wife"] { #expect(await engine.says(said) == "no: not you") }
+    engine.memory = .off
+    #expect(await engine.says("remember my wife").hasPrefix("no: I kept nothing, because remembering is off"))
+}
+
 @Test func switchedOffNothingNewIsKept() async {
     var engine = quiet()
     defer { try? FileManager.default.removeItem(at: engine.store.folder) }
@@ -200,6 +216,16 @@ private func calm(_ answer: String? = nil, _ shown: Shown = Shown()) -> Engine.Y
     #expect(result.outcome == .unanswered("Who or what is your sister: Maya or Ana?") && result.keeps.words("Maya or Ana?", went: false)?.contains("Maya") == false)
     #expect(await brain.prompts.isEmpty)
     #expect(await engine.use("tell my sister hi", with: calm("Ana")).words == "tell Ana hi")
+}
+
+/// It knows that there is a memory and how you use it, and nothing of what is in it.
+@Test func theAIIsToldOfTheMemoryAndNothingOfIt() async throws {
+    let engine = try knowing(mine, Parrot("Hm."))
+    defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+    _ = await engine.perform("why is the sky blue", stop: StopSignal(), with: calm())
+    let sent = try String(contentsOf: engine.store.lastSent, encoding: .utf8)
+    #expect(sent.contains("remember that my ... is ...") && sent.contains("what do you know about me?") && sent.contains("never say that you remember"))
+    for (name, thing) in mine { #expect(!sent.contains(name) && !sent.contains(thing), "\(name)") }
 }
 
 /// Neither your words nor the real name may make a page, a search or a message to Claude Code of it.

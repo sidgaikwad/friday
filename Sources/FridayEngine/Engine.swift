@@ -24,7 +24,7 @@ public struct Engine: Sendable {
 
     public enum Outcome: Equatable, Sendable {
         case done(String, usedAI: Bool)
-        /// You asked a question, and this is the answer. Nothing on the Mac was touched.
+        /// You asked a question, and this is the answer.
         case answered(String, usedAI: Bool)
         /// Friday can't or won't.
         case cannot(String)
@@ -276,6 +276,14 @@ public struct Engine: Sendable {
                 guard memory == .on else { return .cannot("I kept nothing, because remembering is off. You can turn it on in Privacy") }
                 guard try store.remember(fact) else { return .cannot("I know \(Facts.most) things already, so I kept nothing. Tell me one to forget first") }
                 return .answered("I'll remember: \(Fact.yours(fact.name)) is \(fact.thing)", usedAI: false)
+            case .nearly(let name):
+                guard memory == .on else { return .cannot("I kept nothing, because remembering is off. You can turn it on in Privacy") }
+                let what = name.map { "“remember that \($0) is called …”" } ?? "“remember that my … is …”, such as “remember that my sister is called Maya”"
+                return .cannot("I kept nothing just now. Say: \(what). To hear what I know, ask “what do you know about me?”")
+            case .about(let name):
+                let all = try store.facts().named(name)
+                guard all.isEmpty else { return .answered(all.map { "\(Fact.yours($0.name).capitalizedStart) is \($0.thing)." }.joined(separator: " "), usedAI: false) }
+                return .answered("You haven't told me that. Say: “remember that \(name) is called …”. To hear everything I know, ask “what do you know about me?”", usedAI: false)
             case .list:
                 let all = try store.facts().list
                 guard !all.isEmpty else { return .answered("You haven't told me anything to remember", usedAI: false) }
@@ -328,9 +336,9 @@ public struct Engine: Sendable {
 
     func route(_ said: String, among installed: [InstalledApp], with you: You) async throws -> Way {
         let router = Router(brain: try await brain())
-        var exchanges: [Planner.Exchange] = []
+        var exchanges: [Planner.Exchange] = [], offered: String?
         while true {
-            let sent = router.request(said, exchanges: exchanges, before: before)
+            let sent = router.request(said, exchanges: exchanges, before: before, offered: offered)
             try store.save(Data(sent.description.utf8), store.lastSent)
             you.tell(.thinking)
             you.tell(.way(.once))
@@ -338,10 +346,15 @@ public struct Engine: Sendable {
             answered(router.brain.name, answer)
             try Task.checkCancellation()
             switch route {
+            // You asked for it already. Once, so that it always ends.
+            case .answer(let words) where offered == nil && Asked(said) != .no && Router.onlyOffers(words): offered = words
             case .answer(let words): return .end(.answered(words, usedAI: true))
             case .look: return .end(try await look(Planner.Wish(said, exchanges).words, asksFirst: true, with: you))
             case .site(let address):
                 guard let url = Site.address(address) else { return .end(.cannot("I don't know that website")) }
+                // A page alone is no answer.
+                let words = Planner.Wish(said, exchanges).words, read = Errand(site: address, for: words)
+                if read.jobs.count > 1 { return .several(read, words) }
                 return .end(.done(try await openSite(Site(url: url, name: url.host() ?? address), installed, blocked), usedAI: true))
             case .app(let name):
                 guard let app = Self.called(name, among: installed) else { return .end(.cannot("That needs \(name), and I can't find it on this Mac")) }
@@ -365,6 +378,7 @@ public struct Engine: Sendable {
     func perform(
         _ errand: Errand, for said: String, knownAs: String?, before: Errands? = nil, usedAI: Bool, among installed: [InstalledApp], stop: StopSignal, takeMouse: @escaping @Sendable () -> Void, with you: You
     ) async throws -> Outcome {
+        let errand = errand.reading(for: said)
         let yours = Mutex(said), lines = Mutex(errand.lines), saidNo = Mutex(false)
         var inside = you
         // The list knows how far everything is. The steps of one app don't.
@@ -431,13 +445,14 @@ public struct Engine: Sendable {
             case .cannot(let why): return .failed(why)
             }
         }
-        let (words, went) = Errand.ending(end)
+        let (words, went, found) = errand.ending(end, for: said)
         if Task.isCancelled || stop.why != nil { return .stopped(Self.stopped + words) }
         guard went else { return .stopped(words) }
-        if learns, let knownAs, end.allSatisfy({ $0.state == .done }), (try? store.learn(knownAs, errand, before: before ?? Errands())) == true {
+        // If the answer came from the wrong page, the same list would only bring it again.
+        if learns, let knownAs, !(found && errand.apps.isEmpty), end.allSatisfy({ $0.state == .done }), (try? store.learn(knownAs, errand, before: before ?? Errands())) == true {
             you.tell(.learned(knownAs))
         }
-        return .done(words, usedAI: usedAI)
+        return found ? .answered(words, usedAI: usedAI || errand.jobs.contains { $0.place == .look }) : .done(words, usedAI: usedAI)
     }
 
     // MARK: Looking at your screen

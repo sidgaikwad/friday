@@ -28,8 +28,23 @@ The AI writes the plan each time. Friday doesn't repeat these without it yet.
 | Say or type | What happens | Tried? |
 |---|---|---|
 | "why is the sky blue?" | An answer. No app opens | Yes, with the real AI |
+| "what's the cheapest train to Jaipur on 5 May?" | It opens the page, asks if it may look, and tells you what it found. If it isn't there, or you say no, it says so | Only in tests |
+| "open my profile and tell me my user name" | The same. In a list of several things, too, the end is the answer, and what didn't work is named | Only in tests |
 | "what should I fill here?" | With a form in front of you. It looks at that window once, and answers. It needs **Screen Recording** | Only in parts: each worked, but not from start to end |
 | "what does this error mean?" | The same, for whatever is on your screen | Only in parts: each worked, but not from start to end |
+
+## What it remembers about you
+
+Kept on your Mac, and never with AI. It works when you type it or say it with the key held, not in live talk.
+
+| Say or type | What happens | Tried? |
+|---|---|---|
+| "remember that my sister is called Maya" | It is kept. "Is called" works best, because small letters can't show a name | Only in tests |
+| "what do you know about my sister?" | It tells you. "What do you know about me?" tells everything, the newest five aloud | Only in tests |
+| "remember my sister" | Something is missing, so it keeps nothing and tells you which words to say | Only in tests |
+| "forget my sister" | It is gone | Only in tests |
+
+"Remember to call Mum" is a reminder, as before.
 
 ## Any other app
 

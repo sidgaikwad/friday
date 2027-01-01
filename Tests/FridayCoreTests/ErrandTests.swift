@@ -141,3 +141,66 @@ private let trip = """
     #expect(Router.read("site \"github.com\" \"The website GitHub\"") == .site("github.com"))
     #expect(Router.read("ask \"Which day?\"") == .need("Which day?"))
 }
+
+// MARK: The answer at the end
+
+/// How a list ends for these words. `come`: what comes of each job.
+private func end(_ said: String, _ list: String, _ come: [Errand.Came]) async throws -> (words: String, went: Bool, found: Bool) {
+    let errand = try #require(try Errand(reading: list))
+    return errand.ending(await errand.run { _ in } one: { number, _ in come[number - 1] }, for: said)
+}
+private let handle = "site \"chirp.example\" \"Your profile\"\nlook \"Which handle is on the profile?\"", asksForIt = "Open my profile and tell me my handle"
+
+@Test func aQuestionEndsWithItsAnswer() async throws {
+    #expect(try await end(asksForIt, handle, [.done("chirp.example is open"), .got("It is @quiet_otter.")]) == ("It is @quiet_otter.", true, true))
+    // The same list for something that is no question.
+    #expect(try await end("Open my profile", handle, [.done("open"), .got("It is @quiet_otter.")]) == ("All 2 steps are done", true, false))
+}
+
+@Test func onlyWhatNoLaterLineUsedIsTheAnswer() async throws {
+    let flights = "site \"a.example\" \"Flights\"\nlook \"Which is the cheapest?\"\nsite \"b.example\" \"Hotels\"\nlook \"Which hotel is near where flight {2} lands?\""
+    let come: [Errand.Came] = [.done("open"), .got("The 9:40"), .done("open"), .got("Hotel Lark is the nearest.")]
+    #expect(try await end("Which hotel is nearest to where the cheapest flight lands?", flights, come).words == "Hotel Lark is the nearest.")
+    // Two questions, two answers.
+    let both = flights.replacing(" {2}", with: "")
+    #expect(try await end("What is the cheapest flight, and what is the nearest hotel?", both, [.done("open"), .got("The 9:40."), .done("open"), .got("Hotel Lark.")]).words == "The 9:40. Hotel Lark.")
+    // It went into a note, and you still want to hear it.
+    let noted = "site \"a.example\" \"Flights\"\nlook \"Which is the cheapest?\"\napp \"Notes\" \"Make a note: {2}\""
+    #expect(try await end("Tell me the cheapest flight and note it", noted, [.done("open"), .got("The 9:40"), .done("Made a new note.")]) == ("The 9:40", true, true))
+}
+
+@Test func aSumIsAnAnswerToo() async throws {
+    let list = "app \"Calculator\" \"12 times 3\"\napp \"Reminders\" \"Add a reminder: Buy paint\""
+    #expect(try await end("What is 12 times 3? And remind me to buy paint", list, [.done("12 times 3 is 36."), .done("Added it.")]).words == "12 times 3 is 36.")
+}
+
+@Test func whatFailedIsNamedAfterTheAnswer() async throws {
+    let list = handle + "\napp \"Notes\" \"Make a note: {2}\""
+    let one = try await end("What is my handle? Note it", list, [.done("open"), .got("It is @quiet_otter"), .failed("I couldn't find the box")])
+    #expect(one == ("It is @quiet_otter. In Notes, make a note: It is @quiet_otter didn't work: I couldn't find the box.", false, true))
+    let two = try await end("What is my handle? Note it", list, [.done("open"), .got("It is @quiet_otter."), .left("You said no")])
+    #expect(two == ("It is @quiet_otter. I left out one: Make a note: It is @quiet_otter.", true, true))
+}
+
+@Test func withoutAnAnswerItSaysSo() async throws {
+    #expect(try await end(asksForIt, handle, [.done("chirp.example is open"), .left("You said no")]) == ("I didn't look, so I don't have the answer. chirp.example is open", false, false))
+    #expect(try await end(asksForIt, handle, [.done("chirp.example is open"), .failed("That window is gone")]) == ("I didn't find the answer: That window is gone. chirp.example is open", false, false))
+    let two = "app \"Clock\" \"Set a timer\"\napp \"Notes\" \"Make a note: x\""
+    #expect(try await end("Set a timer, make a note and tell me when the shop opens", two, [.done("ok"), .done("ok")]) == ("I didn't find the answer. All 2 steps are done", false, false))
+    // "Pick the best" asks for no answer by itself.
+    #expect(try await end("Pick the best playlist and set a timer", two, [.done("ok"), .done("ok")]) == ("All 2 steps are done", true, false))
+}
+
+@Test func aPageForAQuestionIsRead() throws {
+    #expect(Errand(site: "chirp.example/me", for: "What's my {2} handle?").jobs == [.init(.site("chirp.example/me"), "Open chirp.example"), .init(.look, "What's my 2 handle?")])
+    #expect(Errand(site: "chirp.example", for: "Open Chirp").jobs.count == 1)
+    let trip = try #require(try Errand(reading: "ask \"Which day?\"\nsite \"a.example\" \"Flights on {1}\"\nsite \"b.example\" \"Hotels\"\napp \"Notes\" \"Trip on {1}\"\napp \"Notes\" \"It says {4}\""))
+    let read = trip.reading(for: "Find the cheapest flight, and what hotels are there? Note it")
+    #expect(read.jobs.map(\.place) == [.ask, .site("a.example"), .look, .site("b.example"), .look, .app("Notes"), .app("Notes")])
+    #expect(read.jobs[2].words == "Flights on {1}, to answer: Find the cheapest flight, and what hotels are there? Note it" && read.jobs[5].words == "Trip on {1}" && read.jobs[6].words == "It says {6}")
+    // You choose from this page yourself, and here the AI looks already.
+    for (said, list) in [("What flights are there?", "site \"a.example\" \"Flights\"\nask \"Which one?\""), (asksForIt, handle), ("Open both", "site \"a.example\" \"A\"\nsite \"b.example\" \"B\"")] {
+        let errand = try #require(try Errand(reading: list))
+        #expect(errand.reading(for: said) == errand)
+    }
+}

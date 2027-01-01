@@ -103,3 +103,8 @@ private func server(_ turns: [[String]]) throws -> StandIn {
     let server = try StandIn { message, _ in message["type"] as? String == "session.update" ? [ready] : nil }
     await #expect(throws: BrainTrouble.self) { _ = try await talk(server) { _ in } }
 }
+
+@MainActor @Test func theLiveTalkNeverClaimsToRemember() {
+    let words = LiveConversation.instructions([])
+    #expect(words.contains("never say that you remember") && words.contains("In this live talk nothing is kept"))
+}
