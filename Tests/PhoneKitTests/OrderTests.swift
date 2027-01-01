@@ -95,6 +95,18 @@ private func read(_ said: String) -> Order { Order.read(said, now: now, calendar
     #expect(search.url.absoluteString.contains("cheap%20flights%20to%20Goa") && page.url.host() == "github.com")
 }
 
+/// "Tonight at 12" was noon, and "tonight at midnight" was the midnight before.
+@Test func afterMidnightIsStillTonight() {
+    let tests: [(String, Order)] = [
+        ("remind me tonight at midnight to pack", .remind("Pack", day(31, 0))), ("remind me tonight at 12 to pack", .remind("Pack", day(31, 0))), ("remind me tonight at 12:30 to pack", .remind("Pack", day(31, 0, 30))), ("remind me tonight at 1 to pack", .remind("Pack", day(31, 1))),
+        ("remind me tonight at 2 am to pack", .remind("Pack", day(31, 2))), ("remind me tomorrow night at 12 to pack", .remind("Pack", day(1, 0, month: 1, year: 2027))),
+        ("remind me tonight at 9 to pack", .remind("Pack", day(30, 21))), ("remind me this evening at 6 to pack", .remind("Pack", day(30, 18))), ("remind me at midnight to pack", .remind("Pack", day(31, 0))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+    // After midnight "tonight" is this same night.
+    #expect(Order.read("remind me tonight at 2 to pack", now: day(31, 0, 30), calendar: calendar) == .remind("Pack", day(31, 2)))
+}
+
 /// A question must never do something.
 @Test(arguments: ["Why is the sky blue?", "how do I set an alarm", "don't remind me", "should I call Mum", "what is a timer", "who was the first person on the moon", "what is the capital of Australia", "tell me a joke", "write a poem about rain", "call it a day", "what's the meaning of schedule", "book a table", "did I set a timer", "what's on my Mac", "how are you"])
 func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) }
