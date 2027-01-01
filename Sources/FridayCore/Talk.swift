@@ -91,8 +91,15 @@ public struct Router: Sendable {
         }
         do {
             if let errand = try Errand(reading: text) {
-                // One job in one app is an ordinary task.
-                if errand.jobs.count == 1, case .app(let name) = errand.jobs[0].place { return .app(name) }
+                // One job is an ordinary task, and its answer is the answer.
+                if errand.jobs.count == 1 {
+                    switch errand.jobs[0].place {
+                    case .app(let name): return .app(name)
+                    case .site(let address): return .site(address)
+                    case .look: return .look
+                    case .ask: return .need(errand.jobs[0].words)
+                    }
+                }
                 return .several(errand)
             }
         } catch { return .muddled("\(error)") }
