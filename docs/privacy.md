@@ -13,6 +13,7 @@ Friday has no server and no account, and it reports nothing to us. Things go out
 | Live line on, in an unknown app | OpenAI or Google | The same words and names as above. No picture |
 | **Live talk** on | OpenAI or Google | **Your voice,** what was said in the last 10 minutes, and how each task ended, with the names in it |
 | A voice from ElevenLabs or Hugging Face | ElevenLabs, or Hugging Face and fal.ai | What Friday says. Not your voice |
+| "Tell Claude Code to..." | Claude Code in the Claude app, so Anthropic | Your message, which may stay there as a session |
 | "Open YouTube", "search for..." | that website, in your browser | As if you had typed it |
 | Downloading a voice model | Hugging Face | A normal download |
 | Friday asks you something, and your iPhone is connected | your iPhone, over an encrypted line with no server in between | The question, **with the name and the message in it,** also for a task you started on the Mac. To stop it, turn off **iPhone > Take requests from my iPhone** |
@@ -25,6 +26,7 @@ What each company keeps, and for how long, is in its own terms.
 |---|---|---|
 | Reminders, events, timers, alarms | nobody else; Apple's own apps keep them | |
 | A question, with Apple's AI | nobody. It runs on the iPhone | |
+| A question about news, prices or scores, such as "who won yesterday", with Apple's AI or your own key. And "search for..." | Google, in your browser. No AI here can look it up | Your words, as if you had typed them there |
 | A question or photo, with your own key | that company | Your words, the date, what you two said just before, and the photo |
 | A question, when the Claude app answers | Apple's Shortcuts on the iPhone, then that app, so Anthropic | Your words, the date and what you two said just before. Of a photo, only its words. That app may keep it as a chat |
 | "On my Mac..." or "Your Mac" answers | your Mac, over an encrypted line with no server in between | Your words, or the photo. From there, the first table counts |
@@ -64,9 +66,11 @@ In `~/Library/Application Support/Friday`:
 
 | | What is in it | Turn it off or delete it |
 |---|---|---|
-| Saved tasks | The steps, with blanks. No names and no messages | **Learned** to delete, **Privacy** to turn off |
+| Saved tasks | The steps, with blanks. In Notes and Calculator no name and no message is kept. In any other app, and for a request with several apps, your sentence can stay as you said it, **with names and messages in it** | **Learned** to delete, **Privacy** to turn off |
 | History | What you asked and how it went, **with the names in it** | **Privacy** |
-| Voice models | What hears and speaks | **Voice** |
+| The last request | What was last sent to your brain, **word for word**. The next one takes its place. Deleting the history leaves it | Delete `last-sent-to-ai.txt` |
+| What it cost | How much each brain was used, and when. None of your words | Delete `spending.json` and `plan-use.json` |
+| Voice models | What hears and speaks. The two usual ones, Parakeet Redux and Kokoro, are in `~/Library/Application Support/FluidAudio` and `~/.cache/fluidaudio` instead, where other programs can share them | **Voice** |
 
 If you turn on "only my voice", a print of your voice is kept on the Mac too.
 

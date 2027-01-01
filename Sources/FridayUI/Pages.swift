@@ -22,7 +22,7 @@ struct LearnedPage: View {
                         }
                     }
                 }
-                Text("A gap like ___ or ‹who› is filled with your new words. Names and messages are never kept here.").font(.note).foregroundStyle(theme.faint).padding(.leading, 4)
+                Text("A gap like ___ or ‹who› is filled with your new words. The rest stays as you said it, and can have names and messages in it.").font(.note).foregroundStyle(theme.faint).padding(.leading, 4)
                 Button("Forget everything") { sure = true }.buttonStyle(SoftButton(tone: theme.bad))
                     .confirmationDialog("Forget everything Friday has learned?", isPresented: $sure) {
                         Button("Forget everything", role: .destructive, action: model.act.forgetAll)
@@ -822,7 +822,7 @@ struct PrivacyPage: View {
                 }
             }
             Part("What Friday remembers") {
-                SwitchRow("Learn what worked", "So it can be repeated without AI. Names and messages are left out.", isOn: $model.settings.learns)
+                SwitchRow("Learn what worked", "So it can be repeated without AI. Names and messages you said can stay in it.", isOn: $model.settings.learns)
                 SwitchRow("Keep a history", "What you asked for and how it went.", isOn: $model.settings.keepsHistory)
             }
         }

@@ -24,9 +24,11 @@ It should print `Friday-macOS.dmg: OK`.
 
 Friday walks you through this:
 
-1. **Accessibility.** This lets it read an app's buttons and press them. It can't work without it.
+1. **Accessibility.** This lets it read an app's buttons and press them. It can't work without it. The microphone is there too, if you want to talk.
 2. **Hearing and speaking,** if you want to talk to it. About 1 GB to download, and then it runs on your Mac.
-3. **A brain.** Paste your own key for Claude, OpenAI, Google Gemini or OpenRouter. See [Brain and keys](keys.md).
+3. **A brain.** Here you only pick one of the three it shows. There is no box for a key.
+
+After that, open **Brain and keys** and click **Add key**. Paste your own key for Claude, OpenAI, Google Gemini or OpenRouter there, and click **Save and test**. See [Brain and keys](keys.md).
 
 Without a brain, Friday still does the small things and what it has already learned.
 
@@ -42,7 +44,7 @@ Without a brain, Friday still does the small things and what it has already lear
 | "how is my Mac doing" | Memory, processor, battery and disk |
 | "whatsapp myself: buy milk" | It types the message, then asks before it sends |
 
-Then say one of them again with other words in it, such as "make a note: call the bank". If it was saved, **Activity** shows "no AI" next to it.
+Then say the one for Reminders again with other words in it: "in Reminders, add call the bank". If it was saved, **Activity** shows "no AI" next to it.
 
 More of them, for the Mac and the iPhone: [What you can say](say.md).
 
@@ -57,7 +59,7 @@ More of them, for the Mac and the iPhone: [What you can say](say.md).
 | Esc twice | Stops it, always |
 | A click in another app | Ends listening and speaking. A task goes on |
 
-After an answer you can go on for 10 seconds without saying its name.
+With "Hey Friday" on, you can go on for 10 seconds after a spoken answer without saying its name. It works after something you said, not after something you typed, and not with **Speak answers** on **Never**.
 
 **When something is missing, it asks you.** "Plan a trip to France" gets "Where are you flying from?", out loud. The pill shows the question, and "I'm listening" when it is your turn. Just say the answer: there is nothing to press, and Friday's window stays closed. If it hears nothing it asks once more, and then leaves it. "Never mind" ends it. Later you can still say "Hey Friday, from Mumbai".
 
@@ -93,4 +95,4 @@ Pick these in **Voice**. All of them run on your Mac.
 
 ## Removing it
 
-Quit Friday and move it to the Trash. What it saved is in `~/Library/Application Support/Friday`: your history, saved tasks and voice models. Remove your keys in **Brain and keys** first, because they are in the Mac's Keychain.
+Quit Friday and move it to the Trash. What it saved is in `~/Library/Application Support/Friday`: your history, saved tasks, the last request to your brain and some voice models. The two usual voice models, about 1 GB, are in `~/Library/Application Support/FluidAudio` and `~/.cache/fluidaudio`, where other programs can share them. Remove your keys in **Brain and keys** first, because they are in the Mac's Keychain.

@@ -37,7 +37,7 @@ You say what you want. An AI writes the whole plan once, plain code on your Mac 
 ## Quickstart
 
 1. **Install.** Download `Friday-macOS.dmg` from the [releases page](https://github.com/sidgaikwad/friday/releases) and drag Friday to Applications. The Mac blocks it the first time, because Apple hasn't checked it: open **System Settings > Privacy & Security** and click **Open Anyway**.
-2. **Set it up.** Friday asks for one permission (Accessibility), offers to download its voice (about 1 GB), and takes your own API key.
+2. **Set it up.** Friday asks for Accessibility, and for the microphone if you want to talk, and offers to download its voice (about 1 GB). Then open **Brain and keys** and add your own API key: the first steps don't ask for it.
 3. **Try it.** Hold the right ⌘ key and talk, or type in the window: *"make a note: buy milk"*. Press **Esc twice** to stop it at any moment.
 
 > **If you build Friday yourself, a plan you already pay for can be the brain,** instead of an API key: Claude, through the Claude Code on your Mac or the Claude app on your iPhone, and ChatGPT, through the ChatGPT app on your Mac. Friday has no login of its own and never sees your password. What your plan may be used for is in that company's terms. The download takes a key.
@@ -87,7 +87,7 @@ Assistants like Skydive and Freefall are built around a loop: look at the screen
 
 A bigger AI model is something anybody can buy. Friday's own part is what happens around it:
 
-1. **It learns.** *"Tell Maya I'll be late"* becomes *"tell ‹who› ‹what›"*, so the next one works for Ben too, with no AI, no wait and no cost.
+1. **It learns.** *"Tell Maya I'll be late"* becomes *"tell ‹who› ‹what›"*, so the next one works for Ben too, with no AI, no wait and no cost. That is from the practice window: Notes, Calculator and WhatsApp still ask the AI each time.
 2. **It knows what it did.** Every step comes with its proof, such as *the open chat is Maya's*. "Done" has to be shown, not claimed.
 3. **It knows what it doesn't know.** Two chats called Alex? It stops and says so. It never picks one.
 4. **It repairs itself.** If a button got a new name, the saved steps stop, the AI is asked once, and the new plan takes the old one's place.
@@ -167,7 +167,7 @@ All numbers, how they were measured and what they don't prove: [Tested](docs/tes
 
 ## Safety
 
-- **Asks before it sends, deletes, pays or signs in.** This can't be turned off. It knows those buttons by their words, in 12 languages, so stay close when money is involved.
+- **Asks before it sends, deletes, pays or signs in.** This can't be turned off, except for messages to Claude Code. It knows those buttons by their words, in 12 languages, so stay close when money is involved.
 - **Esc twice stops it.** So does moving the mouse.
 - **Never touches** terminals, code editors, password managers or System Settings. You can add more apps.
 - **Never types a password,** and never answers the Mac's own permission questions.
@@ -203,7 +203,7 @@ More in [Safety](docs/safety.md) and [What leaves your Mac](docs/privacy.md).
 ./release           # make dist/Friday-macOS.dmg
 ```
 
-All Swift, one program, about 15,600 lines. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
+All Swift: the Mac app, the iPhone app and the tools to try them. See [Contributing](CONTRIBUTING.md) and [Security](SECURITY.md).
 
 ## What comes next
 
