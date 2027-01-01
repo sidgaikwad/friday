@@ -59,6 +59,7 @@ public struct Store: Sendable {
         case "history.json": "your history"
         case "settings.json": "your settings"
         case "spending.json", "plan-use.json": "what your brains used"
+        case "facts.json": "what you told me to remember"
         default: "what I learned"
         }
     }
@@ -77,6 +78,14 @@ public struct Store: Sendable {
 
     public func errands() throws -> Errands { try read(Errands.self, "errands.json") ?? Errands() }
     public func save(_ errands: Errands) throws { try write(errands, "errands.json") }
+
+    /// What you told Friday about you.
+    public func facts() throws -> Facts { try read(Facts.self, "facts.json") ?? Facts() }
+    /// False if there are 100 already.
+    func remember(_ fact: Fact) throws -> Bool { try change(Facts(), "facts.json") { $0.remember(fact) } }
+    func forget(_ fact: Fact) throws { try change(Facts(), "facts.json") { _ = $0.forget(fact) } }
+    /// With what was moved aside.
+    func forgetFacts() throws { try forget(["facts.json"]) }
 
     public func history() -> [Entry] { ((try? read([Entry].self, "history.json")) ?? nil) ?? [] }
     public func save(_ history: [Entry]) throws { try write(history, "history.json") }
