@@ -139,6 +139,6 @@ private struct Seeing: Brain {
 
 @Test func markIsAPersonUnlessSomethingIsMarked() {
     let privacy = Privacy(ownNames: [String](), said: "add milk")
-    for name in ["Mark", "Chat with Mark", "Call Mark"] { #expect(!privacy.mayShow(name), "\(name)") }
-    for name in ["Mark as read", "Mark all as read", "Mark completed"] { #expect(privacy.mayShow(name), "\(name)") }
+    for name in ["Mark", "Chat with Mark", "Call Mark", "Mark Smith as admin"] { #expect(!privacy.mayShow(name), "\(name)") }
+    for name in ["Mark as read", "Mark all as read", "Mark completed", "Mark task as done"] { #expect(privacy.mayShow(name), "\(name)") }
 }
