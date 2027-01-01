@@ -141,7 +141,7 @@ Measured compressed, in Chrome. On a slow phone line (1.6 megabits, 150 thousand
 
 ## Putting it online
 
-Not done yet. It is only files: no server, no database, no keys. Any host for plain files can serve it.
+**It is online since 1 January 2027, at [friday.siddz.xyz](https://friday.siddz.xyz/).** Vercel builds it again by itself when something new comes to `main`. It is only files: no server, no database, no keys. Any host for plain files could serve it.
 
 `sh tools/public.sh https://the.address` puts exactly what goes online into `site/new/out/`: 198 files, 5.7 MB, without sources and tools. It writes the address into the pages, because a shared link needs the full address of its picture, and makes `sitemap.xml` and `robots.txt`. That folder was tried on a small web server, in Chrome and in iPhone Safari: nothing was missing.
 
