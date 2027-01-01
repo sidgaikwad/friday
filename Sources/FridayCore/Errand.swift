@@ -74,6 +74,28 @@ extension Errand {
     }
 }
 
+// MARK: A page that is opened for a question is read
+
+extension Errand {
+    /// One page, and what you want to know from it.
+    public init(site address: String, for said: String) { self = Errand([.init(.site(address), "Open \(Site.address(address)?.host() ?? address)")]).reading(for: said) }
+
+    /// The same list, with a look at each page, if you wanted to know something and nothing in it finds that out.
+    /// A page before a question to you is left alone: there you look yourself. Each look still asks you first.
+    public func reading(for said: String) -> Errand {
+        guard Asked(said) != .no, !jobs.contains(where: \.finds) else { return self }
+        let wish = Self.carried(said)
+        var new: [Job] = [], moved: [Int: Int] = [:]
+        for (place, job) in jobs.enumerated() {
+            new.append(Job(job.place, job.words.replacing(/\{(\d{1,2})\}/) { "{\(moved[Int($0.output.1) ?? 0] ?? 0)}" }))
+            moved[place + 1] = new.count
+            guard case .site = job.place, place + 1 == jobs.count || jobs[place + 1].place != .ask else { continue }
+            new.append(Job(.look, jobs.count == 1 ? wish : "\(new[new.count - 1].words), to answer: \(wish)"))
+        }
+        return Errand(new)
+    }
+}
+
 // MARK: Whether it may be one
 
 extension Errand {

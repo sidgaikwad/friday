@@ -190,3 +190,17 @@ private let handle = "site \"chirp.example\" \"Your profile\"\nlook \"Which hand
     // "Pick the best" asks for no answer by itself.
     #expect(try await end("Pick the best playlist and set a timer", two, [.done("ok"), .done("ok")]) == ("All 2 steps are done", true, false))
 }
+
+@Test func aPageForAQuestionIsRead() throws {
+    #expect(Errand(site: "chirp.example/me", for: "What's my {2} handle?").jobs == [.init(.site("chirp.example/me"), "Open chirp.example"), .init(.look, "What's my 2 handle?")])
+    #expect(Errand(site: "chirp.example", for: "Open Chirp").jobs.count == 1)
+    let trip = try #require(try Errand(reading: "ask \"Which day?\"\nsite \"a.example\" \"Flights on {1}\"\nsite \"b.example\" \"Hotels\"\napp \"Notes\" \"Trip on {1}\"\napp \"Notes\" \"It says {4}\""))
+    let read = trip.reading(for: "Find the cheapest flight, and what hotels are there? Note it")
+    #expect(read.jobs.map(\.place) == [.ask, .site("a.example"), .look, .site("b.example"), .look, .app("Notes"), .app("Notes")])
+    #expect(read.jobs[2].words == "Flights on {1}, to answer: Find the cheapest flight, and what hotels are there? Note it" && read.jobs[5].words == "Trip on {1}" && read.jobs[6].words == "It says {6}")
+    // You choose from this page yourself, and here the AI looks already.
+    for (said, list) in [("What flights are there?", "site \"a.example\" \"Flights\"\nask \"Which one?\""), (asksForIt, handle), ("Open both", "site \"a.example\" \"A\"\nsite \"b.example\" \"B\"")] {
+        let errand = try #require(try Errand(reading: list))
+        #expect(errand.reading(for: said) == errand)
+    }
+}

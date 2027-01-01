@@ -342,6 +342,9 @@ public struct Engine: Sendable {
             case .look: return .end(try await look(Planner.Wish(said, exchanges).words, asksFirst: true, with: you))
             case .site(let address):
                 guard let url = Site.address(address) else { return .end(.cannot("I don't know that website")) }
+                // A page alone is no answer.
+                let words = Planner.Wish(said, exchanges).words, read = Errand(site: address, for: words)
+                if read.jobs.count > 1 { return .several(read, words) }
                 return .end(.done(try await openSite(Site(url: url, name: url.host() ?? address), installed, blocked), usedAI: true))
             case .app(let name):
                 guard let app = Self.called(name, among: installed) else { return .end(.cannot("That needs \(name), and I can't find it on this Mac")) }
@@ -365,6 +368,7 @@ public struct Engine: Sendable {
     func perform(
         _ errand: Errand, for said: String, knownAs: String?, before: Errands? = nil, usedAI: Bool, among installed: [InstalledApp], stop: StopSignal, takeMouse: @escaping @Sendable () -> Void, with you: You
     ) async throws -> Outcome {
+        let errand = errand.reading(for: said)
         let yours = Mutex(said), lines = Mutex(errand.lines), saidNo = Mutex(false)
         var inside = you
         // The list knows how far everything is. The steps of one app don't.

@@ -340,3 +340,61 @@ private final class Seen: @unchecked Sendable {
     }
     for (said, app) in [("tell me when my meeting is", "Calendar"), ("remind me to tell Maya about the meeting", "Reminders"), ("let me know when my meeting is", "Calendar")] { #expect(Engine.app(for: said, among: apps)?.name == app, "\(said)") }
 }
+
+// MARK: The answer comes back
+
+/// Its router answers in order, and it says `sees` for every picture.
+private actor Reader: Brain {
+    nonisolated let name = "Reader"
+    private var routes: [String]
+    private let sees: String
+    private(set) var prompts: [String] = [], looks: [String] = []
+    init(_ routes: [String], sees: String) { (self.routes, self.sees) = (routes, sees) }
+    func answer(system: String, prompt: String) async throws -> BrainAnswer {
+        prompts.append(prompt)
+        return BrainAnswer(text: routes.count > 1 ? routes.removeFirst() : routes[0])
+    }
+    func answer(system: String, prompt: String, picture: Data) async throws -> BrainAnswer {
+        looks.append(prompt)
+        return BrainAnswer(text: sees)
+    }
+}
+
+/// Says it to the whole engine. Nothing opens, and no picture is taken.
+private func say(_ said: String, _ routes: [String], sees: String = "The handle is @quiet_otter.", before: [Planner.Exchange] = [], yes: Bool = true, store: Store = room()) async -> (outcome: Engine.Outcome, brain: Reader, asked: [String], opened: [String]) {
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let brain = Reader(routes, sees: sees), asked = Asked(), opened = Mutex<[String]>([])
+    var engine = looking(brain, store)
+    (engine.pageLoads, engine.mouseStops, engine.before, engine.memory) = (.zero, false, before, .on)
+    engine.openSite = { site, _, _ in opened.withLock { $0.append(site.url.absoluteString) }; return "\(site.name) is open" }
+    engine.oneApp = { _, app, _, _ in .done("Done in \(app.name)", usedAI: true) }
+    let result = await engine.perform(said, stop: StopSignal(), with: .init(tell: { _ in }, agree: { await asked.add($0); return yes }, answer: { _ in nil }))
+    return (result.outcome, brain, await asked.all.map(\.short), opened.withLock { $0 })
+}
+
+@Test func aPageOpenedForAQuestionIsReadAfterYourYes() async {
+    let said = "Open a train website and tell me the cheapest train from Delhi to Jaipur on 5 May", route = "site \"google.com/search?q=trains+Delhi+Jaipur+5+May\""
+    let one = await say(said, [route], sees: "The cheapest is the 6:10, for 310 rupees.")
+    #expect(one.outcome == .answered("The cheapest is the 6:10, for 310 rupees.", usedAI: true))
+    #expect(one.asked == ["Look at Google Chrome?"] && one.opened == ["https://google.com/search?q=trains+Delhi+Jaipur+5+May"])
+    let looks = await one.brain.looks
+    #expect(looks.count == 1 && looks[0].contains(said))
+    let no = await say(said, [route], yes: false)
+    #expect(no.outcome == .stopped("I didn't look, so I don't have the answer. google.com is open"))
+    #expect(await no.brain.looks.isEmpty)
+    // No question, no look.
+    let open = await say("show me cheap trains to Jaipur", [route])
+    #expect(open.outcome == .done("google.com is open", usedAI: true) && open.asked.isEmpty)
+}
+
+/// The page may have been the wrong one, and then the same list would only bring it again.
+@Test func aListThatOnlyFindsSomethingOutIsNotLearned() async throws {
+    let store = room()
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let brain = Reader(["site \"chirp.example\""], sees: "This is a page to sign in. I can't see a handle.")
+    var engine = looking(brain, store)
+    (engine.pageLoads, engine.mouseStops) = (.zero, false)
+    engine.openSite = { _, _, _ in "open" }
+    _ = await engine.perform("what is my chirp handle", stop: StopSignal(), with: .init(tell: { _ in }, agree: { _ in true }, answer: { _ in nil }))
+    #expect(try store.errands().list.isEmpty)
+}
