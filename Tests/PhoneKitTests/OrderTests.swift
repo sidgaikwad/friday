@@ -101,8 +101,13 @@ private func read(_ said: String) -> Order { Order.read(said, now: now, calendar
         ("wake me up on Monday at 7", day(4, 7, month: 1, year: 2027)), ("wake me up at 7 on Monday", day(4, 7, month: 1, year: 2027)), ("set an alarm for Saturday at 6:30", day(2, 6, 30, month: 1, year: 2027)),
         ("wake me up at 6 the day after tomorrow", day(1, 6, month: 1, year: 2027)), ("wake me up at 6 on 5 January", day(5, 6, month: 1, year: 2027)), ("wake me up in 3 days at 7", day(2, 7, month: 1, year: 2027)),
         ("wake me up in the morning at 7", day(31, 7)), ("wake me up tomorrow morning at 7", day(31, 7)), ("wake me up today at 11", day(30, 11)),
+        ("set an alarm at 11 in the morning", day(30, 11)), ("wake me up this morning at 11", day(30, 11)), ("wake me up on Monday morning at 7", day(4, 7, month: 1, year: 2027)), ("wake me up on Wednesday at 7", day(6, 7, month: 1, year: 2027)),
     ]
     for (said, date) in tests { #expect(read(said) == .alarm(date), "\(said)") }
+    // Monday, 1 in the morning: that Monday has only begun.
+    for (said, date) in [("wake me up on Monday at 7", day(4, 7, month: 1, year: 2027)), ("wake me up next Monday at 7", day(11, 7, month: 1, year: 2027)), ("wake me up on Tuesday at 7", day(5, 7, month: 1, year: 2027))] {
+        #expect(Order.read(said, now: day(4, 1, month: 1, year: 2027), calendar: calendar) == .alarm(date), "\(said)")
+    }
 }
 
 /// A question must never do something.
