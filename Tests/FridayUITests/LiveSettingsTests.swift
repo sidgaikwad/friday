@@ -31,3 +31,10 @@ import Testing
     (settings.mouth, settings.voice) = (.ru, "savannah")
     #expect(Settings.read(try JSONEncoder().encode(settings)) == settings)
 }
+
+@Test func oneDamagedChoiceDoesNotTakeTheOthersWithIt() {
+    let file = #"{"palette":"gone","answerSeconds":"soon","talkKey":{"key":"?"},"mouseStops":false,"blockedApps":{"com.example.bank":"Bank"},"voice":"bf_emma"}"#
+    let read = Settings.read(Data(file.utf8)), usual = Settings()
+    #expect(read.blockedApps == ["com.example.bank": "Bank"] && !read.mouseStops && read.voice == "bf_emma")
+    #expect(read.palette == usual.palette && read.answerSeconds == usual.answerSeconds && read.talkKey == usual.talkKey)
+}
