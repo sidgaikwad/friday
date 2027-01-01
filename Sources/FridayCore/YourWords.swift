@@ -55,6 +55,7 @@ enum SendingWords {
     ]
     private static let notSend = [
         "draft", "don t send", "dont send", "do not send", "not send", "without sending", "never send", "don t text", "dont text",
+        "do not text", "hit send", "press send", "tap send", "click send", "pressing send", "hitting send", "press the send", "hit the send", "tap the send", "click the send",
         "mat bhejo", "mat bhejna", "pathavu nako", "मत भेजो", "पाठवू नको",
     ]
 
