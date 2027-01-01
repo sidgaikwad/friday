@@ -66,7 +66,7 @@ public struct YesAloud {
     private func next(for seconds: Double) async -> Spoken? {
         let end = Date.now.addingTimeInterval(seconds)
         while !Task.isCancelled, end > .now {
-            if let heard = await listen(end.timeIntervalSinceNow) { return Task.isCancelled ? nil : heard }
+            if let heard = await listen(end.timeIntervalSinceNow), !heard.words.isEmpty { return Task.isCancelled ? nil : heard }
             // Without a microphone it comes back at once.
             try? await Task.sleep(for: .seconds(min(0.3, max(0, end.timeIntervalSinceNow))))
         }

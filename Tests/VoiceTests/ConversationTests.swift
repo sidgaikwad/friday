@@ -1,4 +1,5 @@
 import FridayCore
+import Foundation
 import Testing
 
 @testable import Voice
@@ -79,6 +80,8 @@ private struct Hears: Ears {
 
 @Test @MainActor func aWaitThatTheKeyEndsIsNotSilence() async {
     #expect(await sends(moment: 5) { $0.stopListening() } == nil)
+    // The Mac was busy, so the key comes through only when the moment is over.
+    #expect(await sends { talk in usleep(1_000_000); talk.stopListening() } == nil)
 }
 
 /// The detector notices a word only after it began, here when the moment is just over.
