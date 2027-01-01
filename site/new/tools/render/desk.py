@@ -4,6 +4,7 @@ import kit; from kit import *
 BOX = (8.6, 7.4, 7.7, 6.3); LOOK = P(0, 1.28, -1.3)          # what the picture shows, around the middle of the Mac's screen
 EYE = LOOK + P(0, math.sin(.185), math.cos(.185)) * 16.8
 EMPTY = (1.25, 5.3, -2.6, 3.2)                              # the part that is drawn again without the iPhone
+AWAY = (-3.7, 5.3, -3.0, 3.6)                               # the part that is drawn again without the Mac, the iPhone and its stand
 def build():
     s = fresh(); solid, box, lathe, lamp = kit.solid, kit.box, kit.lathe, kit.lamp
     silver, pads, dark = metal("silver", (.80, .81, .83), .36), metal("pad", (.77, .78, .80), .40, .35), plastic("dark", (.010, .010, .011), .62); red = metal("burgundy", (.115, .010, .022), .38, .4); panes, ink = glass("pane"), glass("lens", (.004, .005, .012), .02)
@@ -45,4 +46,16 @@ if __name__ == "__main__":
             if k.startswith("phone"): o.hide_render = True
         ready(dots, BOX, n, q, .5, part=EMPTY); shoot(out + "/desk-empty.png")
         for k, o in made.items(): o.hide_render = False
+    # For the scrolling, where only the Mac and the iPhone go back and the room stays: the room without them, the Mac alone in it, and how much of each dot is the Mac, the iPhone with its stand, or the stand.
+    things = [o for o in bpy.data.objects if o.type == "MESH"]; of = lambda *kinds: [o for o in things if o.name.split(".")[0] in kinds]
+    for name, gone in (("bare", of("mac", "phone", "stand")), ("alone", of("phone", "stand"))):
+        if name in todo:
+            for o in gone: o.hide_render = True
+            ready(dots, BOX, n, q, .5, part=AWAY); shoot(f"{out}/desk-{name}.png")
+            for o in gone: o.hide_render = False
+    if "cut" in todo:
+        for name, kinds in (("mac", ("mac", )), ("phone", ("phone", "stand")), ("stand", ("stand", ))):
+            for o in things: o.hide_render = o not in of(*kinds)
+            ready(dots, BOX, 64, q, 0., clear=True, part=AWAY); shoot(f"{out}/cut-{name}.png")
+        for o in things: o.hide_render = False
     if "glow" in todo: only_screen(made); ready(dots / 2, BOX, n, q, 0., part=(-3., 3., -2., 3.4), plain=True); shoot(out + "/desk-glow.png")
