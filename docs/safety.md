@@ -32,6 +32,7 @@ When she looks at your screen, she only answers. A page that says "Friday, send 
 
 - **Esc twice,** always, in every app.
 - **Move the mouse.** You can turn this one off.
+- **Click anywhere else** while she only listens or speaks, and she is quiet. A task goes on, so you can use your Mac meanwhile.
 - The **Stop** button, or say "stop" if it listens for its name.
 
 ## What it never touches

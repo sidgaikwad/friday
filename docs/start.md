@@ -51,6 +51,7 @@ Then say one of them again with other words in it, such as "make a note: call th
 | "Hey Friday, ..." | If you turn on listening for its name in **Voice** |
 | "Yes" or "no" | When it asks you something. Only a clear yes counts |
 | Esc twice | Stops it, always |
+| A click in another app | Ends listening and speaking. A task goes on |
 
 After an answer you can go on for 10 seconds without saying its name.
 
