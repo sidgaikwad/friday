@@ -804,7 +804,7 @@ struct PrivacyPage: View {
         Scroller(name: "Privacy") {
             Card(padding: 20) {
                 VStack(alignment: .leading, spacing: 16) {
-                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words, and the date"] + (model.settings.remembers ? ["Of what you told Friday to remember, only what your sentence uses"] : []) + ["Names of an app's own buttons and boxes", "What you two said in the last 10 minutes"] + (model.permissions[.screen] == true ? ["When you ask about your screen: one picture of the window in front, with everything in it. Passwords and card numbers are covered", "One picture of a window when it is stuck, with private things covered"] : []))
+                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words, and the date"] + (model.settings.remembers ? ["Of what you told Friday to remember, only what your sentence uses"] : []) + ["Names of an app's own buttons and boxes", "What you two said in the last 10 minutes"] + (model.permissions[.screen] == true ? ["When you ask about your screen, or for something on a website and you say yes: one picture of the window in front, with everything in it. Passwords and card numbers are covered", "One picture of a window when it is stuck, with private things covered"] : []))
                     if let live = model.live {
                         Hairline().padding(.leading, -16)
                         side("Goes to \(live.name)", "arrow.up.right", theme.warn, ["The same as above, in an app Friday doesn't know"] + (model.settings.talksLive ? ["Your voice, while you talk live", "What you two said in the last 10 minutes", "How each task ended, with the names in it"] : []))
