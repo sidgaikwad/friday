@@ -91,3 +91,10 @@ private struct Hears: Ears {
         talk.finishWait([0])
     } == sent)
 }
+
+/// Your voice was lost: whoever says yes, it isn't you.
+@Test @MainActor func withoutYourPrintNobodyIsYou() async {
+    let talk = Conversation(volume: 0, room: NoMicrophone())
+    (talk.ears, talk.mine, talk.behind) = (Hears(words: "Yes, send it"), [], [0])
+    #expect(await talk.answer(for: 5)?.isYours == false)
+}

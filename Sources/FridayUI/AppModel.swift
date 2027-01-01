@@ -354,6 +354,9 @@ public final class AppModel {
     public var iPhone = PairedPhone()
     public var history: [Entry] = []
     public var learned: [Learned] = []
+    /// Files that couldn't be read are still kept next to the new ones, so there is something to delete.
+    public var hasOldLearned = false
+    public var hasOldHistory = false
     public var spending: [Spent] = []
     public var planUse: PlanUse?
     public var services: [Service] = []

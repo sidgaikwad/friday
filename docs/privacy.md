@@ -72,6 +72,8 @@ In `~/Library/Application Support/Friday`:
 | What it cost | How much each brain was used, and when. None of your words | Delete `spending.json` and `plan-use.json` |
 | Voice models | What hears and speaks. The two usual ones, Parakeet Redux and Kokoro, are in `~/Library/Application Support/FluidAudio` and `~/.cache/fluidaudio` instead, where other programs can share them | **Voice** |
 
+If Friday can't read one of these files, it keeps it next to the new one, with `.bad` at the end of its name; **Forget everything** and **Clear history** delete those of saved tasks and history too.
+
 If you turn on "only my voice", a print of your voice is kept on the Mac too.
 
 ## What hiding names can't do

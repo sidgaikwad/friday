@@ -808,11 +808,42 @@ private let trip = """
     }
 }
 
+/// Broken, shut or gone: with "only my voice" on, nobody passes by voice.
+@Test(.timeLimit(.minutes(1)), arguments: ["broken", "shut", "gone"]) @MainActor func withoutYourPrintNobodyIsYou(how: String) async throws {
+    let one = Stage(voice: true), file = one.folder.appending(path: "voice.json")
+    (one.phone.settings.welcomed, one.phone.settings.heyFriday, one.phone.settings.onlyMyVoice) = (true, true, true)
+    switch how {
+    case "broken": try Data("[0.1,".utf8).write(to: file)
+    case "shut": try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+    default: try FileManager.default.removeItem(at: file)
+    }
+    let new = Phone(hands: one.hands, ears: one.ears, mouth: one.mouth, waker: one.waker, store: PhoneStore(one.folder), vault: .empty)
+    #expect(new.turns.map(\.answer) == [PhoneStore.lostVoice.sentence])
+    new.cameBack()
+    await one.until { new.waking == .on }
+    one.waker.hears("Hey Friday, set a timer for ten minutes")
+    try await Task.sleep(for: .milliseconds(80))
+    #expect(one.hands.did.isEmpty && new.turnedAway != nil && new.turns.count == 1)
+    // Typing and the finger still work.
+    new.say("set a timer for ten minutes")
+    await one.until { one.hands.did == ["timer 600"] && !new.isBusy }
+    one.ears.says = ["set a timer for five minutes"]
+    new.listen()
+    await one.until { one.hands.did.last == "timer 300" && !new.isBusy }
+    // Teaching it again cleans up.
+    let lesson = Task { try await new.learnMyVoice() }
+    for line in Phone.lines { await one.until { new.lesson?.line == line }; try await Task.sleep(for: .milliseconds(20)); one.waker.hears(line) }
+    try await lesson.value
+    #expect(PhoneStore(one.folder).read([Float].self, "voice.json") == [3] && !PhoneStore(one.folder).hasOld("voice.json"))
+    one.waker.hears("Hey Friday, set a timer for six minutes")
+    await one.until { one.hands.did.last == "timer 360" }
+}
+
 /// `says`: what is heard, one after another. `spoken`: whether the wish was spoken, too.
-@MainActor private func answers(_ says: [String], spoken: Bool = true, isMine: Bool = true, onlyMe: Bool = false, yes: String = "Send", byHand: Bool? = false, quiet: [Heard]? = [.ready, .loud(0.01)], _ then: (Stage, AskingMac) async -> Void) async throws {
+@MainActor private func answers(_ says: [String], spoken: Bool = true, isMine: Bool = true, onlyMe: Bool = false, print: Bool = true, yes: String = "Send", byHand: Bool? = false, quiet: [Heard]? = [.ready, .loud(0.01)], _ then: (Stage, AskingMac) async -> Void) async throws {
     let pairing = Pairing(mac: "Mac"), mac = try await AskingMac(pairing) { .agree(id: $0, question: 4, title: yes == "Send" ? "Send to Sam?" : "May I delete?", message: "Hi", yes: yes, byHand: byHand) }
     defer { mac.host.close() }
-    let one = Stage(voice: true)
+    let one = Stage(voice: print)
     (one.phone.macPort, one.phone.moment, one.phone.settings.onlyMyVoice, one.waker.isMine, one.ears.isAllowed) = (mac.host.port, 0.15, onlyMe, isMine, true)
     try one.phone.pair(pairing.code)
     (one.ears.says, one.ears.quiet) = (says, quiet)
@@ -861,6 +892,15 @@ private let trip = """
         await one.until { mac.answer == true }
     }
     try await answers(["No"], isMine: false, onlyMe: true) { one, mac in await one.until { mac.answer == false } }
+}
+
+@Test(.timeLimit(.minutes(1))) @MainActor func withoutYourPrintNoSpokenYesCounts() async throws {
+    try await answers(["Send it", "Send it"], onlyMe: true, print: false) { one, mac in
+        await one.until { one.mouth.said.count >= 2 && !one.phone.isListening }
+        #expect(mac.answer == nil && one.phone.agreeing != nil)
+        one.phone.agree(true)
+        await one.until { mac.answer == true }
+    }
 }
 
 @Test(.timeLimit(.minutes(1))) @MainActor func deletingNeedsYourHand() async throws {
@@ -1497,6 +1537,24 @@ extension Stage {
     new.unlocked()
     #expect(new.settings.voice == "kokoro:af_nicole" && new.settings.speed == 1 && new.history.map(\.said) == ["remind me to buy milk", "set a timer for ten minutes"])
     #expect(PhoneStore(one.folder).read([Turn].self, "history.json")?.count == 2)
+}
+
+@Test @MainActor func aFileItCantReadIsKeptAndSaidOnce() async throws {
+    let one = Stage()
+    _ = await one.say("remind me to buy milk")
+    let file = one.folder.appending(path: "history.json"), bad = one.folder.appending(path: "history.json.bad"), half = Data(#"[{"said":"#.utf8)
+    try half.write(to: file)
+    func open() -> Phone { Phone(hands: one.hands, ears: one.ears, mouth: one.mouth, waker: one.waker, store: PhoneStore(one.folder), vault: .empty) }
+    let new = open()
+    #expect(new.turns.map(\.answer) == ["I couldn't read your history, so I started again. The old file is kept as history.json.bad"])
+    new.say("set a timer for ten minutes")
+    await one.until { !new.isBusy }
+    #expect(try Data(contentsOf: bad) == half)
+    let third = open()
+    #expect(third.turns.isEmpty && third.history.map(\.said) == ["set a timer for ten minutes"])
+    // What you delete is gone from the disk.
+    third.forgetHistory()
+    #expect(try FileManager.default.contentsOfDirectory(atPath: one.folder.path).filter { $0.hasPrefix("history") }.isEmpty)
 }
 
 @Test @MainActor func withItsSwitchOffNobodyStartsItFromOutside() async {

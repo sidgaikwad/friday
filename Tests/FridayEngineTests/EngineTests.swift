@@ -226,9 +226,9 @@ private func list(
     engine.store = store
     engine.openSite = { site, _, _ in "\(site.name) is open" }
     engine.oneApp = { words, app, yours, you in desk.add(app.name, words, yours); return try await one(app.name, you) }
-    let way = try await engine.route(said, among: apps, with: you)
+    let before = try store.errands(), way = try await engine.route(said, among: apps, with: you)
     guard case .several(let errand, let words) = way else { return (way, desk, brain, .cannot("no list")) }
-    let outcome = try await engine.perform(errand, for: words, knownAs: words == said ? said : nil, usedAI: true, among: apps, stop: stop, takeMouse: {}, with: you)
+    let outcome = try await engine.perform(errand, for: words, knownAs: words == said ? said : nil, before: before, usedAI: true, among: apps, stop: stop, takeMouse: {}, with: you)
     return (way, desk, brain, outcome)
 }
 
@@ -252,6 +252,19 @@ private final class Seen: @unchecked Sendable {
     // One question to the AI for the whole list.
     #expect(await one.script.prompts.count == 1)
     #expect(seen.lists.first?.count == 5 && seen.lists.last?.allSatisfy { $0.state == .done } == true)
+}
+
+@Test func aListYouForgetWhileItRunsStaysForgotten() async throws {
+    let store = room()
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    let morning = "app \"Clock\" \"Set a timer for 25 minutes\"\napp \"Notes\" \"Make a note: plan of the day\""
+    let quiet = Engine.You(tell: { _ in }, agree: { _ in true }, answer: { _ in nil })
+    _ = try await list("Start my work day", [morning], store: store, you: quiet)
+    _ = try await list("Start my work day", [morning], store: store, you: quiet) { _, _ in
+        try store.save(Errands())
+        return .done("ok", usedAI: true)
+    }
+    #expect(try store.errands().list.isEmpty)
 }
 
 @Test func theSameListNeedsNoAITheNextTime() async throws {
