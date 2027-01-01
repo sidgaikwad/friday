@@ -15,8 +15,13 @@ enum Judgement: Equatable {
 }
 
 extension Screen {
+    /// Whether something is written in a box, other than what is searched for.
+    var holdsWords: Bool { items.contains { $0.kind == .field && $0.value?.isEmpty == false && !RiskyWords.isSearch(Words($0.name)) } }
+
     /// Judges a press from the thing's own name and the words around it.
     func judgePress(_ item: Item) -> Judgement {
+        // An arrow that only a picture named may send what stands in a box.
+        let mayBeSend = item.name.hasSuffix(Helper.mark) && holdsWords
         switch item.kind {
         case .button, .link, .menuitem: break
         // Opening a row or a tab called "Payments" pays nothing.
@@ -24,6 +29,7 @@ extension Screen {
         }
         let around = items.filter { $0.kind == .text || $0.kind == .title }.map(\.name)
         if around.contains(where: isPermissionQuestion) { return .never("the Mac is asking for a permission, and only you may answer") }
+        if mayBeSend { return .risky(.send) }
 
         let name = Words(item.name)
         if let risk = RiskyWords.risk(ofPressing: name, isMenu: item.kind == .menuitem) { return .risky(risk) }
