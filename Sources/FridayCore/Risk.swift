@@ -261,7 +261,7 @@ enum RiskyWords {
             "codice di verifica", "codice di sicurezza", "numero di carta", "numero della carta",
             "senha", "codigo de verificacao", "codigo de seguranca", "numero do cartao", "wachtwoord", "kaartnummer",
         ]
-        return anywhere.contains(where: name.hold) || name.are("pin") || name.start(with: "enter pin") || name.hold("pin code") || name.hold("your pin")
+        return anywhere.contains(where: name.hold) || name.list.last == "pin" && !name.hold("a pin") || name.start(with: "enter pin") || name.hold("pin code") || name.hold("your pin")
             || ["パスワード", "暗証番号", "カード番号", "密码", "密碼", "卡号", "비밀번호", "카드 번호", "пароль", "номер карты", "पासवर्ड"].contains(where: name.holdPart)
     }
 }
