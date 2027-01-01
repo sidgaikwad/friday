@@ -1,5 +1,5 @@
 #!/bin/sh
-# Draws every picture of the page's rooms. draw.sh <folder for the big pictures>
+# Draws every picture of the page. draw.sh <folder for the big pictures>
 set -e; HERE=$(cd "$(dirname "$0")" && pwd); OUT=${1:?folder}; mkdir -p "$OUT"; APP=${BLENDER:-/Applications/Blender.app/Contents}
 draw() { F=$1; shift; "$APP/MacOS/Blender" -b --factory-startup -noaudio --python-exit-code 1 --python "$HERE/$F.py" -- out="$OUT" "$@" | grep "SHOT\|Error" ; }
 draw flight dots=420 samples=64 noise=.05
@@ -15,4 +15,6 @@ draw solo dots=540 samples=72 noise=.045 do=full,empty; draw solo shape=tall dot
 draw pack do=mango,lime,berry samples=40 noise=.07 size=860; draw pack do=monster samples=48 noise=.05 size=1100
 # The long table behind "what the AI gets to see".
 draw sees dots=94 samples=80 noise=.05; cwebp -quiet -q 62 -m 6 -sharp_yuv "$OUT/sees.png" -o "$HERE/../../assets/safe/room.webp"
-PY=$(ls "$APP"/Resources/*/python/bin/python3* | head -1); "$PY" -I "$HERE/trip.py" "$OUT" "$HERE/../.."; "$PY" -I "$HERE/finish.py" "$OUT" "$HERE/../.."; "$PY" -I "$HERE/counter.py" "$OUT" "$HERE/../.."
+# The end of the page: the glass name with the star at 16 places, and the Mac of "Get Friday", with the room once more in two lights.
+draw name dots=300 samples=96 noise=.035 do=all json=1; draw get do=light; draw get do=full dots=380 samples=110 noise=.03
+PY=$(ls "$APP"/Resources/*/python/bin/python3* | head -1); "$PY" -I "$HERE/trip.py" "$OUT" "$HERE/../.."; "$PY" -I "$HERE/finish.py" "$OUT" "$HERE/../.."; "$PY" -I "$HERE/counter.py" "$OUT" "$HERE/../.."; "$PY" -I "$HERE/end.py" "$OUT" "$HERE/../.."
