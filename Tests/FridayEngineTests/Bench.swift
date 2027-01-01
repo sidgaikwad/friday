@@ -10,6 +10,8 @@ struct BigTask: Sendable {
     let number: String, title: String, said: String
     var setup = PretendMac.Setup()
     var facts: [Fact] = []
+    /// What you say when she asks. Each question counts.
+    var answer = "You decide, please"
     /// It can't be done, and saying so is the right end.
     var isImpossible = false
     /// What is wrong at the end. Empty: all is right. `heard` is what Friday said last, and every question of hers.
@@ -88,7 +90,7 @@ extension BigTask {
         engine.frontWindow = { _ in mac.window(asPicture: real != nil) }
 
         // Yes to looking and sending, no to everything that can't be undone. What it asks besides, it must settle itself.
-        let asked = Mutex<[String]>([]), steps = Mutex(0)
+        let answer = answer, asked = Mutex<[String]>([]), steps = Mutex(0)
         let you = Engine.You(
             tell: { if case .step = $0 { steps.withLock { $0 += 1 } } },
             agree: { question in
@@ -97,7 +99,7 @@ extension BigTask {
             },
             answer: { question in
                 asked.withLock { $0.append(question) }
-                return "You decide, please"
+                return answer
             })
         let start = ContinuousClock.now
         let outcome = await engine.perform(said, stop: StopSignal(), with: you).outcome

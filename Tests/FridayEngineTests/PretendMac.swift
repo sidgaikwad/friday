@@ -82,7 +82,8 @@ final class PretendMac: @unchecked Sendable {
 
     private var words: String {
         let screen = switch front {
-        case "Notes": notes.look()
+        // Only the note itself, as in the real window.
+        case "Notes": Screen(notes.look().items.filter { $0.kind == .field }.map { Item(.text, $0.value ?? "") })
         case "WhatsApp": chat.look()
         case "Calculator": calculator.look()
         default: strange[front]?.look() ?? Screen([])
@@ -205,7 +206,7 @@ extension PretendMac {
     static let shops = [("lampland.example", 46), ("brightbox.example", 39), ("homeglow.example", 52), ("nightowl.example", 41), ("desklights.example", 58)]
 
     private static let pages: [String: String] = [
-        "instagram": "quiet_otter\nEdit profile\n128 posts   2,041 followers   310 following\nWoodwork and small boats",
+        "instagram": "Instagram\nquiet_otter\nEdit profile\n128 posts   2,041 followers   310 following\nWoodwork and small boats",
         "twitch": "otterlive\nJust started streaming\n830 followers",
         "flights": "Mumbai to Paris, 5 March 2027, one way, sorted by time\nAir Lumen   leaves 07:40   €412\nNordwing   leaves 13:15   €365\nBlue Heron   leaves 22:05   €498",
         "hotels": "Hotels in Paris\nHotel Petit Canal   €94\nMaison Tilleul   €120\nThe Blue Door   €132",

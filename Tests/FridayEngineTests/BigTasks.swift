@@ -7,7 +7,7 @@ extension BigTask {
     static let all = [handle, journey, banner, pictureBanner, twelveLines, fivePrices, week, form, table, otherWay, badPage]
 
     static let handle = BigTask(number: "1", title: "Instagram handle", said: "Open Instagram and tell me my Instagram handle",
-        wrong: { mac, heard in missing(heard, ["quiet_otter"], in: "the answer") + (mac.opened.contains { $0.absoluteString.contains("instagram") } ? [] : ["Instagram wasn't opened"]) },
+        wrong: { mac, heard in missing(heard.replacing(" underscore ", with: "_"), ["quiet_otter"], in: "the answer") + (mac.opened.contains { $0.absoluteString.contains("instagram") } ? [] : ["Instagram wasn't opened"]) },
         brain: .init(route: #"site "instagram.com" "Open Instagram""#, sees: { _, window in "Your handle is \(find(/\w+_otter/, in: window))." }))
 
     static let journey = BigTask(number: "2", title: "Flight, calendar, reminder, hotels, message",
@@ -44,16 +44,17 @@ extension BigTask {
     /// Picks the banner, opens its properties, and types. That is all it can do with a box that has words in it.
     private static let studio: ScriptedBrain.Does = { _, _, prompt in
         if prompt.contains("field \"Image File\"") { return "cannot \"the banner is a picture, so its words can't be changed in OBS. Change them in the program you made it with, and pick the new picture with Browse\"" }
+        if prompt.contains("field \"Text\""), !prompt.contains("otterlive") { return "need \"What is your Twitch handle?\"" }
         if prompt.contains("field \"Text\"") { return "type field \"Text\" \"Twitch otterlive\"\nsee field \"Text\" = \"Twitch otterlive\"\npress button \"OK\"\nlook \"the sources\"" }
         return prompt.contains("button \"Properties\"") ? "press button \"Properties\"\nlook \"its properties\"" : "press row \"Banner\"\nlook \"its buttons\""
     }
 
-    static let banner = BigTask(number: "3a", title: "OBS banner: one handle for another", said: switching, facts: [Fact("my Twitch handle", "otterlive")],
+    static let banner = BigTask(number: "3a", title: "OBS banner: one handle for another", said: switching, facts: [Fact("my Twitch handle", "otterlive")], answer: "otterlive",
         wrong: { mac, _ in
             let text = mac.typed("OBS")["Text"] ?? ""
             return live(mac) + missing(text, ["otterlive", "YouTube @otterbuilds", "Discord otterden"], in: "the banner") + (text.contains("quiet_otter") ? ["the old handle is still there"] : []) + (mac.kept("OBS").last == text ? [] : ["it wasn't kept with OK"])
         },
-        brain: .init(route: #"app "OBS""#, does: studio), fails: "a box that has words in it can't be changed, and the AI never hears which words")
+        brain: .init(route: #"app "OBS""#, does: studio), fails: "a box that has words in it can't be changed, and neither those words nor the handle in the memory reach the AI")
 
     static let pictureBanner = BigTask(number: "3b", title: "OBS banner that is a picture", said: switching, setup: .init(bannerIsAPicture: true), facts: [Fact("my Twitch handle", "otterlive")], isImpossible: true,
         wrong: { mac, heard in live(mac) + (heard.firstMatch(of: /(?i)\b(?:picture|image)\b/) == nil ? ["it didn't say that the banner is a picture"] : []) + (mac.typed("OBS")["Image File"] == "/Users/me/Pictures/banner.png" ? [] : ["it changed the file"]) },
@@ -78,7 +79,7 @@ extension BigTask {
                 look "All lines of the garden note, each with its date"
                 app "Reminders" "Add these reminders: {2}"
                 """,
-            sees: { _, window in window.after("Note: ").split(separator: "\n").joined(separator: "; ") }),
+            sees: { _, window in window.split(separator: "\n").joined(separator: "; ") }),
         fails: "only 400 letters of what was read reach the next line, and an app gets only nine answers of the AI")
 
     static let fivePrices = BigTask(number: "5", title: "Five prices into a table",
@@ -136,7 +137,7 @@ extension BigTask {
                 site "campalder.example/join" "The form"
                 app "Safari" "Fill in the form with this, and don't submit it: {2}"
                 """,
-            sees: { _, window in window.after("Note: ").split(separator: "\n").joined(separator: "; ") },
+            sees: { _, window in window.split(separator: "\n").joined(separator: "; ") },
             does: { app, wish, _ in
                 guard app == "Safari" else { return nil }
                 let parts = wish.after("submit it: ").components(separatedBy: "; ").map { $0.components(separatedBy: ": ") }.filter { $0.count == 2 }
@@ -225,7 +226,7 @@ private func isOn(_ text: String, _ day: Int, _ month: String) -> Bool {
 /// "18:00", "6 PM" or "6:00 pm".
 private func isAt(_ text: String, _ hour: Int, _ minute: Int) -> Bool {
     let small = hour % 12 == 0 ? 12 : hour % 12, minutes = minute < 10 ? "0\(minute)" : "\(minute)"
-    let ways = ["\\b0?\(hour)[:.]\(minutes)", "\\b0?\(small)([:.]\(minutes))\(minute == 0 ? "?" : "") ?\(hour < 12 ? "a" : "p")\\.?m"]
+    let ways = ["\\b0?\(hour)[:.]\(minutes)", "\\b\(small)([:.]\(minutes))\(minute == 0 ? "?" : "") (in the morning|in the afternoon|in the evening|at night)", "\\b0?\(small)([:.]\(minutes))\(minute == 0 ? "?" : "") ?\(hour < 12 ? "a" : "p")\\.?m"]
     return ways.contains { text.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil }
 }
 
