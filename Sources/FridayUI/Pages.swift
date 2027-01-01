@@ -23,6 +23,8 @@ struct LearnedPage: View {
                     }
                 }
                 Text("A gap like ___ or ‹who› is filled with your new words. The rest stays as you said it, and can have names and messages in it.").font(.note).foregroundStyle(theme.faint).padding(.leading, 4)
+            }
+            if !model.learned.isEmpty || model.hasOldLearned {
                 Button("Forget everything") { sure = true }.buttonStyle(SoftButton(tone: theme.bad))
                     .confirmationDialog("Forget everything Friday has learned?", isPresented: $sure) {
                         Button("Forget everything", role: .destructive, action: model.act.forgetAll)
@@ -60,8 +62,8 @@ struct ActivityPage: View {
                 ForEach(days, id: \.0) { day, entries in
                     Part(day.formatted(.dateTime.weekday(.wide).day().month(.wide))) { ForEach(entries) { line($0) } }
                 }
-                Button("Clear history", action: model.act.clearHistory).buttonStyle(SoftButton(tone: theme.bad))
             }
+            if !model.history.isEmpty || model.hasOldHistory { Button("Clear history", action: model.act.clearHistory).buttonStyle(SoftButton(tone: theme.bad)) }
         }
     }
 
@@ -460,7 +462,7 @@ struct VoicePage: View {
                 }
             }
             Part("Only my voice", note: "This helps against the TV and other people. It isn't a lock: a good recording of you could pass. One short word is hard to know you by, so say \u{201C}yes, send it\u{201D}.") {
-                if model.knowsMyVoice { SwitchRow("Follow only my voice", isOn: $model.settings.onlyMyVoice) }
+                if model.knowsMyVoice || model.settings.onlyMyVoice { SwitchRow("Follow only my voice", isOn: $model.settings.onlyMyVoice) }
                 Row(model.knowsMyVoice ? "Your voice is saved" : "Teach it your voice", "Read a few sentences, about 20 seconds. It is kept as numbers on this Mac; the sound isn't.") {
                     if let part = model.learningVoice { ProgressView(value: part).tint(theme.glow).frame(width: 110) } else {
                         Button(model.knowsMyVoice ? "Do it again" : "Start", action: model.act.learnMyVoice).buttonStyle(SoftButton())

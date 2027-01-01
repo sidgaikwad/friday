@@ -1,4 +1,5 @@
 import FridayCore
+import Foundation
 import Testing
 
 @testable import Voice
@@ -79,6 +80,8 @@ private struct Hears: Ears {
 
 @Test @MainActor func aWaitThatTheKeyEndsIsNotSilence() async {
     #expect(await sends(moment: 5) { $0.stopListening() } == nil)
+    // The Mac was busy, so the key comes through only when the moment (here 0.1 s) is over. Short, because every other test waits meanwhile.
+    #expect(await sends(moment: -0.5) { talk in usleep(150_000); talk.stopListening() } == nil)
 }
 
 /// The detector notices a word only after it began, here when the moment is just over.
@@ -90,4 +93,11 @@ private struct Hears: Ears {
         talk.isHearing = false
         talk.finishWait([0])
     } == sent)
+}
+
+/// Your voice was lost: whoever says yes, it isn't you.
+@Test @MainActor func withoutYourPrintNobodyIsYou() async {
+    let talk = Conversation(volume: 0, room: NoMicrophone())
+    (talk.ears, talk.mine, talk.behind) = (Hears(words: "Yes, send it"), [], [0])
+    #expect(await talk.answer(for: 5)?.isYours == false)
 }

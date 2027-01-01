@@ -288,6 +288,19 @@ public final class Phone {
         knowsMyVoice = mine != nil
         shut = Set(Self.files.filter(store.isShut))
         startedLocked = hands.isLocked
+        tellWhatMoved()
+    }
+
+    /// A file that couldn't be read is still kept, so there is something to delete.
+    public private(set) var hasOldHistory = false
+    @ObservationIgnored private var toldOfVoice = false
+    private func tellWhatMoved() {
+        hasOldHistory = store.hasOld("history.json")
+        var news = store.news()
+        // While the iPhone is locked, it may only be shut for now.
+        if settings.onlyMyVoice, mine == nil, !hands.isLocked, !toldOfVoice, !news.contains(PhoneStore.lostVoice) { news.append(PhoneStore.lostVoice) }
+        if news.contains(PhoneStore.lostVoice) { toldOfVoice = true }
+        if !news.isEmpty { tell(news.joined(separator: ". ")) }
     }
 
     private static let files = [PhoneStore.choices, "history.json", "spending.json", "plan.json", "lately.json", "voices.json", PhoneStore.voice]
@@ -316,6 +329,7 @@ public final class Phone {
             spending = kept
             for one in new { add(one) }
         }
+        tellWhatMoved()
         guard startedLocked else { return }
         startedLocked = false
         keys = Set(Self.companies.map(\.0).filter { vault.read($0) != nil })
@@ -389,7 +403,7 @@ public final class Phone {
         if agreeing == nil, missing == nil { isFromMac = false }
         (isListening, wasStopped) = (true, false)
         if settings.speaks { getVoiceReady() }
-        let isYesOrNo = agreeing != nil, looks = (byItself || agreeing != nil || isCalled) && settings.onlyMyVoice && mine != nil
+        let isYesOrNo = agreeing != nil, looks = (byItself || agreeing != nil || isCalled) && settings.onlyMyVoice
         let sends = agreeing.map { $0.ask.sends && !$0.byHand } ?? false
         if isYesOrNo { hears(agreeing?.ears == .notYou ? .notYou : .open) } else { show(.listening("")) }
         hearing = Task {
@@ -704,7 +718,9 @@ public final class Phone {
     }
 
     private func isYou(_ one: Overheard, isAnswer: Bool = false) async -> Bool {
-        guard settings.onlyMyVoice, let mine, let waker else { return true }
+        guard settings.onlyMyVoice else { return true }
+        // Without your print nobody is you.
+        guard let mine, let waker else { return false }
         return await waker.isSame(one.sound, as: mine, isAnswer: isAnswer)
     }
 
@@ -773,12 +789,16 @@ public final class Phone {
             sounds.append(sound)
         }
         let new = try await waker.learn(sounds)
+        // It takes the place of one that couldn't be read.
+        if shut.remove(PhoneStore.voice) != nil { store.forget(PhoneStore.voice) }
         keep(new, PhoneStore.voice)
+        store.forgetOld(PhoneStore.voice)
         (mine, knowsMyVoice, turnedAway) = (new, true, nil)
         settings.onlyMyVoice = true
     }
 
     public func forgetMyVoice() {
+        shut.remove(PhoneStore.voice)
         store.forget(PhoneStore.voice)
         (mine, knowsMyVoice, turnedAway) = (nil, false, nil)
         settings.onlyMyVoice = false
@@ -1686,7 +1706,7 @@ public final class Phone {
         asked = number
         // An older Mac asks for "Yes" when it deletes, too.
         var new = Agreeing(title: title, message: words, yes: yes, byHand: byHand ?? (yes != "Send"))
-        (new.onlyYou, new.place) = (settings.onlyMyVoice && mine != nil, place ?? list?.first { $0.state == .going }?.place)
+        (new.onlyYou, new.place) = (settings.onlyMyVoice, place ?? list?.first { $0.state == .going }?.place)
         if new.byHand, bySpeech { new.ears = .byHand }
         agreeing = new
         return new
@@ -1856,7 +1876,11 @@ public final class Phone {
         if settings.keepsHistory { keep(lately, "lately.json") }
     }
     public func openLink(_ url: URL) { Task { _ = await hands.open(url) } }
-    public func forgetHistory() { history = []; keep(history, "history.json") }
+    public func forgetHistory() {
+        history = []
+        store.forget("history.json")
+        hasOldHistory = store.hasOld("history.json")
+    }
     public func forget(_ id: UUID) { history.removeAll { $0.id == id }; keep(history, "history.json") }
 
     private func change(_ id: UUID, _ how: (inout Turn) -> Void) { if let place = turns.firstIndex(where: { $0.id == id }) { how(&turns[place]) } }

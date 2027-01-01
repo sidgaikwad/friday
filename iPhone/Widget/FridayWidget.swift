@@ -1,3 +1,4 @@
+import AppIntents
 import StarUI
 import SwiftUI
 import WidgetKit
@@ -20,14 +21,29 @@ struct TalkWidget: Widget {
         StaticConfiguration(kind: "talk", provider: Once()) { _ in TalkView() }
             .configurationDisplayName("Talk to Friday").description("One tap, and I listen.")
             .supportedFamilies([.systemSmall, .accessoryCircular])
+            // The button goes to the edge, so that a tap anywhere counts.
+            .contentMarginsDisabled()
     }
 }
 
 private struct TalkView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetContentMargins) private var margins
     private let light = Light.ice
 
     var body: some View {
+        // Not a link: any app could open that one too. iOS opens Friday, and runs this in it.
+        Button(intent: TalkIntent()) { star.padding(margins).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect) }
+            .buttonStyle(.plain)
+            .containerBackground(for: .widget) {
+                LinearGradient(colors: [Color(red: 0.07, green: 0.11, blue: 0.24), Color(red: 0.03, green: 0.04, blue: 0.07)], startPoint: .top, endPoint: .bottom)
+                    // To the edge, so it never ends in a square.
+                    .overlay { RadialGradient(colors: [light.color(0.55), light.color(0.14), light.color(0)], center: .center, startRadius: 0, endRadius: 95) }
+            }
+            .accessibilityLabel("Talk to Friday")
+    }
+
+    private var star: some View {
         Group {
             if family == .accessoryCircular { ZStack { AccessoryWidgetBackground(); Star().padding(13) } } else {
                 ZStack {
@@ -36,13 +52,6 @@ private struct TalkView: View {
                 }
             }
         }
-        .containerBackground(for: .widget) {
-            LinearGradient(colors: [Color(red: 0.07, green: 0.11, blue: 0.24), Color(red: 0.03, green: 0.04, blue: 0.07)], startPoint: .top, endPoint: .bottom)
-                // To the edge, so it never ends in a square.
-                .overlay { RadialGradient(colors: [light.color(0.55), light.color(0.14), light.color(0)], center: .center, startRadius: 0, endRadius: 95) }
-        }
-        .widgetURL(URL(string: "friday://listen"))
-        .accessibilityLabel("Talk to Friday")
     }
 }
 

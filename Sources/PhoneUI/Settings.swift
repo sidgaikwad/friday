@@ -243,7 +243,7 @@ extension VoicePage {
 
     private var mine: some View {
         Section {
-            if phone.knowsMyVoice { Toggle("Follow only my voice", isOn: $phone.settings.onlyMyVoice) }
+            if phone.knowsMyVoice || phone.settings.onlyMyVoice { Toggle("Follow only my voice", isOn: $phone.settings.onlyMyVoice) }
             if let lesson = phone.lesson {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Read this out loud").font(.footnote)
@@ -252,7 +252,7 @@ extension VoicePage {
                 }.padding(.vertical, 6)
             } else {
                 Button(phone.knowsMyVoice ? "Teach it again" : "Teach it your voice") { Task { do { try await phone.learnMyVoice() } catch { trouble = "\(error)" } } }
-                if phone.knowsMyVoice { Button("Forget my voice", role: .destructive) { phone.forgetMyVoice() } }
+                if phone.knowsMyVoice || phone.settings.onlyMyVoice { Button("Forget my voice", role: .destructive) { phone.forgetMyVoice() } }
             }
         } header: { Text("Only my voice") } footer: { Foot {
             if phone.settings.onlyMyVoice, let turnedAway = phone.turnedAway { Text("At \(turnedAway.formatted(date: .omitted, time: .shortened)) I heard \u{201C}Hey Friday\u{201D}, but it didn't sound like you. If it was you, teach me your voice again, or turn this off.") }
@@ -510,7 +510,7 @@ struct PrivacyPage: View {
             Section("Stays on this iPhone") { Text("Your voice, your reminders, your calendar, your contacts, and what I did for you."); Text("With Apple as who answers, your questions too.") }
             Section("Leaves it") { Text("A question or a picture, only to the company whose key you added, to your own Mac, or to the Claude app if you picked that."); Text("What you ask me to find in an app or on a website, such as YouTube or Zepto, goes there, as if you had typed it."); Text("If you connect Zepto, you log in on its own page. I keep the key in this iPhone's Keychain and send it only to Zepto. Zepto then also gets what you want from it, which address it is for, and what goes in the cart.") }
             if let sent = phone.lastSent { Section { DisclosureGroup("See exactly what was sent last") { Text(sent).font(.caption.monospaced()).textSelection(.enabled) } } }
-            Section { Toggle("Keep a history", isOn: $phone.settings.keepsHistory); Button("Delete the history", role: .destructive) { isSure = true }.disabled(phone.history.isEmpty) }
+            Section { Toggle("Keep a history", isOn: $phone.settings.keepsHistory); Button("Delete the history", role: .destructive) { isSure = true }.disabled(phone.history.isEmpty && !phone.hasOldHistory) }
         }
         .confirmationDialog("Delete everything in History?", isPresented: $isSure, titleVisibility: .visible) { Button("Delete", role: .destructive) { phone.forgetHistory() } }
     }

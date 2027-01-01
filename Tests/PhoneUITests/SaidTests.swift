@@ -68,6 +68,19 @@ import Testing
     #expect(throws: PhoneTrouble.self, "a slash alone is part of the name") { try Hands.one([("home/1", "Monday"), ("home/2", "Tuesday")], "event", "gym", id: \.0, \.0) }
 }
 
+@Test @MainActor func aNameThatOnlyBeginsThatWayIsSaidNotTaken() throws {
+    let all = ["Physiotherapy", "Lunch", "Physiotherapy", "Meeting with Samantha"]
+    func drop(_ what: String, _ all: [String]) throws -> String { try Hands.one(all.filter { Hands.fits($0, what) }, "event", what, near: all, id: \.self, \.self) }
+    func trouble(_ what: String, _ all: [String]) -> String? { do { return "took \(try drop(what, all))" } catch { return "\(error)" } }
+    #expect(trouble("my physio", all) == "I found no \u{201C}my physio\u{201D}. There is Physiotherapy. Say its name")
+    #expect(trouble("meeting with Sam", all) == "I found no \u{201C}meeting with Sam\u{201D}. There is Meeting with Samantha. Say its name")
+    #expect(trouble("phys", ["Physics", "Physio 1", "Physio 2", "Physio 3"]) == "I found no \u{201C}phys\u{201D}. There is Physics, Physio 1, Physio 2. Say its name")
+    #expect(try drop("physiotherapy", all) == "Physiotherapy", "its name takes it")
+    // Whole words come first, and what is only inside a word is nothing.
+    #expect(try drop("physio", ["Physiotherapy", "Physio"]) == "Physio")
+    for what in ["therapy", "gym", "the", "physio lunch"] { #expect(trouble(what, all) == "I didn't find \u{201C}\(what)\u{201D}") }
+}
+
 @Test func whatBeganTheDayBeforeIsSaidRight() {
     let day = Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 5))!
     func seen(_ from: Double, _ to: Double, _ isAllDay: Bool = false) -> Said.Seen { Said.seen("It", day.addingTimeInterval(from * 3600), day.addingTimeInterval(to * 3600), isAllDay, from: day) }
