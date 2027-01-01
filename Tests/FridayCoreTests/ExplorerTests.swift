@@ -136,3 +136,9 @@ private struct Seeing: Brain {
         if case .done = result { #expect(yes) } else { #expect(!yes, "\(result)") }
     }
 }
+
+@Test func markIsAPersonUnlessSomethingIsMarked() {
+    let privacy = Privacy(ownNames: [String](), said: "add milk")
+    for name in ["Mark", "Chat with Mark", "Call Mark"] { #expect(!privacy.mayShow(name), "\(name)") }
+    for name in ["Mark as read", "Mark all as read", "Mark completed"] { #expect(privacy.mayShow(name), "\(name)") }
+}
