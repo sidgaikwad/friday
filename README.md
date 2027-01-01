@@ -15,6 +15,12 @@
 <p align="center"><b>The Mac assistant that thinks once, proves every step, and remembers.</b></p>
 
 <p align="center">
+  <a href="https://friday.siddz.xyz/">Website</a> &nbsp;·&nbsp;
+  <a href="https://friday.siddz.xyz/docs/">Docs</a> &nbsp;·&nbsp;
+  <a href="https://github.com/sidgaikwad/friday/releases">Download</a>
+</p>
+
+<p align="center">
   <img src="docs/images/star-bar.gif" alt="Friday's star bar: it hears 'tell Maya I'll be late', opens her chat, types the message, asks before sending, and says it was sent." width="560"><br>
   <sub>The real star bar with a made-up task, at real speed.</sub>
 </p>
@@ -204,7 +210,7 @@ All Swift, one program, about 15,600 lines. See [Contributing](CONTRIBUTING.md) 
 1. Try it with more voices and real keys.
 2. Run the same tasks through Friday and Freefall, and publish both results.
 3. Apple's approval, so that Macs open it without a warning.
-4. A website, then Friday for iPhone.
+4. Friday for iPhone, ready to install. Today you build it yourself.
 
 ## Credit
 
