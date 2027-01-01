@@ -99,7 +99,9 @@ public struct Site: Equatable, Sendable {
         if let query = searched(low(words), words), !query.words.isEmpty {
             // "It" is something you two spoke of, and a second wish is no part of the search.
             let asked = Words(query.words).joined
-            guard ![" it ", " that ", " this ", " that for me ", " it for me "].contains(asked), asked.firstMatch(of: /\b(and|then) (play|open|text|tell|send|message|whatsapp|email|remind|add|save|click)\b/) == nil else { return nil }
+            // "Plug and play" and "show and tell" aren't wishes: those name a thing, or a person and what to say.
+            let wish = /\b(?:and|then) (?:(?:play|open|send|add|save|click) (?:the|it|that|this|them|my|me)\b|(?:text|tell|message|whatsapp|email|remind) (?:me|him|her|them|my|\p{Lu}\w*) \w)/
+            guard ![" it ", " that ", " this ", " that for me ", " it for me "].contains(asked), query.words.firstMatch(of: wish) == nil else { return nil }
             var parts = URLComponents(string: query.isVideo ? "https://www.youtube.com/results" : "https://www.google.com/search")!
             parts.queryItems = [URLQueryItem(name: query.isVideo ? "search_query" : "q", value: query.words)]
             // A plus would be read as a space.
