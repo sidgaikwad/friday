@@ -113,3 +113,19 @@ func secretsAreNeverTyped(name: String) {
     #expect(Screen([Item(.field, "Search", focused: true)]).judgeReturn() == .ordinary)
     #expect(Screen([Item(.button, "Delete", focused: true)]).judgeReturn() == .risky(.delete))
 }
+
+@Test func aYesInFrontDoesNotHideWhatTheButtonDoes() {
+    for (name, risk) in [
+        ("Agree & Pay", Risk.pay), ("Review & Pay", .pay), ("Save & Send", .send), ("Yes, please delete", .delete), ("Confirm payment", .pay),
+        ("Sí, eliminar", .delete), ("Oui, supprimer", .delete), ("Sì, elimina", .delete), ("Sim, excluir", .delete), ("Ja, verwijderen", .delete),
+        ("Confirmar compra", .pay), ("Confirmar y pagar", .pay), ("Confirmer et payer", .pay), ("Confirmer le paiement", .pay), ("Conferma e paga", .pay), ("Bevestigen en betalen", .pay),
+        ("Zahlung bestätigen", .pay),
+    ] {
+        let button = Item(.button, name)
+        #expect(Screen([button]).judgePress(button) == .risky(risk), "\(name)")
+    }
+    for name in ["Yes", "OK", "Agree & Continue", "Sí, continuar", "Ja, annuleren", "Save & Close", "Payment methods"] {
+        let button = Item(.button, name)
+        #expect(Screen([button]).judgePress(button) == .ordinary, "\(name)")
+    }
+}
