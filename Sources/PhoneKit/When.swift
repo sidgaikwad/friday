@@ -31,8 +31,14 @@ struct When: Equatable {
         }
 
         // "In 20 minutes", "in an hour and a half", "in half an hour".
-        if let parts = take(#"\b(?:in|after) \#(span)(?: from now)?\b"#), let seconds = length(parts[0] ?? "") { return When(date: now.addingTimeInterval(Double(seconds)), hasTime: true, rest: text.tidy) }
-        if let parts = take(#"\b(?:in|after) \#(count) (days?|weeks?)(?: from now)?\b"#), let many = number(parts[1]), let unit = parts[2]?.lowercased() {
+        let short = #"\b(?:in|after) \#(span)(?: from now)?\b"#, long = #"\b(?:in|after) \#(count) (days?|weeks?)(?: from now)?\b"#
+        // The first one counts: "in a week to check in 2 hours before the flight".
+        let daysAt = text.first(long)?.range.lowerBound ?? text.endIndex
+        if let first = text.first(short), first.range.lowerBound < daysAt, let seconds = length(first.parts[0] ?? "") {
+            text.replaceSubrange(first.range, with: " ")
+            return When(date: now.addingTimeInterval(Double(seconds)), hasTime: true, rest: text.tidy)
+        }
+        if let parts = take(long), let many = number(parts[1]), let unit = parts[2]?.lowercased() {
             let day = calendar.date(byAdding: .day, value: many * (unit.hasPrefix("w") ? 7 : 1), to: now)!
             let clock = time(&text)
             return at(clock.map { ($0.hour, $0.minute) } ?? (9, 0), of: day, calendar).map { When(date: $0, hasTime: clock != nil, rest: text.tidy) }
@@ -127,17 +133,17 @@ struct When: Equatable {
     }
 
     /// "10 minutes", "1.5 hours", "two and a half hours", "an hour and a half", "three quarters of an hour".
-    private static let piece = #"(?:(\d{1,4}\.\d+|\#(count))(?: and a (half|quarter))?[ -]\#(unit)(?: and a (half|quarter))?|(?:an? )?(half|quarter|three quarters)(?: of)?(?: an?)?[ -]\#(unit))\b"#
+    private static let piece = #"(?:(\d{1,4}\.\d+|\#(count))(?: and a (half|quarter))?[ -]\#(unit)(?: and a (half|quarter))?|(?:an? )?(half|quarter|three[ -]quarters?)(?: of)?(?: an?)?[ -]\#(unit))\b"#
     private static let unit = "(hours?|hrs?|minutes?|mins?|seconds?|secs?)"
     /// "2 hours and 15 minutes".
     static let span = #"\#(piece)(?:(?:,? and|,)? \#(piece))*"#
 
     /// In seconds.
     static func length(_ said: String) -> Int? {
-        let part = ["half": 0.5, "quarter": 0.25, "three quarters": 0.75]
+        func part(_ said: String) -> Double { said.lowercased() == "half" ? 0.5 : said.lowercased() == "quarter" ? 0.25 : 0.75 }
         var seconds = 0, text = said
         while let found = text.first(#"\b\#(piece)"#), let unit = (found.parts[4] ?? found.parts[7])?.lowercased() {
-            let more = [3, 5, 6].compactMap { found.parts[$0] }.compactMap { part[$0.lowercased()] }.reduce(0, +)
+            let more = [3, 5, 6].compactMap { found.parts[$0] }.map(part).reduce(0, +)
             let many = found.parts[1].flatMap { Double($0) ?? number($0).map(Double.init) } ?? 0
             seconds += Int(((many + more) * (unit.hasPrefix("h") ? 3600 : unit.hasPrefix("m") ? 60 : 1)).rounded())
             text.replaceSubrange(found.range, with: " ")
