@@ -57,3 +57,7 @@ import Testing
     for heard in ["Hey Friday", "friday open WhatsApp", "Hey fry day set a timer", "Hey Frida", "Hey Fridays", "hey freeday"] { #expect(WakeWord.isNamed(in: heard), "\(heard)") }
     for heard in ["", "today", "Monday morning", "hey", "holiday", "find a way", "hey there", "ready", "birthday", "yesterday", "I'll be there right away", "fire", "Hey Brody", "every day"] { #expect(!WakeWord.isNamed(in: heard), "\(heard)") }
 }
+
+@Test func aNoWithACurlyApostropheIsANo() {
+    for words in ["Don’t", "Don’t send it", "Yes, don’t"] { #expect(WakeWord.answer(in: words) == false, "\(words)") }
+}
