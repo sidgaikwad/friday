@@ -115,15 +115,15 @@ public struct PhoneStore: Sendable {
         let file = folder.appending(path: name)
         guard let data = try? Data(contentsOf: file) else { return nil }
         if let all = try? JSONDecoder().decode(type, from: data) { return all }
-        if let bad = try? SetAside.move(file) { moved.names.withLock { $0.append("I couldn't read \(Self.plain(name)), so I started again. The old file is kept as \(bad)") } }
+        if let bad = try? SetAside.move(file) { moved.names.withLock { $0.append(name == Self.voice ? Self.lostVoice : "I couldn't read \(Self.plain(name)), so I started again. The old file is kept as \(bad)") } }
         return nil
     }
+    static let lostVoice = "I can't read your saved voice. While \u{201C}only my voice\u{201D} is on, I follow nobody by voice. You can teach it to me again in Settings, under Voice"
     /// What to say about files that were moved aside, once.
     func news() -> [String] { moved.names.withLock { let all = $0; $0 = []; return all } }
     private static func plain(_ name: String) -> String {
         switch name {
         case choices: "your settings"
-        case voice: "how your voice sounds"
         case "history.json": "your history"
         case "lately.json": "what we last talked about"
         case "voices.json": "the voices of your Mac"
@@ -137,6 +137,7 @@ public struct PhoneStore: Sendable {
     }
     /// With what was moved aside.
     func forget(_ name: String) { try? SetAside.remove(folder.appending(path: name)) }
+    func forgetOld(_ name: String) { for old in SetAside.all(folder.appending(path: name)) { try? FileManager.default.removeItem(at: old) } }
     func hasOld(_ name: String) -> Bool { !SetAside.all(folder.appending(path: name)).isEmpty }
     func write(_ value: some Encodable, _ name: String) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

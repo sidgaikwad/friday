@@ -243,7 +243,7 @@ extension VoicePage {
 
     private var mine: some View {
         Section {
-            if phone.knowsMyVoice { Toggle("Follow only my voice", isOn: $phone.settings.onlyMyVoice) }
+            if phone.knowsMyVoice || phone.settings.onlyMyVoice { Toggle("Follow only my voice", isOn: $phone.settings.onlyMyVoice) }
             if let lesson = phone.lesson {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Read this out loud").font(.footnote)
@@ -252,7 +252,7 @@ extension VoicePage {
                 }.padding(.vertical, 6)
             } else {
                 Button(phone.knowsMyVoice ? "Teach it again" : "Teach it your voice") { Task { do { try await phone.learnMyVoice() } catch { trouble = "\(error)" } } }
-                if phone.knowsMyVoice { Button("Forget my voice", role: .destructive) { phone.forgetMyVoice() } }
+                if phone.knowsMyVoice || phone.settings.onlyMyVoice { Button("Forget my voice", role: .destructive) { phone.forgetMyVoice() } }
             }
         } header: { Text("Only my voice") } footer: { Foot {
             if phone.settings.onlyMyVoice, let turnedAway = phone.turnedAway { Text("At \(turnedAway.formatted(date: .omitted, time: .shortened)) I heard \u{201C}Hey Friday\u{201D}, but it didn't sound like you. If it was you, teach me your voice again, or turn this off.") }

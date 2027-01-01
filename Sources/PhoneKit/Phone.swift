@@ -278,9 +278,13 @@ public final class Phone {
 
     /// A file that couldn't be read is still kept, so there is something to delete.
     public private(set) var hasOldHistory = false
+    @ObservationIgnored private var toldOfVoice = false
     private func tellWhatMoved() {
         hasOldHistory = store.hasOld("history.json")
-        let news = store.news()
+        var news = store.news()
+        // While the iPhone is locked, it may only be shut for now.
+        if settings.onlyMyVoice, mine == nil, !hands.isLocked, !toldOfVoice, !news.contains(PhoneStore.lostVoice) { news.append(PhoneStore.lostVoice) }
+        if news.contains(PhoneStore.lostVoice) { toldOfVoice = true }
         if !news.isEmpty { tell(news.joined(separator: ". ")) }
     }
 
@@ -384,7 +388,7 @@ public final class Phone {
         if agreeing == nil, missing == nil { isFromMac = false }
         (isListening, wasStopped) = (true, false)
         if settings.speaks { getVoiceReady() }
-        let isYesOrNo = agreeing != nil, looks = (byItself || agreeing != nil || isCalled) && settings.onlyMyVoice && mine != nil
+        let isYesOrNo = agreeing != nil, looks = (byItself || agreeing != nil || isCalled) && settings.onlyMyVoice
         if isYesOrNo { hears(agreeing?.ears == .notYou ? .notYou : .open) } else { show(.listening("")) }
         hearing = Task {
             // Stopped before it began: then the microphone stays closed.
@@ -687,7 +691,9 @@ public final class Phone {
     }
 
     private func isYou(_ one: Overheard, isAnswer: Bool = false) async -> Bool {
-        guard settings.onlyMyVoice, let mine, let waker else { return true }
+        guard settings.onlyMyVoice else { return true }
+        // Without your print nobody is you.
+        guard let mine, let waker else { return false }
         return await waker.isSame(one.sound, as: mine, isAnswer: isAnswer)
     }
 
@@ -756,12 +762,16 @@ public final class Phone {
             sounds.append(sound)
         }
         let new = try await waker.learn(sounds)
+        // It takes the place of one that couldn't be read.
+        shut.remove(PhoneStore.voice)
         keep(new, PhoneStore.voice)
+        store.forgetOld(PhoneStore.voice)
         (mine, knowsMyVoice, turnedAway) = (new, true, nil)
         settings.onlyMyVoice = true
     }
 
     public func forgetMyVoice() {
+        shut.remove(PhoneStore.voice)
         store.forget(PhoneStore.voice)
         (mine, knowsMyVoice, turnedAway) = (nil, false, nil)
         settings.onlyMyVoice = false
@@ -1661,7 +1671,7 @@ public final class Phone {
         asked = number
         // An older Mac asks for "Yes" when it deletes, too.
         var new = Agreeing(title: title, message: words, yes: yes, byHand: byHand ?? (yes != "Send"))
-        (new.onlyYou, new.place) = (settings.onlyMyVoice && mine != nil, place ?? list?.first { $0.state == .going }?.place)
+        (new.onlyYou, new.place) = (settings.onlyMyVoice, place ?? list?.first { $0.state == .going }?.place)
         if new.byHand, bySpeech { new.ears = .byHand }
         agreeing = new
         return new
