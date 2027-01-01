@@ -11,6 +11,8 @@ public final class StrangeApp: TargetApp {
         public var on: Set<String> = []
         /// What was kept, so a test can look at it.
         public var kept: [String] = []
+
+        public init(page: String = "home", typed: [String: String] = [:], on: Set<String> = []) { (self.page, self.typed, self.on) = (page, typed, on) }
     }
 
     public let name: String
@@ -23,10 +25,13 @@ public final class StrangeApp: TargetApp {
     public private(set) var now: Duration = .zero
 
     public init(
-        _ name: String, ownNames: [String] = [], items: @escaping @Sendable (State) -> [Item], pressed: @escaping @Sendable (Item, inout State) -> Void
+        _ name: String, ownNames: [String] = [], from state: State = State(), items: @escaping @Sendable (State) -> [Item], pressed: @escaping @Sendable (Item, inout State) -> Void
     ) {
-        (self.name, self.ownNames, self.items, self.pressed) = (name, ownNames, items, pressed)
+        (self.name, self.ownNames, self.state, self.items, self.pressed) = (name, ownNames, state, items, pressed)
     }
+
+    /// As if you had gone there yourself.
+    public func show(_ page: String) { state.page = page }
 
     public func look() -> Screen {
         Screen(items(state).enumerated().map { place, item in

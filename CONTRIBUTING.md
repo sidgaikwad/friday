@@ -9,6 +9,7 @@ You need a Mac with Apple silicon, macOS 15 or later, and Apple's Command Line T
 ```bash
 ./test                       # everything
 ./test --filter "Permit"     # some of it
+./bench                      # ten big tasks for your own AI, on a pretend Mac; uses up some of your plan
 ./friday                     # build and open the app; needs an "Apple Development" certificate
 ```
 
