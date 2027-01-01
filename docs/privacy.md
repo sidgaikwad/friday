@@ -64,7 +64,7 @@ In `~/Library/Application Support/Friday`:
 
 | | What is in it | Turn it off or delete it |
 |---|---|---|
-| Saved tasks | The steps, with blanks. No names and no messages | **Learned** to delete, **Privacy** to turn off |
+| Saved tasks | The steps, with blanks. In Notes and Calculator no name and no message is kept. In any other app, and for a request with several apps, your sentence can stay as you said it, **with names and messages in it** | **Learned** to delete, **Privacy** to turn off |
 | History | What you asked and how it went, **with the names in it** | **Privacy** |
 | Voice models | What hears and speaks | **Voice** |
 
