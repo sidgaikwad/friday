@@ -178,8 +178,13 @@ func aYesDoesNotCountIfTheScreenChanged(change: String) async throws {
     #expect(stop.description.contains("Look at the app before you try again"))
 }
 
-@Test(arguments: ["type hi to Maya but don't hit send", "message Maya hi, don’t press send", "Text Maya hi but do not tap the send button", "tell Maya hi without pressing send", "tell Maya hi but do not text it"])
+@Test(arguments: ["type hi to Maya but don't hit send", "message Maya hi, don’t press send", "Text Maya hi but do not tap the send button", "tell Maya hi without pressing send", "tell Maya hi but never click send", "tell Maya hi but do not text it"])
 func sayingNotToPressSendMeansNotToSend(words: String) throws {
     #expect(!SendingWords.ask(for: words))
     #expect(!Permit(yourWords: words, plan: try Plan(reading: toMaya), app: "Chat").actions.contains(.risky(.send)))
+}
+
+@Test(arguments: ["Type hi to Maya and hit send", "message Maya hi and press send", "Text Maya hi, then tap the send button"])
+func sayingToPressSendStillMeansToSend(words: String) {
+    #expect(!SendingWords.forbid(words) && SendingWords.ask(for: words))
 }

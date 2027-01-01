@@ -55,9 +55,12 @@ enum SendingWords {
     ]
     private static let notSend = [
         "draft", "don t send", "dont send", "do not send", "not send", "without sending", "never send", "don t text", "dont text",
-        "do not text", "hit send", "press send", "tap send", "click send", "pressing send", "hitting send", "press the send", "hit the send", "tap the send", "click the send",
+        "do not text",
         "mat bhejo", "mat bhejna", "pathavu nako", "मत भेजो", "पाठवू नको",
-    ]
+    ] + ["don t", "dont", "do not", "never", "without"].flatMap { not in
+        // "And hit send" asks for it, so only the "don't" forbids.
+        ["hit", "press", "tap", "click", "hitting", "pressing", "tapping", "clicking"].flatMap { ["\(not) \($0) send", "\(not) \($0) the send"] }
+    }
 
     private static let you = [
         "myself", "my self", "me", "my own chat", "my chat", "my own whatsapp", "my own number",
