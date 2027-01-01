@@ -37,6 +37,12 @@ public enum Glance {
         return plain.isEmpty ? "I looked, but I have no answer to that" : String(plain.prefix(1500))
     }
 
+    /// Years and prices in a table can add up too, but few start the way a card does.
+    private static func startsACard(_ digits: [Int]) -> Bool {
+        let four = digits.prefix(4).reduce(0) { $0 * 10 + $1 }
+        return (3000...6999).contains(four) || (8100...8299).contains(four) || (2221...2720).contains(four)
+    }
+
     /// Thirteen to nineteen digits that add up the way the numbers of bank cards do.
     public static func hasCardNumber(_ line: String) -> Bool {
         for run in line.split(whereSeparator: { !$0.isASCII || !($0.isNumber || " -.".contains($0)) }) {
@@ -46,7 +52,7 @@ public enum Glance {
                 for end in start..<groups.count {
                     let digits = groups[start...end].flatMap(\.self)
                     guard digits.count <= 19 else { break }
-                    guard digits.count >= 13 else { continue }
+                    guard digits.count >= 13, end - start == groups.count - 1 || startsACard(digits) else { continue }
                     let sum = digits.reversed().enumerated().reduce(0) { $0 + ($1.offset % 2 == 0 ? $1.element : $1.element * 2 > 9 ? $1.element * 2 - 9 : $1.element * 2) }
                     if sum % 10 == 0 { return true }
                 }
