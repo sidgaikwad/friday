@@ -29,7 +29,9 @@ import Testing
 @Test(.enabled(if: ProcessInfo.processInfo.environment["FRIDAY_BENCH"] != nil, "only for ./bench"))
 func theTenBigTasksWithARealBrain() async throws {
     let wanted = ProcessInfo.processInfo.environment["FRIDAY_BENCH"] ?? ""
-    let tasks = BigTask.all.filter { wanted == "all" || $0.number == wanted || $0.number.dropLast() == wanted && $0.number.last?.isLetter == true }
+    let numbers = wanted.split(separator: " ").map(String.init)
+    // "3" is both 3a and 3b.
+    let tasks = BigTask.all.filter { wanted == "all" || numbers.contains($0.number) || numbers.contains($0.number.trimmingCharacters(in: .letters)) }
     try #require(!tasks.isEmpty, "There is no task \(wanted)")
     let brain = try await yourBrain(), file = URL.temporaryDirectory.appending(path: "friday-bench.txt")
     var runs: [BenchRun] = [], left = 150, story = ""

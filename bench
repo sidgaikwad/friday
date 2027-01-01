@@ -1,7 +1,7 @@
 #!/bin/sh
 # Gives ten big tasks to the AI you picked in Friday, on a pretend Mac. No real app is touched.
 #   ./bench      all of them: at most 150 questions to the AI, and they count against your plan
-#   ./bench 3    only that one: at most 30
+#   ./bench 3    only that one: at most 30. Several work too: ./bench 1 3 4
 set -eu
 cd "$(dirname "$0")"
-FRIDAY_BENCH="${1:-all}" exec ./test --filter theTenBigTasksWithARealBrain
+FRIDAY_BENCH="${*:-all}" exec ./test --filter theTenBigTasksWithARealBrain
