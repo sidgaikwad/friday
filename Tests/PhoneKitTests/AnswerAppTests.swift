@@ -103,3 +103,16 @@ import Testing
     await one.until { !one.phone.isBusy }
     #expect(one.opened.isEmpty && one.phone.turns.last?.answer.contains("ChatGPT app can't take a question") == true)
 }
+
+/// Any app and any web page can open a link, so none may start the listening. Friday's own widgets use an intent, and the star of the Lock Screen has no link then.
+@Test @MainActor func aLinkOnlyOpensFriday() throws {
+    let one = Way()
+    for link in ["friday://listen", "friday://open", "friday://app/listen"] { one.phone.cameBack(with: URL(string: link)!) }
+    #expect(!one.phone.isListening && !one.phone.isBusy && one.phone.turns.isEmpty)
+    let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../iPhone")
+    var all: [String: String] = [:]
+    for case let file as URL in FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)! where file.pathExtension == "swift" { all[file.lastPathComponent] = try String(contentsOf: file, encoding: .utf8) }
+    #expect(all.filter { $0.value.contains("friday://listen") }.isEmpty)
+    let app = try #require(all["FridayPhoneApp.swift"])
+    #expect(app.contains(".onOpenURL { Self.phone.cameBack(with: $0) }") && app.components(separatedBy: "onOpenURL").count == 2)
+}
