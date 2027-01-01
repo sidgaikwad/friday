@@ -15,7 +15,7 @@ Most interesting are ways to:
 
 ## What we promise
 
-- The question before sending, deleting, paying and signing in can't be turned off. Only for a message to Claude Code you can, in **Safety**, and a message about deleting, keys, passwords or money still asks.
+- The question before sending, deleting, paying and signing in can't be turned off. Only for a message to Claude Code you can, in **Safety**, and a message with a word such as delete, password or pay still asks.
 - The permit is made from your words, before the AI is asked.
 - Keys are kept in the Mac's Keychain, sent only to their own company, and never written to a file or a log.
 - Nothing is reported to us.
