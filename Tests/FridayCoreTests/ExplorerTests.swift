@@ -197,3 +197,37 @@ func aBoxWithWordsStopsBeforeTheQuestion(value: String, typing: String) async {
     for name in ["Call 98 20 33 44 11", "Phone 06 12 34 56 78", "Code 48 21 93"] { #expect(!privacy.mayShow(name), "\(name)") }
     for name in ["Timer 2", "Page 2 of 10", "Alarm 07:30"] { #expect(privacy.mayShow(name), "\(name)") }
 }
+
+/// Twelve small slips, each followed by a step that worked, are no reason to give up.
+@Test func aStepThatWorkedWipesOutWhatWentWrongBefore() async {
+    let app = StrangeApp("Ticks") { state in [Item(.button, "Next")] + state.kept.map { Item(.text, $0) } } pressed: { _, state in state.kept.append("step \(state.kept.count + 1)") }
+    final class Slips: Brain {
+        let name = "slips", asked = Mutex(0)
+        func answer(system: String, prompt: String) async throws -> BrainAnswer {
+            let turn = asked.withLock { $0 += 1; return $0 }
+            if turn == 25 { return BrainAnswer(text: "see button \"Next\"\ndone \"Twelve\"") }
+            return BrainAnswer(text: turn % 2 == 1 ? "press button \"Save \(turn)\"\nlook \"x\"" : "press button \"Next\"\nlook \"x\"")
+        }
+    }
+    var explorer = Explorer(brain: Slips(), app: "Ticks", said: "in Ticks, go on twelve times", ownNames: [])
+    explorer.mostTurns = 30
+    #expect(await explorer.run(in: app) == .done("Twelve", recipe: nil, usedAI: true))
+    #expect(app.state.kept.count == 12)
+}
+
+@Test func whatFailedTwiceIsNotTriedAgainAndACircleEnds() async {
+    let app = StrangeApp("Doors") { state in [Item(.button, "Open"), Item(.button, "Close"), Item(.text, state.page)] } pressed: { item, state in state.page = item.name == "Open" ? "open now" : "home" }
+    // It works each time, and leads nowhere.
+    let open = "press button \"Open\"\nlook \"x\"", close = "press button \"Close\"\nlook \"x\""
+    var circle = Explorer(brain: Script(open, close, open, close, open, close, open, close), app: "Doors", said: "in Doors, open it", ownNames: [])
+    circle.mostTurns = 30
+    #expect(await circle.run(in: app) == .stopped("it went in a circle"))
+    // The same step in other company.
+    func way(_ name: String, _ page: String) -> String { "press button \"\(name)\"\nsee text \"\(page)\"\npress button \"Nope\"\nlook \"x\"" }
+    let brain = Script(way("Open", "open now"), way("Close", "home"), way("Open", "open now"), "cannot \"no\"")
+    var often = Explorer(brain: brain, app: "Doors", said: "in Doors, go", ownNames: ["open now"])
+    often.mostTurns = 30
+    app.show("home")
+    #expect(await often.run(in: app) == .cannot("no"))
+    #expect(brain.all.contains("that didn't work twice") && app.state.page == "home")
+}

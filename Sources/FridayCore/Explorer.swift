@@ -9,6 +9,8 @@ public struct Explorer: Sendable {
         /// With a recipe if it can be repeated. `usedAI` is false if it already was one.
         case done(String, recipe: Recipe?, usedAI: Bool)
         case need(String)
+        /// It may be found somewhere else, such as on a website.
+        case find(String)
         case cannot(String)
         case stopped(String)
     }
@@ -19,6 +21,10 @@ public struct Explorer: Sendable {
     public var runner = Runner()
     /// How many times the AI may be asked for one task.
     public var mostTurns = 7
+    /// What was done already, if it begins again after a question to you.
+    public var before: [String] = []
+    /// Hears about each of its own steps, and each one that didn't work, the way the AI is told.
+    public var notes: @Sendable (String) -> Void = { _ in }
 
     public init(brain: any Brain, app: String, said: String, ownNames: some Sequence<String>) {
         self.init(brain: brain, app: app, wish: .init(said), ownNames: ownNames)
@@ -47,9 +53,20 @@ public struct Explorer: Sendable {
         agree: (Question) async -> Bool = { _ in false }
     ) async -> Outcome {
         let target = Plain(app: real)
-        var done: [String] = []
+        var done = before
+        func note(_ words: String) {
+            done.append(words)
+            notes(words)
+        }
+        /// In a row. A step that worked wipes them out.
         var setbacks = 0
-        var worked: [Plan] = []
+        /// Which steps failed, and which answers came on which screen. The same thing isn't tried a third time.
+        var failures: [String: Int] = [:], rounds: [String: Int] = [:]
+        var worked: [Plan] = [], wentWrong = false
+        func setBack() {
+            setbacks += 1
+            wentWrong = true
+        }
         var looked = false
         /// True if a picture gave names to buttons that had none. Once per task.
         func lookAtOnePicture() async throws -> Bool {
@@ -61,7 +78,7 @@ public struct Explorer: Sendable {
             try sending(Planner.Sent(system: Helper.instructions, prompt: prompt + "\n(and one picture, \(picture.count / 1000) KB, with private things covered)"))
             let names = Helper.read(try await brain.answer(system: Helper.instructions, prompt: prompt, picture: picture).text)
             target.call(names)
-            if !names.isEmpty { done.append("Some buttons had no name. A picture was used to name them.") }
+            if !names.isEmpty { note("Some buttons had no name. A picture was used to name them.") }
             return !names.isEmpty
         }
         do {
@@ -71,12 +88,10 @@ public struct Explorer: Sendable {
                 again.mustChange = false
                 for plan in plans {
                     _ = try await steady(target)
-                    var steps: [String] = []
                     let result = await again.run(plan, permit: permit(for: plan), alreadyOpen: true, in: target, agree: { _ in false }, report: { line, proof in
-                        steps.append("\(line.step)")
+                        note("\(line.step)")
                         report(line, proof)
                     })
-                    done += steps
                     if case .done(let summary) = result {
                         guard try await isKept(plan, in: target) else { return .stopped(Self.notKept) }
                         return .done(summary, recipe: nil, usedAI: false)
@@ -86,8 +101,8 @@ public struct Explorer: Sendable {
                         // If nothing was done yet, it is a fresh start.
                         if case .stopped(let stop) = result, stop.unproven == nil, done.isEmpty { break }
                         // The app changed. The AI goes on from here, and is told what was done.
-                        if case .stopped(let stop) = result { done.append(Self.setback(stop)) }
-                        setbacks += 1
+                        if case .stopped(let stop) = result { note(Self.setback(stop)) }
+                        setBack()
                         break
                     }
                 }
@@ -101,6 +116,7 @@ public struct Explorer: Sendable {
                 let plan: Plan
                 do {
                     switch try Planner.read(answer.text, mayLook: true) {
+                    case .find(let what): return .find(what)
                     case .need(let question):
                         if try await lookAtOnePicture() { continue }
                         return .need(question)
@@ -110,6 +126,10 @@ public struct Explorer: Sendable {
                     case .plan(let read): plan = read
                     }
                     try mustProve(plan)
+                    let round = "\(screen)\n\(plan.lines.map { "\($0.step)" })"
+                    rounds[round, default: 0] += 1
+                    guard rounds[round]! < 3 else { return .stopped("it went in a circle") }
+                    if let twice = plan.lines.first(where: { failures["\($0.step)", default: 0] > 1 }) { throw PlanRefused(problems: [.init(line: twice.number, reason: "that didn't work twice; take another way")]) }
                     var guesses: [String] = [], written = screen.holdsWords
                     for line in plan.lines {
                         // Found whatever its capitals, like every name.
@@ -130,34 +150,36 @@ public struct Explorer: Sendable {
                         }
                     }
                 } catch let why as PlanRefused {
-                    setbacks += 1
+                    setBack()
                     guard setbacks < 3 else { return .stopped("the AI's plan isn't one I can follow: \(why)") }
-                    done.append("Your last plan was refused and not started: \(why)")
+                    note("Your last plan was refused and not started: \(why)")
                     continue
                 }
-                var steps: [String] = []
                 let result = await runner.run(plan, permit: permit(for: plan), alreadyOpen: true, in: target, agree: { _ in false }, report: { line, proof in
-                    steps.append("\(line.step)")
+                    note("\(line.step)")
                     report(line, proof)
                 })
-                done += steps
                 switch result {
                 case .done(let summary):
                     guard try await isKept(plan, in: target) else { return .stopped(Self.notKept) }
                     worked.append(plan)
                     // After a wrong turn, the steps aren't worth repeating.
-                    return .done(summary, recipe: setbacks == 0 ? Recipe(said: said, app: app, plans: worked) : nil, usedAI: true)
-                case .paused: worked.append(plan)
+                    return .done(summary, recipe: !wentWrong ? Recipe(said: said, app: app, plans: worked) : nil, usedAI: true)
+                case .paused:
+                    worked.append(plan)
+                    setbacks = 0
                 case .refused(let why):
-                    setbacks += 1
+                    setBack()
                     guard setbacks < 3 else { return .stopped("that isn't allowed in an app I don't know: \(why)") }
-                    done.append("Your last plan was refused and not started: \(why)")
+                    note("Your last plan was refused and not started: \(why)")
                 case .stopped(let stop):
                     try Task.checkCancellation()
-                    setbacks += 1
+                    if !stop.proven.isEmpty { setbacks = 0 }
+                    setBack()
                     if setbacks == 2, try await lookAtOnePicture() { setbacks = 1 }
                     guard setbacks < 3 else { return .stopped("\(stop)") }
-                    done.append(Self.setback(stop))
+                    failures["\((stop.unproven ?? stop.line).step)", default: 0] += 1
+                    note(Self.setback(stop))
                 }
             }
             return .stopped("it took too many steps")
@@ -214,10 +236,11 @@ public struct Explorer: Sendable {
     static let instructions = """
         You control a Mac app for the user, a few steps at a time. A program does your steps and checks each one. You have never seen this app before, so go by the names on its screen. Names that may be private are hidden from you, and only counted.
 
-        Answer with one of these three, and nothing else. No explanation, no code marks.
+        Answer with one of these four, and nothing else. No explanation, no code marks.
         1. The next steps.
         2. need "question": only if something is missing that only the user knows. One short question.
-        3. cannot "reason": if this app can't do it, or if it needs sending, deleting, paying or signing in, which is not allowed here.
+        3. find "what is missing": if it isn't here, but stands on a website or in another app.
+        4. cannot "reason": if this app can't do it, or if it needs sending, deleting, paying or signing in, which is not allowed here.
 
         One step per line:
         press KIND "name"
@@ -237,6 +260,7 @@ public struct Explorer: Sendable {
         - A checkbox is "on" or "off": see checkbox "Dark mode" = "on". Press it only if it isn't right yet.
         - type works only in an empty box. It doesn't press Return. After typing, press the button that keeps it, if there is one.
         - A button called "Unnamed button 1" has no name and can't be pressed. If you need one of those, answer cannot, and a picture will be used to name it.
+        - Once you have seen a form, you know it. So for several things of the same kind, don't use look between them: write the steps for as many as you can in one answer, with see field "Title" = "" after the button that opens the form.
         - Do only what the user asked. Don't change anything else. If a step didn't work, try another way once.
         - Write text as the user gave it, in their language.
 

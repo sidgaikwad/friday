@@ -1,0 +1,85 @@
+import Foundation
+import FridayCore
+import Synchronization
+
+/// What counts for one whole task, whatever its lines are. It keeps the limits, so that a task always ends.
+final class OneTask: Sendable {
+    static let mostCalls = 40, longest = Duration.seconds(15 * 60)
+
+    struct Enough: Error, CustomStringConvertible { let description: String }
+    private struct State {
+        var calls = 0
+        var brief: String?
+    }
+    private let state = Mutex(State()), now: @Sendable () -> Duration, began: Duration
+
+    init(now: @escaping @Sendable () -> Duration = { .seconds(ProcessInfo.processInfo.systemUptime) }) { (self.now, began) = (now, now()) }
+
+    /// Why it must end now.
+    func enough() -> String? {
+        if now() - began > Self.longest { return "I stop after 15 minutes" }
+        return state.withLock { $0.calls } >= Self.mostCalls ? "I stop after asking the AI \(Self.mostCalls) times" : nil
+    }
+
+    func count() throws {
+        if let why = enough() { throw Enough(description: why) }
+        state.withLock { $0.calls += 1 }
+    }
+
+    /// What History may hold of the end, if what was said may have something in it that was read.
+    var brief: String? {
+        get { state.withLock { $0.brief } }
+        set { state.withLock { $0.brief = newValue } }
+    }
+}
+
+/// A brain that is asked only so often in one task.
+struct Limited: Brain {
+    let brain: any Brain, task: OneTask
+    var name: String { brain.name }
+
+    func answer(system: String, prompt: String) async throws -> BrainAnswer {
+        try task.count()
+        return try await brain.answer(system: system, prompt: prompt)
+    }
+    func answer(system: String, prompt: String, picture: Data) async throws -> BrainAnswer {
+        try task.count()
+        return try await brain.answer(system: system, prompt: prompt, picture: picture)
+    }
+}
+
+struct LimitedLive: LiveSteps {
+    let live: any LiveSteps, task: OneTask
+    var name: String { live.name }
+
+    func answer(system: String, prompt: String) async throws -> BrainAnswer {
+        try task.count()
+        return try await live.answer(system: system, prompt: prompt)
+    }
+    func answer(system: String, prompt: String, picture: Data) async throws -> BrainAnswer {
+        try task.count()
+        return try await live.answer(system: system, prompt: prompt, picture: picture)
+    }
+    func close() async -> BrainAnswer? { await live.close() }
+}
+
+/// What one line did, for the AI that writes the next ones. Why a step failed can hold words from the screen, so only what the AI may know gets in here.
+final class Trace: Sendable {
+    private let state = Mutex<(steps: [String], why: String?, isOver: Bool)>(([], nil, false))
+
+    func did(_ step: String) { state.withLock { $0.steps.append(step) } }
+    func why(_ why: String) { state.withLock { $0.why = why } }
+    /// You said no, or something may have been sent. Then no other way is looked for.
+    func agreed(_ question: Question, _ yes: Bool) { if !yes || question.risk != nil { state.withLock { $0.isOver = true } } }
+    var isOver: Bool { state.withLock { $0.isOver } }
+    var steps: [String] { state.withLock { $0.steps } }
+
+    /// `didWork`: then only its steps are of use.
+    func told(didWork: Bool) -> String? {
+        let (steps, why, _) = state.withLock { $0 }
+        if didWork { return nil }
+        // The last ones say best how far it got, and what was kept is among them.
+        let shown = steps.suffix(80).filter { !$0.hasPrefix("look ") && !$0.hasPrefix("see ") }
+        return "Why: \(why ?? "it didn't get to the end")" + (shown.isEmpty ? "" : "\nIts steps there, which stay done:\n" + shown.joined(separator: "\n"))
+    }
+}

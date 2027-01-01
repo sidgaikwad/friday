@@ -695,6 +695,10 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             model.next = using.map { "Thinking, with \($0)" } ?? "Thinking"
             tellPhone { .doing(id: $0, "Thinking") }
             if line == nil { show(.thinking(replied ?? using ?? model.said)) }
+        case .planning(let words):
+            model.next = words
+            tellPhone { .doing(id: $0, words) }
+            show(.working(words, proven: over, of: max(1, model.list.count)))
         case .looking(let app):
             inApp = app
             model.next = "Looking at \(app)"

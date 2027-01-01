@@ -128,17 +128,12 @@ public struct Router: Sendable {
         4. A website to open, or something to look for on the web: reply with one line, site "ADDRESS". For example: site "github.com", or site "google.com/search?q=cheap+flights". That only opens the page. If they want to know something that is written there, reply with two lines, as in 6: the site, and a look.
         5. A question about what is on their screen right now, which you can't answer without seeing it: reply with one word, look. The user is then asked, and you get a picture. Not for something you two just talked about.
         6. Something that needs more than one app, or several separate things to do: reply with a list, one job per line, in the order they should happen. Nothing else, no code marks. These lines exist:
-        app "NAME" "ONE THING TO DO THERE"
-        site "ADDRESS" "WHAT THE PAGE IS FOR"
-        look "WHAT TO FIND OUT FROM THE PAGE OR WINDOW IN FRONT"
-        ask "ONE SHORT QUESTION TO THE USER", again with the answers the user named: ask "Which day: Monday or Tuesday?"
+        \(NextLines.lines)
 
         For the list:
-        - Another program does each app line, and it sees only that line. So write it as a full request with everything it needs: names, exact words, times, and dates as day, month and year.
-        - One line for each thing: two events are two lines, two reminders are two lines, one message to one person is one line.
-        - In a later line, {2} stands for what came of line 2. Use it for what the user chose or what was found, such as "Add an event: Flight to Rome, 5 May 2027 at {2}". Only for a look, ask or app line above it.
-        - look only right after a site or app line, when the user wants to know what is written there, or a later line needs it. The user is asked before it, and what it finds is told to them at the end.
-        - ask only for a choice that is the user's, and only if a later line needs it. At most two.
+        \(NextLines.rules)
+        - At most two ask lines.
+        - If what comes later depends on what you will find, write only the lines up to there, and then last: then "WHAT IS STILL TO DO". You are asked again, with what was found. Don't if {2} is enough.
         - A message to somebody comes last, and {2} never stands in it if line 2 is an ask: that was said to you, not to them. If they didn't say in which app, reply only need "In which app?".
         - Never buy, book, pay, sign in or delete: open the page, and leave that to the user. Never make up a time, a price, a name or a place that you don't know.
         - Do what they asked and what plainly belongs to it, and no more. At most 12 lines. One app and one thing is never a list.

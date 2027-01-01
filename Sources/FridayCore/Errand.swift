@@ -22,10 +22,24 @@ public struct Errand: Codable, Equatable, Sendable {
 
         /// The jobs whose result this one needs, counting from 1.
         public var needs: [Int] { words.matches(of: /\{(\d{1,2})\}/).compactMap { Int($0.output.1) } }
+
+        /// "Open Notes" and nothing more, which may be done as often as needed.
+        public var onlyOpens: Bool { if case .app(let name) = place { Self.onlyOpens(words, name) } else { false } }
+
+        /// "Open Safari" and nothing more needs no AI.
+        public static func onlyOpens(_ said: String, _ app: String) -> Bool {
+            func plain(_ text: String) -> [String] { text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init) }
+            let words = plain(said).filter { !["please", "the", "app", "up", "my", "can", "you", "friday", "hey"].contains($0) }
+            return ["open", "launch", "start"].contains { words == [$0] + plain(app) }
+        }
     }
 
     public let jobs: [Job]
-    public init(_ jobs: [Job]) { self.jobs = jobs }
+    /// What is still to do once these are done. Then the AI is asked again, with what was found.
+    public let then: String?
+    /// What you hear at the end, if all of it went well. Only in a list that was written along the way.
+    public let finish: String?
+    public init(_ jobs: [Job], then: String? = nil, finish: String? = nil) { (self.jobs, self.then, self.finish) = (jobs, then, finish) }
 
     /// The apps in it, each once.
     public var apps: [String] {
@@ -45,9 +59,10 @@ extension Errand {
 
     /// `nil` if it isn't a list of jobs at all.
     init?(reading text: String) throws {
-        var lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        if lines.count > 2, lines[0].hasPrefix("```"), lines[lines.count - 1] == "```" { lines = Array(lines.dropFirst().dropLast()) }
+        var lines = Self.lines(in: text)
         guard let first = lines.first, Self.job(in: first) != nil else { return nil }
+        let then = lines.last.flatMap { Plan.oneSentence(after: "then", in: $0) }
+        if then != nil { lines.removeLast() }
         var jobs: [Job] = []
         for (place, line) in lines.enumerated() {
             guard let job = Self.job(in: line) else { throw ErrandRefused(description: "I can't read line \(place + 1) of the AI's list") }
@@ -59,7 +74,36 @@ extension Errand {
             jobs.append(job)
         }
         guard jobs.count <= Self.most else { throw ErrandRefused(description: "that would be \(jobs.count) steps, and I do at most \(Self.most) at once") }
-        self.init(jobs)
+        self.init(jobs, then: then)
+    }
+
+    /// The next lines, written after `over` lines were done. `known`: those that brought something.
+    public init(reading text: String, after over: Int, known: Set<Int>) throws {
+        var lines = Self.lines(in: text), jobs: [Job] = []
+        let finish = lines.last.flatMap { Plan.oneSentence(after: "finish", in: $0) }, then = lines.last.flatMap { Plan.oneSentence(after: "then", in: $0) }
+        if finish != nil || then != nil { lines.removeLast() }
+        func check(_ numbers: [Int]) throws {
+            for number in numbers {
+                let isNew = number > over && number - over <= jobs.count
+                if isNew, case .site = jobs[number - over - 1].place { throw ErrandRefused(description: "{\(number)} is a page that nobody read") }
+                guard isNew || known.contains(number) else { throw ErrandRefused(description: "{\(number)} isn't known") }
+            }
+        }
+        for line in lines {
+            guard let job = Self.job(in: line) else { throw ErrandRefused(description: "line \(over + jobs.count + 1) can't be read") }
+            try check(job.needs)
+            jobs.append(job)
+        }
+        if let finish { try check(Job(.look, finish).needs) }
+        guard !jobs.isEmpty || finish != nil else { throw ErrandRefused(description: "there was no line in it") }
+        guard jobs.count <= Self.most else { throw ErrandRefused(description: "those were \(jobs.count) lines, and \(Self.most) at once are the most") }
+        self.init(jobs, then: then, finish: finish)
+    }
+
+    private static func lines(in text: String) -> [String] {
+        let lines = WhatWasRead.bare(text).split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        // Some answers come wrapped as code.
+        return lines.count > 2 && lines[0].hasPrefix("```") && lines[lines.count - 1] == "```" ? Array(lines.dropFirst().dropLast()) : lines
     }
 
     private static func job(in line: String) -> Job? {
@@ -84,7 +128,7 @@ extension Errand {
     /// A page before a question to you is left alone: there you look yourself. Each look still asks you first.
     public func reading(for said: String) -> Errand {
         guard Asked(said) != .no, !jobs.contains(where: \.finds) else { return self }
-        let wish = Self.carried(said)
+        let wish = Self.carried(said, isRead: false)
         var new: [Job] = [], moved: [Int: Int] = [:]
         for (place, job) in jobs.enumerated() {
             new.append(Job(job.place, job.words.replacing(/\{(\d{1,2})\}/) { "{\(moved[Int($0.output.1) ?? 0] ?? 0)}" }))
@@ -92,7 +136,7 @@ extension Errand {
             guard case .site = job.place, place + 1 == jobs.count || jobs[place + 1].place != .ask else { continue }
             new.append(Job(.look, jobs.count == 1 ? wish : "\(new[new.count - 1].words), to answer: \(wish)"))
         }
-        return Errand(new)
+        return Errand(new, then: then)
     }
 }
 
@@ -188,6 +232,8 @@ extension Errand {
         /// Something a later job may need, from you or from the screen.
         case got(String)
         case failed(String)
+        /// It may not be done, so no other way is looked for.
+        case refused(String)
         /// You said no, or didn't answer.
         case left(String)
     }
@@ -200,47 +246,19 @@ extension Errand {
         }
     }
 
-    /// One job after the other. If one fails, those that need it are left out, and the others go on.
+    /// One job after the other, and nothing is planned again. If one fails, those that need it are left out, and the others go on.
     /// `one` gets the job with its words filled in. If it throws a `CancellationError`, everything ends there.
     public func run(show: ([Line]) -> Void, one: (Int, Job) async throws -> Came) async -> [Line] {
-        var lines = lines, known: [Int: String] = [:]
-        show(lines)
-        for (place, job) in jobs.enumerated() {
-            if let missing = job.needs.first(where: { known[$0] == nil }) {
-                (lines[place].state, lines[place].proof) = (.left, "It needs step \(missing)")
-                show(lines)
-                continue
-            }
-            let job = Job(job.place, job.words.replacing(/\{(\d{1,2})\}/) { known[Int($0.output.1) ?? 0] ?? "" })
-            (lines[place].words, lines[place].state) = (job.words, .going)
-            show(lines)
-            do {
-                try Task.checkCancellation()
-                switch try await one(place + 1, job) {
-                case .done(let words):
-                    known[place + 1] = Self.carried(words)
-                    (lines[place].state, lines[place].proof) = (.done, words)
-                case .got(let words):
-                    known[place + 1] = Self.carried(words)
-                    (lines[place].state, lines[place].proof) = (.done, job.place == .ask ? "You said \(words)" : words)
-                case .failed(let why): (lines[place].state, lines[place].proof) = (.failed, why)
-                case .left(let why): (lines[place].state, lines[place].proof) = (.left, why)
-                }
-                try Task.checkCancellation()
-            } catch is CancellationError {
-                for place in lines.indices where !lines[place].isOver { (lines[place].state, lines[place].proof) = (.left, "Stopped") }
-                show(lines)
-                return lines
-            } catch { (lines[place].state, lines[place].proof) = (.failed, "\(error)") }
-            show(lines)
-        }
-        return lines
+        var course = Course(self)
+        await course.run(show: show, one: { try await one($0.number, $0.job) })
+        return course.lines
     }
 
-    /// One short line of text. It can't stand for another job's result again.
-    static func carried(_ words: String) -> String {
-        let plain = words.split(whereSeparator: \.isNewline).joined(separator: " ").filter { $0 != "{" && $0 != "}" }.trimmingCharacters(in: .whitespaces)
-        return plain.count > 400 ? String(plain.prefix(399)) + "…" : plain
+    /// One line of text, long enough for a note with twelve of them. It can't stand for another job's result again.
+    static func carried(_ words: String, isRead: Bool) -> String {
+        let parts = WhatWasRead.bare(words).filter { $0 != "{" && $0 != "}" }.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let plain = parts.enumerated().map { place, part in !isRead || place + 1 == parts.count || part.last.map { ".,;:!?".contains($0) } == true ? part : part + ";" }.joined(separator: " ")
+        return plain.count > 4000 ? String(plain.prefix(3999)) + "…" : plain
     }
 
     /// What is said at the end. `went`: nothing went wrong. What you said no to isn't wrong.
@@ -303,9 +321,9 @@ extension Errand.Job {
 }
 
 extension String {
-    fileprivate var bare: String { trimmingCharacters(in: CharacterSet(charactersIn: " .,:!?…")) }
+    var bare: String { trimmingCharacters(in: CharacterSet(charactersIn: " .,:!?…")) }
     /// A sentence of its own.
-    fileprivate var ended: String { last.map { ".!?…".contains($0) } == true ? self : self + "." }
+    var ended: String { last.map { ".!?…".contains($0) } == true ? self : self + "." }
     /// "Add the flight" within a sentence. A name or "WhatsApp" stays as it is.
     fileprivate var lowercasedFirst: String {
         guard let first = split(separator: " ").first, first.dropFirst().allSatisfy(\.isLowercase), count > first.count else { return self }

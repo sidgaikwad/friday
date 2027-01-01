@@ -56,6 +56,8 @@ private let apps = ["Clock", "Reminders", "Calendar", "Calculator", "Notes", "Wh
     #expect(result.outcome == .answered("I'm good, thanks. What can I do for you?", usedAI: false))
 }
 
+private struct NothingLeft: Error {}
+
 /// Gives its answers in order, and keeps what it was asked.
 private actor Script: Brain {
     nonisolated let name = "script"
@@ -64,6 +66,7 @@ private actor Script: Brain {
     init(_ answers: [String]) { self.answers = answers }
     func answer(system: String, prompt: String) async throws -> BrainAnswer {
         prompts.append(prompt)
+        guard !answers.isEmpty else { throw NothingLeft() }
         return BrainAnswer(text: answers.removeFirst(), tokensIn: 1, tokensOut: 1)
     }
 }

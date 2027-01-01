@@ -28,15 +28,27 @@ public enum Glance {
         ].contains(where: has)
     }
 
-    public static func request(_ said: String, of app: String, before: [Planner.Exchange] = [], now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
-        let words = Router.opening(before, now: now, zone: zone)
-        return Planner.Sent(system: instructions, prompt: words + "The picture is the window of \(quoted(app)) on the user's Mac, as it is now.\nThe user said: \(quoted(said))\n")
+    /// What it is for, if it is one line of a list. It decides how the answer is written, and lets the AI say that it isn't there.
+    public enum Use: Equatable, Sendable {
+        case aloud
+        /// A later line needs it, whole and word for word.
+        case passedOn
     }
 
+    public static func request(_ said: String, of app: String, for use: Use? = nil, before: [Planner.Exchange] = [], now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
+        let words = Router.opening(before, now: now, zone: zone) + "The picture is the window of \(quoted(app)) on the user's Mac, as it is now.\nThe user said: \(quoted(said))\n"
+        let list = use == nil ? "" : "If that isn't in the picture, answer only with one line: missing \"WHAT YOU SEE INSTEAD\".\n"
+        let whole = use == .passedOn ? "The next step needs your answer, and it isn't read out loud. So give all of it, word for word, with nothing before or after it. Several things are one line each, and what belongs together, such as a task and its date, stands in the same line.\n" : ""
+        return Planner.Sent(system: instructions, prompt: words + WhatWasRead.note(for: said) + list + whole)
+    }
+
+    /// `nil` unless the AI says that what was wanted isn't there. Then it is what it sees instead.
+    public static func missing(_ text: String) -> String? { Plan.oneSentence(after: "missing", in: text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+
     /// It is read out loud and shown as plain text.
-    public static func read(_ text: String) -> String {
+    public static func read(_ text: String, for use: Use? = nil) -> String {
         let plain = text.replacing("**", with: "").replacing("`", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return plain.isEmpty ? "I looked, but I have no answer to that" : String(plain.prefix(1500))
+        return plain.isEmpty ? "I looked, but I have no answer to that" : String(plain.prefix(use == .passedOn ? 4000 : 1500))
     }
 
     /// Years and prices in a table can add up too, but few start the way a card does.

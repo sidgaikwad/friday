@@ -205,6 +205,8 @@ public struct Planner: Sendable {
         /// Something is missing, so the AI has a question for you.
         case need(String)
         case cannot(String)
+        /// Something is missing that may be found somewhere else, such as on a website. Only in an app nobody prepared.
+        case find(String)
     }
 
     /// What you said, and what you answered when something was missing. An answer alone says little: "My notes" means something only after its question.
@@ -219,7 +221,7 @@ public struct Planner: Sendable {
 
         /// As the AI reads it.
         var told: String {
-            "The user said: \(quoted(said))\n" + answers.map { "You asked: \(quoted($0.question))\nThe user answered: \(quoted($0.answer))\n" }.joined()
+            "The user said: \(quoted(said))\n" + WhatWasRead.note(for: said) + answers.map { "You asked: \(quoted($0.question))\nThe user answered: \(quoted($0.answer))\n" }.joined()
         }
     }
 
@@ -259,10 +261,12 @@ public struct Planner: Sendable {
     }
 
     static func read(_ text: String, mayLook: Bool = false) throws -> Reply {
-        var lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        // The marks around what was read are only for the AI.
+        var lines = WhatWasRead.bare(text).split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         // Some answers come wrapped as code.
         if lines.count > 2, lines[0].hasPrefix("```"), lines[lines.count - 1] == "```" { lines = Array(lines.dropFirst().dropLast()) }
         if lines.count == 1 {
+            if mayLook, let what = Plan.oneSentence(after: "find", in: lines[0]) { return .find(what) }
             if let question = Plan.oneSentence(after: "need", in: lines[0]) { return .need(question) }
             if let why = Plan.oneSentence(after: "cannot", in: lines[0]) { return .cannot(why) }
         }
