@@ -6,6 +6,9 @@ public struct Fact: Codable, Equatable, Sendable {
     public let name: String
     public let thing: String
     public init(_ name: String, _ thing: String) { (self.name, self.thing) = (name, thing) }
+
+    /// As Friday says it: "your wife".
+    public static func yours(_ name: String) -> String { "your" + name.drop { $0 != " " } }
 }
 
 /// What you told Friday to remember. Only a sentence of yours ever adds to it.
@@ -30,6 +33,12 @@ public struct Facts: Codable, Equatable, Sendable {
         guard holds(fact) else { return false }
         list.removeAll { Self.same($0, fact) }
         return true
+    }
+
+    /// The one you picked. `nil` if your answer fits none or several.
+    public static func picked(_ answer: String, among facts: [Fact]) -> Fact? {
+        let fitting = facts.filter { mightBe(answer, $0.thing) }
+        return facts.first { sameName($0.thing, answer) } ?? (fitting.count == 1 ? fitting[0] : nil)
     }
 
     private func holds(_ fact: Fact) -> Bool { list.contains { Self.same($0, fact) } }

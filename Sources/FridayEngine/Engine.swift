@@ -31,6 +31,18 @@ public struct Engine: Sendable {
         case unanswered(String)
     }
 
+    /// What may be done with the facts you told Friday.
+    public enum Memory: Equatable, Sendable {
+        case on
+        /// Nothing new is kept. What is there can still be heard and forgotten.
+        case off
+        /// It isn't surely you, here at this Mac, so nothing is kept, told or forgotten. Says why.
+        case closed(String)
+    }
+
+    /// What History and the talk of the last minutes may hold of a request.
+    public enum Keeps: Sendable { case all, nothing }
+
     /// What it needs from you.
     public struct You: Sendable {
         public var tell: @Sendable (Event) -> Void
@@ -55,6 +67,7 @@ public struct Engine: Sendable {
     /// Your own list of apps that Friday must leave alone.
     public var blocked: Set<String> = []
     public var learns = true
+    public var memory = Memory.off
     /// Hears about each answer, for counting what was used.
     public var answered: @Sendable (String, BrainAnswer) -> Void = { _, _ in }
     public var mouseStops = true
@@ -107,8 +120,15 @@ public struct Engine: Sendable {
     // MARK: Doing it
 
     /// `stop` can be set from anywhere, at any time.
-    public func perform(_ said: String, stop: StopSignal, with you: You) async -> (outcome: Outcome, app: String) {
+    public func perform(_ said: String, stop: StopSignal, with you: You) async -> (outcome: Outcome, app: String, keeps: Keeps) {
         let said = said.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Before all else, so that no AI hears it.
+        if let wish = Facts.read(said) { return (await perform(wish, with: you), "", .nothing) }
+        let (outcome, app) = await carryOut(said, stop: stop, with: you)
+        return (outcome, app, .all)
+    }
+
+    private func carryOut(_ said: String, stop: StopSignal, with you: You) async -> (outcome: Outcome, app: String) {
         guard !said.isEmpty else { return (.unanswered("You said nothing"), "") }
         let installed = InstalledApp.all()
         let quick = Quick.read(said, apps: installed.map(\.name))
@@ -190,6 +210,38 @@ public struct Engine: Sendable {
             }
         }
         return (outcome, app)
+    }
+
+    // MARK: What you told Friday about you
+
+    private func perform(_ wish: Facts.Wish, with you: You) async -> Outcome {
+        if case .closed(let why) = memory { return .cannot(why) }
+        do {
+            switch wish {
+            case .secret: return .cannot("I don't keep passwords, codes, card numbers or keys, nor anything that looks like one. A password manager is the place for it")
+            case .unclear(let fact): return .cannot("I can't tell if that is a name, so I kept nothing. If it is, say: remember that \(fact.name) is called \(fact.thing)")
+            case .remember(let fact):
+                guard memory == .on else { return .cannot("I kept nothing, because remembering is off. You can turn it on in Privacy") }
+                guard try store.remember(fact) else { return .cannot("I know \(Facts.most) things already, so I kept nothing. Tell me one to forget first") }
+                return .answered("I'll remember: \(Fact.yours(fact.name)) is \(fact.thing)", usedAI: false)
+            case .list:
+                let all = try store.facts().list
+                guard !all.isEmpty else { return .answered("You haven't told me anything to remember", usedAI: false) }
+                let more = all.count > 5 ? " And \(all.count - 5) more, in facts.json in my folder." : ""
+                return .answered(all.suffix(5).reversed().map { "\(Fact.yours($0.name).capitalizedStart) is \($0.thing)." }.joined(separator: " ") + more, usedAI: false)
+            case .forget(let name, let thing):
+                let all = try store.facts().named(name).filter { thing == nil || sameName($0.thing, thing!) }
+                guard !all.isEmpty else { return .answered("I know nothing about \(Fact.yours(name))\(thing.map { " being \($0)" } ?? ""), so there is nothing to forget", usedAI: false) }
+                let question = "Which one should I forget: \(all.map(\.thing).joined(separator: " or "))?"
+                guard let fact = all.count == 1 ? all[0] : await you.answer(question).flatMap({ Facts.picked($0, among: all) }) else { return .unanswered(question) }
+                try store.forget(fact)
+                return .answered("I forgot that \(Fact.yours(fact.name)) is \(fact.thing)", usedAI: false)
+            case .forgetAll:
+                guard await you.agree(Question(risk: .delete, description: "Forget everything you told me to remember? This can't be undone")) else { return .stopped("I forgot nothing") }
+                try store.forgetFacts()
+                return .answered("I forgot everything you told me to remember", usedAI: false)
+            }
+        } catch { return .cannot("I can't open or save what you told me to remember: \(error.localizedDescription)") }
     }
 
     // MARK: Small things, without AI
@@ -552,4 +604,8 @@ extension Step {
         case .check, .read, .ask, .done, .look: nil
         }
     }
+}
+
+extension String {
+    fileprivate var capitalizedStart: String { prefix(1).uppercased() + dropFirst() }
 }
