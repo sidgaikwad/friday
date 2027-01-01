@@ -92,9 +92,11 @@ It should print `Friday-macOS.dmg: OK`.
 
 Friday walks you through this:
 
-1. **Accessibility.** This lets it read an app's buttons and press them. It can't work without it.
+1. **Accessibility.** This lets it read an app's buttons and press them. It can't work without it. The microphone is there too, if you want to talk.
 2. **Hearing and speaking,** if you want to talk to it. About 1 GB to download, and then it runs on your Mac.
-3. **A brain.** Paste your own key for Claude, OpenAI, Google Gemini or OpenRouter. See [Brain and keys](keys.md).
+3. **A brain.** Here you only pick one of the three it shows. There is no box for a key.
+
+After that, open **Brain and keys** and click **Add key**. Paste your own key for Claude, OpenAI, Google Gemini or OpenRouter there, and click **Save and test**. See [Brain and keys](keys.md).
 
 Without a brain, Friday still does the small things and what it has already learned.
 
@@ -125,7 +127,7 @@ More of them, for the Mac and the iPhone: [What you can say](say.md).
 | Esc twice | Stops it, always |
 | A click in another app | Ends listening and speaking. A task goes on |
 
-After an answer you can go on for 10 seconds without saying its name.
+With "Hey Friday" on, you can go on for 10 seconds after a spoken answer without saying its name. It works after something you said, not after something you typed, and not with **Speak answers** on **Never**.
 
 **When something is missing, it asks you.** "Plan a trip to France" gets "Where are you flying from?", out loud. The pill shows the question, and "I'm listening" when it is your turn. Just say the answer: there is nothing to press, and Friday's window stays closed. If it hears nothing it asks once more, and then leaves it. "Never mind" ends it. Later you can still say "Hey Friday, from Mumbai".
 
@@ -493,7 +495,7 @@ Friday takes the first one that fits.
 |---|---|---|---|
 | **1. Memory** | It did this before | none | nothing |
 | **2. Asked once** | New, in Calculator, Notes or WhatsApp | one question for the whole plan | your words, button names |
-| **3. Step by step** | New, in any other app | a few steps, then a new look, up to 9 times | the same, with private names hidden |
+| **3. Step by step** | New, in any other app | a few steps, then a new look, up to 9 times, or 20 with the live line | the same, with private names hidden |
 
 The third way can use a **live line**: one connection to OpenAI or Google that stays open, so each step doesn't start a new one. If it fails, or you have no key for it, your usual brain goes on from the same place. **Activity** shows which way each task went.
 
@@ -579,7 +581,7 @@ sequenceDiagram
     participant App as Any other app
     You->>F: "In Reminders, add buy milk"
     F->>App: Open it, read the names
-    loop A few steps at a time, up to 9 times
+    loop A few steps at a time, up to 9 times (20 live)
         Note over F: Hides names that may be private,<br/>and only counts them
         alt A live line is set up and works
             F->>L: Your words + what was done + names it may see
@@ -848,7 +850,7 @@ Before it presses anything that **sends, deletes, pays or signs in**, Friday sto
 - If you connected your iPhone, it asks there too. The first answer counts, and a later one does nothing. [What the iPhone can show, and when](iphone.md#when-your-mac-asks-you-something)
 - A locked iPhone can only say no. If the Mac is locked, a yes from the iPhone doesn't count for a task you started on the Mac.
 - The question is made from what is on the screen, not from what the AI says about it.
-- It can't be turned off.
+- It can't be turned off, with one exception: **Ask before a message goes to Claude Code**, in **Safety**. Without it, "tell Claude Code to..." goes off at once, and Friday still asks only if the message has a risky English word, such as delete, password, pay or push, a sign such as `$` or `;`, or a long number.
 
 ## It only does what you said
 
@@ -919,6 +921,7 @@ What each company keeps, and for how long, is in its own terms.
 |---|---|---|
 | Reminders, events, timers, alarms | nobody else; Apple's own apps keep them | |
 | A question, with Apple's AI | nobody. It runs on the iPhone | |
+| A question about news, prices or scores, such as "who won yesterday", with Apple's AI or your own key. And "search for..." | Google, in your browser. No AI here can look it up | Your words, as if you had typed them there |
 | A question or photo, with your own key | that company | Your words, the date, what you two said just before, and the photo |
 | A question, when the Claude app answers | Apple's Shortcuts on the iPhone, then that app, so Anthropic | Your words, the date and what you two said just before. Of a photo, only its words. That app may keep it as a chat |
 | "On my Mac..." or "Your Mac" answers | your Mac, over an encrypted line with no server in between | Your words, or the photo. From there, the first table counts |
@@ -959,9 +962,9 @@ In `~/Library/Application Support/Friday`:
 | | What is in it | Turn it off or delete it |
 |---|---|---|
 | Saved tasks | The steps, with blanks. In Notes and Calculator no name and no message is kept. In any other app, and for a request with several apps, your sentence can stay as you said it, **with names and messages in it** | **Learned** to delete, **Privacy** to turn off |
+| History | What you asked and how it went, **with the names in it** | **Privacy** |
 | The last request | What was last sent to your brain, **word for word**. The next one takes its place. Deleting the history leaves it | Delete `last-sent-to-ai.txt` |
 | What it cost | How much each brain was used, and when. None of your words | Delete `spending.json` and `plan-use.json` |
-| History | What you asked and how it went, **with the names in it** | **Privacy** |
 | Voice models | What hears and speaks. The two usual ones, Parakeet Redux and Kokoro, are in `~/Library/Application Support/FluidAudio` and `~/.cache/fluidaudio` instead, where other programs can share them | **Voice** |
 
 If you turn on "only my voice", a print of your voice is kept on the Mac too.
@@ -1054,7 +1057,7 @@ Both are off until you turn them on. A live talk ends by itself after 20 seconds
 
 ## Telling us
 
-Say what you asked, which app, what Friday answered, and your macOS version. **Activity** has the first three. Leave out names and messages. Never paste a key.
+Say what you asked, which app, what Friday answered, and your macOS version. **Activity** has what you asked and the answer. Leave out names and messages. Never paste a key.
 
 
 ---
