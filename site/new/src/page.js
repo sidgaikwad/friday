@@ -14,9 +14,14 @@ const page = window.friday = { calm, ask, lean: [0, 0], sway: [0, 0], aim: [0, 0
 let waits = -1; const room = document.createElement("div"); room.className = "room"; $(".screens").append(room);
 const tasks = page.tasks = new Tasks(i => { if (page.desk) return page.desk.pick(i); waits = waits === i ? -1 : i; tasks.show(waits, 0, waits < 0 ? "rest" : "wait"); desk(); }); page.room = room; box.insertBefore(tasks.el, $("#star"));
 
+/// How much smaller the desk gets on its way back.
+const BACK = .14;
+
 // MARK: Scrolling. The table comes up over the desk like a cover, and in the parts with steps a hard flick is slowed down.
 const pace = new Pace(), lenis = calm ? null : new Lenis({ lerp: .1, virtualScroll: s => { if (s.event.type === "wheel") s.deltaY = pace.allow(s.deltaY, lenis.targetScroll); } }), next = $("#steps"), veil = $(".veil"), crown = $(".crown"), goes = page.goes = (to, long = 1.5, then) => { if (lenis) return lenis.scrollTo(to, { duration: long, onComplete: then }); scrollTo({ top: typeof to === "number" ? to : $(to).offsetTop }); then?.(); };
-const links = [...document.querySelectorAll(".sections a[data-to]")]; function mark() { page.cover = clamp(1 - next.getBoundingClientRect().top / innerHeight); veil.style.opacity = (page.cover * .72).toFixed(4); crown.style.setProperty("--cover", page.cover.toFixed(4)); const above = id => $(id).getBoundingClientRect().top < innerHeight * .5, at = ["get", "safe", "steps"].find(id => above("#" + id)) ?? "top"; for (const a of links) if (a.dataset.to === at) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }
+/// The next part doesn't only lie down on the desk: it pushes the desk back, away from you. Most of the way comes first, while you still see the Mac and the iPhone.
+function push() { if (calm) return; const c = page.cover, on = c > 0, far = 1 - (1 - c) ** 2; if (on !== page.pushed) { page.pushed = on; box.classList.toggle("pushed", on); } box.style.transform = on ? `scale(${(1 - far * BACK).toFixed(4)})` : ""; }
+const links = [...document.querySelectorAll(".sections a[data-to]")]; function mark() { page.cover = clamp(1 - next.getBoundingClientRect().top / innerHeight); veil.style.opacity = (page.cover * .72).toFixed(4); push(); crown.style.setProperty("--cover", page.cover.toFixed(4)); const above = id => $(id).getBoundingClientRect().top < innerHeight * .5, at = ["get", "safe", "steps"].find(id => above("#" + id)) ?? "top"; for (const a of links) if (a.dataset.to === at) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }
 addEventListener("scroll", mark, { passive: true }); for (const a of [...links, $(".logo"), ...document.querySelectorAll(".ways11 a[href^='#']")]) a.onclick = e => { e.preventDefault(); const to = a.dataset.to ?? a.hash.slice(1); goes(to === "top" ? 0 : "#" + to); };
 addEventListener("pointermove", e => { if (e.pointerType !== "touch") page.aim = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; }, { passive: true });
 
