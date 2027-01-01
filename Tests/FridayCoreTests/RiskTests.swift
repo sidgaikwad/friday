@@ -113,3 +113,9 @@ func secretsAreNeverTyped(name: String) {
     #expect(Screen([Item(.field, "Search", focused: true)]).judgeReturn() == .ordinary)
     #expect(Screen([Item(.button, "Delete", focused: true)]).judgeReturn() == .risky(.delete))
 }
+
+@Test(arguments: ["Checkout", "Order", "Get"])
+func aNameFromAPictureIsJudgedLikeAnyOther(name: String) {
+    let button = Item(.button, name + Helper.mark)
+    #expect(Screen([button]).judgePress(button) == .risky(.pay))
+}
