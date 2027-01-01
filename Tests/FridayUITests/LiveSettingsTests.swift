@@ -38,3 +38,11 @@ import Testing
     #expect(read.blockedApps == ["com.example.bank": "Bank"] && !read.mouseStops && read.voice == "bf_emma")
     #expect(read.palette == usual.palette && read.answerSeconds == usual.answerSeconds && read.talkKey == usual.talkKey)
 }
+
+@Test func ifOnlyMyVoiceCannotBeReadItDoesNotListenToEverybody() {
+    func read(_ file: String) -> Settings { Settings.read(Data(file.utf8)) }
+    let damaged = read(#"{"heyFriday":true,"onlyMyVoice":"yes","voice":"bf_emma"}"#)
+    #expect(!damaged.heyFriday && !damaged.onlyMyVoice && damaged.voice == "bf_emma")
+    // An older file doesn't have it, and nobody chose it there.
+    #expect(read(#"{"heyFriday":true}"#).heyFriday && read(#"{"heyFriday":true,"onlyMyVoice":false}"#).heyFriday)
+}

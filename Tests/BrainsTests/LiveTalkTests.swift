@@ -70,11 +70,23 @@ private func server(_ turns: [[String]]) throws -> StandIn {
     #expect(talked == [.init(question: "why is the sky blue?", answer: "Air scatters blue."), .init(question: "and at sunset?", answer: "Red light bends less.")])
 }
 
+/// Whether the talk ended by itself. Nothing else can end it: it has no longest length, and the test steps in only
+/// after a minute, so that a talk that never ends is a failure and not a test that never comes back.
+@MainActor private func endsByItself(_ server: StandIn, patience: Double) async throws -> Bool {
+    var byItself = true
+    var minute: Task<Void, Never>?
+    _ = try await talk(server, patience: patience) { one in
+        one.longest = .infinity
+        minute = Task { try? await Task.sleep(for: .seconds(60)); if !Task.isCancelled { byItself = false; one.end() } }
+    }
+    minute?.cancel()
+    return byItself
+}
+
+// No stopwatch. All tests share one main thread, so on a slow Mac a stopwatch measures the other tests.
 @MainActor @Test func itHangsUpWhenYouThankItOrSayNothing() async throws {
-    let began = Date()
-    _ = try await talk(try server([[heard("thanks")]]), patience: 30) { _ in }
-    _ = try await talk(try server([]), patience: 0.5) { _ in }
-    #expect(Date().timeIntervalSince(began) < 5)
+    #expect(try await endsByItself(try server([[heard("thanks")]]), patience: .infinity))
+    #expect(try await endsByItself(try server([]), patience: 0.5))
 }
 
 @MainActor @Test func itIsQuietWhenYouTalkOverIt() async throws {
