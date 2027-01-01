@@ -972,7 +972,7 @@ If Friday can't read one of these files, it keeps it next to the new one, with `
 
 After a request that used one, the history and your next request keep your own words, "my sister". How it ended is left out if the name is in it, and nothing is learned from it. But forgetting can't call back what your brain got, and **the last request** keeps the name until the next one takes its place.
 
-Friday uses none of it for a search, a website, Claude Code or a question about your screen, nor in live talk, for a request from your iPhone, or if it isn't sure that it was your voice.
+It is used only in a few kinds of sentence, and only right at their start: "message my sister...", "send happy birthday to my sister", "open my sister's chat", "order my usual coffee". Everywhere else your words stay as they are, and go to your brain like any others. None is used in live talk, for a request from your iPhone, or if Friday isn't sure that it was your voice. Nor if Friday itself, without your brain, would make a website, a search, a message to Claude Code or a look at your screen of the sentence.
 
 Three limits of "remember": a sentence that Friday doesn't read as one goes to your brain like any other. In live talk your voice goes to that company, so Friday keeps nothing you say there. And a voice from ElevenLabs or Hugging Face gets everything Friday says aloud, so also "your sister is Maya".
 
