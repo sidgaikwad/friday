@@ -49,7 +49,7 @@ public final class Conversation {
     /// Somebody waits for the next sentence, whatever it is.
     private var waiting: (id: Int, go: CheckedContinuation<[Float]?, Never>)?
     private var lastWait = 0
-    private var isSpeaking = false
+    public private(set) var isSpeaking = false
     /// Which `say` is the newest.
     private var saying = 0
     private var deafUntil = Date.distantPast

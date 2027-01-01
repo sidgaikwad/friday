@@ -15,6 +15,9 @@ final class StarBar: NSObject {
     private let onChoose: (String) -> Void
     private var panel: NSPanel?
     private var link: CADisplayLink?
+    /// You clicked in another app, so beside the bar. Only while the bar is there does it look for that.
+    var onAway: () -> Void = {}
+    private var clicks: Any?
     private var last: Double?
     private var space: CGSize { BarView<EmptyView>.space }
     private var below: Double { BarView<EmptyView>.below }
@@ -53,11 +56,14 @@ final class StarBar: NSObject {
         last = nil
         link = host.displayLink(target: self, selector: #selector(tick))
         link?.add(to: .main, forMode: .common)
+        clicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in MainActor.assumeIsolated { self?.onAway() } }
     }
 
     private func close() {
         link?.invalidate()
         link = nil
+        if let clicks { NSEvent.removeMonitor(clicks) }
+        clicks = nil
         panel?.orderOut(nil)
         panel = nil
     }
