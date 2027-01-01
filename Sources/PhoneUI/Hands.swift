@@ -187,12 +187,12 @@ public final class Hands: PhoneHands {
 
     // MARK: Timers and alarms
 
-    public func timer(_ seconds: Int) async throws -> Did { try await ring("Timer: \(Said.length(seconds))", at: .now.addingTimeInterval(Double(seconds)), "The timer rings in \(Said.length(seconds))", .timer) }
+    public func timer(_ seconds: Int) async throws -> Did { try await ring("Timer: \(Said.length(seconds))", at: .now.addingTimeInterval(Double(seconds)), "The timer rings in \(Said.length(seconds))", .timer, seconds) }
     public func alarm(_ date: Date) async throws -> Did { try await ring("Alarm", at: date, "The alarm rings \(Said.when(date))", .alarm) }
 
     #if canImport(AlarmKit)
     /// Rings like the Clock app, also when the phone is silent.
-    private func ring(_ title: String, at date: Date, _ words: String, _ kind: Order.Kind) async throws -> Did {
+    private func ring(_ title: String, at date: Date, _ words: String, _ kind: Order.Kind, _ length: Int? = nil) async throws -> Did {
         guard #available(iOS 26, *) else { throw PhoneTrouble("Timers and alarms need iOS 26. I can set a reminder instead") }
         let manager = AlarmManager.shared
         guard (try? await manager.requestAuthorization()) == .authorized else { throw PhoneTrouble(refused("Alarms")) }
@@ -201,11 +201,11 @@ public final class Hands: PhoneHands {
         let id = UUID()
         do { _ = try await manager.schedule(id: id, configuration: .alarm(schedule: .fixed(date), attributes: look)) } catch { throw PhoneTrouble("The iPhone didn't take the alarm") }
         guard try manager.alarms.contains(where: { $0.id == id }) else { throw PhoneTrouble("The iPhone didn't keep the alarm") }
-        rings[id.uuidString] = "\(kind.rawValue) \(date.timeIntervalSinceReferenceDate)"
+        rings[id.uuidString] = "\(kind.rawValue) \(length.map { "\($0) " } ?? "")\(date.timeIntervalSinceReferenceDate)"
         return Did(words) { [weak self] in try? AlarmManager.shared.cancel(id: id); self?.rings[id.uuidString] = nil }
     }
 
-    /// Which of Friday's own rings is a timer and which an alarm, and when. The Clock app's are its own: no app sees those.
+    /// Which of Friday's own rings is a timer and how long, which an alarm, and when. The Clock app's are its own: no app sees those.
     private var rings: [String: String] {
         get { UserDefaults.standard.dictionary(forKey: "rings") as? [String: String] ?? [:] }
         set { UserDefaults.standard.set(newValue, forKey: "rings") }
@@ -215,14 +215,15 @@ public final class Hands: PhoneHands {
         guard #available(iOS 26, *) else { throw PhoneTrouble("Timers and alarms need iOS 26") }
         let there = Set((try? AlarmManager.shared.alarms.map(\.id.uuidString)) ?? [])
         rings = rings.filter { there.contains($0.key) }
-        let mine = rings.compactMap { id, words -> (id: String, date: Date)? in
+        let mine = rings.compactMap { id, words -> (id: String, date: Date, length: Int?)? in
             let parts = words.split(separator: " ")
-            return parts.first.map(String.init) == kind.rawValue ? parts.last.flatMap { Double($0) }.map { (id, Date(timeIntervalSinceReferenceDate: $0)) } : nil
+            return parts.first.map(String.init) == kind.rawValue ? parts.last.flatMap { Double($0) }.map { (id, Date(timeIntervalSinceReferenceDate: $0), parts.count == 3 ? Int(parts[1]) : nil) } : nil
         }.sorted { $0.date < $1.date }
         guard !mine.isEmpty else { throw PhoneTrouble("I have no \(kind.rawValue) running. One you set in the Clock app, only you can stop") }
         // Without a name, the one that was set last is meant if there is only one; else you say which.
-        let named = what.flatMap { what in what == "all" ? mine : mine.filter { Said.when($0.date).localizedCaseInsensitiveContains(what) || $0.date.formatted(date: .omitted, time: .shortened).hasPrefix(what) } } ?? mine
-        guard what == "all" || named.count == 1, !named.isEmpty else { throw PhoneTrouble("There is more than one: \(mine.prefix(3).map { Said.when($0.date) }.joined(separator: ", ")). Say \u{201C}cancel all \(kind.rawValue)s\u{201D}, or which") }
+        let named = what.flatMap { what in what == "all" ? mine : mine.filter { Said.fits(what, $0.date, $0.length) } } ?? mine
+        guard !named.isEmpty else { throw PhoneTrouble("I have no \(kind.rawValue) like that. There is: \(mine.prefix(3).map { Said.when($0.date) }.joined(separator: ", "))") }
+        guard what == "all" || named.count == 1 else { throw PhoneTrouble("There is more than one: \(mine.prefix(3).map { Said.when($0.date) }.joined(separator: ", ")). Say \u{201C}cancel all \(kind.rawValue)s\u{201D}, or which") }
         for one in named { if let id = UUID(uuidString: one.id) { try? AlarmManager.shared.cancel(id: id) }; rings[one.id] = nil }
         let left = Set((try? AlarmManager.shared.alarms.map(\.id.uuidString)) ?? [])
         guard named.allSatisfy({ !left.contains($0.id) }) else { throw PhoneTrouble("The iPhone didn't take the \(kind.rawValue) away") }
@@ -231,7 +232,7 @@ public final class Hands: PhoneHands {
     @available(iOS 26, *)
     private struct Nothing: AlarmMetadata {}
     #else
-    private func ring(_ title: String, at date: Date, _ words: String, _ kind: Order.Kind) async throws -> Did { throw PhoneTrouble("Timers and alarms only work on the iPhone") }
+    private func ring(_ title: String, at date: Date, _ words: String, _ kind: Order.Kind, _ length: Int? = nil) async throws -> Did { throw PhoneTrouble("Timers and alarms only work on the iPhone") }
     private func silence(_ kind: Order.Kind, _ what: String?) async throws -> Did { throw PhoneTrouble("Timers and alarms only work on the iPhone") }
     #endif
 
@@ -262,6 +263,22 @@ private func names(_ go: CheckedContinuation<[String], Never>) -> @Sendable ([EK
 
 /// Times and lists the way people say them.
 enum Said {
+    /// "The 10 minute timer", "my 7 am alarm", "tomorrow's". Only a timer has a length.
+    static func fits(_ what: String, _ date: Date, _ length: Int?, now: Date = .now) -> Bool {
+        if let length { return Order.read("set a timer for \(what)", now: now) == .timer(seconds: length) }
+        let (day, clock) = (when(date, now: now).lowercased(), Calendar.current.dateComponents([.hour, .minute], from: date))
+        let days = what.matches(of: /\b(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/.ignoresCase()).map { $0.output.lowercased() }
+        guard days.allSatisfy({ day.contains($0 == "tonight" ? "today" : $0) }) else { return false }
+        let part = what.firstMatch(of: /\b(?:morning|afternoon|evening|night|tonight)\b/.ignoresCase())?.output.lowercased()
+        guard part == nil || (part == "morning") == (clock.hour! < 12) else { return false }
+        // "Tonight's" has no clock in it.
+        guard what.contains(/\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight)\b/.ignoresCase()) else { return !days.isEmpty || part != nil }
+        guard case .alarm(let wanted) = Order.read("set an alarm at \(what)", now: now) else { return false }
+        // "My 7 alarm" can be either half of the day.
+        let half = part != nil || what.contains(/\d ?[ap]\.?m\b|\b(?:noon|midnight)\b/.ignoresCase()) ? 24 : 12, other = Calendar.current.dateComponents([.hour, .minute], from: wanted)
+        return clock.hour! % half == other.hour! % half && clock.minute == other.minute
+    }
+
     static func when(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
         let time = date.formatted(date: .omitted, time: .shortened)
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
