@@ -63,6 +63,16 @@ public enum Heard: Equatable, Sendable {
     case sound([Float])
 }
 
+/// How long the microphone is open for one sentence.
+public enum Span: Sendable {
+    /// It closes with the sentence.
+    case sentence
+    /// It stays open for two seconds at most, for a "stop" right behind a yes that sends. What comes in then is kept in memory for the next one.
+    case andBehind
+    /// First what was kept, and then what comes. If that is gone already, it says `missed`.
+    case fromBehind
+}
+
 @MainActor public protocol PhoneEars {
     /// Ends by itself when you stop talking.
     func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error>
