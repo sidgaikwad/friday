@@ -7,6 +7,9 @@ public struct Fact: Codable, Equatable, Sendable {
     public let thing: String
     public init(_ name: String, _ thing: String) { (self.name, self.thing) = (name, thing) }
 
+    /// Whether these words hold it, or a word of it.
+    public func isPart(of words: String) -> Bool { mightBe(words, thing) || Words(thing).list.contains { $0.count > 2 && folded(words).contains($0) } }
+
     /// As Friday says it: "your wife".
     public static func yours(_ name: String) -> String { "your" + name.drop { $0 != " " } }
 }

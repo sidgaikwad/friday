@@ -6,7 +6,7 @@ Friday has no server and no account, and it reports nothing to us. Things go out
 
 | When | Who gets it | What |
 |---|---|---|
-| A new task or a question | your brain (Anthropic, OpenAI, Google or OpenRouter) | Your words, the date, names of the app's own buttons and boxes, and what you two said in the last 10 minutes |
+| A new task or a question | your brain (Anthropic, OpenAI, Google or OpenRouter) | Your words, the date, names of the app's own buttons and boxes, and what you two said in the last 10 minutes. If you told Friday that your sister is called Maya, "message my sister" goes out as "message Maya" |
 | A repeat of a saved task | nobody | |
 | It is stuck on a button with no name, and Screen Recording is on | your brain | One picture of that window, with private things covered |
 | **You ask about your screen:** "what should I fill here?" | your brain | One picture of the window in front, **with everything you can see in it,** and the name of the app. Only password boxes and card numbers are covered |
@@ -68,12 +68,16 @@ In `~/Library/Application Support/Friday`:
 |---|---|---|
 | Saved tasks | The steps, with blanks. In Notes and Calculator no name and no message is kept. In any other app, and for a request with several apps, your sentence can stay as you said it, **with names and messages in it** | **Learned** to delete, **Privacy** to turn off |
 | History | What you asked and how it went, **with the names in it** | **Privacy** |
-| What you told it to remember | Only what you said yourself, such as "remember that my sister is called Maya", at most 100 of them, in `facts.json`. Friday tells you again when you ask "what do you know about me?", and does nothing else with it yet. No AI gets it, and neither your sentence nor the answer goes into the history or along with your next request. Passwords, codes, card numbers and keys are refused, and so is what looks like one | **Privacy** to turn off. "Forget my sister" deletes one. "Forget everything" deletes all of them, after you press Delete |
+| What you told it to remember | Only what you said yourself, such as "remember that my sister is called Maya", at most 100 of them, in `facts.json`. Friday tells you again when you ask "what do you know about me?". In "message my sister I'm late" it puts "Maya" where you said "my sister", shows you "my sister = Maya", and your brain gets that sentence: **the one that is used, never the others and never the list.** If two fit, or a message would go out, you are asked first. What you say to have something remembered, told or forgotten goes to no AI and not into the history. Passwords, codes, card numbers and keys are refused, and so is what looks like one | **Privacy** to turn off; then none is used either. "Forget my sister" deletes one. "Forget everything" deletes all of them, after you press Delete |
 | The last request | What was last sent to your brain, **word for word**. The next one takes its place. Deleting the history leaves it | Delete `last-sent-to-ai.txt` |
 | What it cost | How much each brain was used, and when. None of your words | Delete `spending.json` and `plan-use.json` |
 | Voice models | What hears and speaks. The two usual ones, Parakeet Redux and Kokoro, are in `~/Library/Application Support/FluidAudio` and `~/.cache/fluidaudio` instead, where other programs can share them | **Voice** |
 
 If Friday can't read one of these files, it keeps it next to the new one, with `.bad` at the end of its name; **Forget everything** and **Clear history** delete those of saved tasks and history too, and saying "forget everything" that of what you told it to remember. "Forget my sister" leaves that old file alone.
+
+After a request that used one, the history and your next request keep your own words, "my sister". How it ended is left out if the name is in it, and nothing is learned from it. But forgetting can't call back what your brain got, and **the last request** keeps the name until the next one takes its place.
+
+It is used only in a few kinds of sentence, and only right at their start: "message my sister...", "send happy birthday to my sister", "open my sister's chat", "order my usual coffee". Everywhere else your words stay as they are, and go to your brain like any others. None is used in live talk, for a request from your iPhone, or if Friday isn't sure that it was your voice. Nor if Friday itself, without your brain, would make a website, a search, a message to Claude Code or a look at your screen of the sentence.
 
 Three limits of "remember": a sentence that Friday doesn't read as one goes to your brain like any other. In live talk your voice goes to that company, so Friday keeps nothing you say there. And a voice from ElevenLabs or Hugging Face gets everything Friday says aloud, so also "your sister is Maya".
 
