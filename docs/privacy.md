@@ -68,11 +68,14 @@ In `~/Library/Application Support/Friday`:
 |---|---|---|
 | Saved tasks | The steps, with blanks. In Notes and Calculator no name and no message is kept. In any other app, and for a request with several apps, your sentence can stay as you said it, **with names and messages in it** | **Learned** to delete, **Privacy** to turn off |
 | History | What you asked and how it went, **with the names in it** | **Privacy** |
+| What you told it to remember | Only what you said yourself, such as "remember that my sister is called Maya", at most 100 of them, in `facts.json`. Friday tells you again when you ask "what do you know about me?", and does nothing else with it yet. No AI gets it, and neither your sentence nor the answer goes into the history or along with your next request. Passwords, codes, card numbers and keys are refused, and so is what looks like one | **Privacy** to turn off. "Forget my sister" deletes one. "Forget everything" deletes all of them, after you press Delete |
 | The last request | What was last sent to your brain, **word for word**. The next one takes its place. Deleting the history leaves it | Delete `last-sent-to-ai.txt` |
 | What it cost | How much each brain was used, and when. None of your words | Delete `spending.json` and `plan-use.json` |
 | Voice models | What hears and speaks. The two usual ones, Parakeet Redux and Kokoro, are in `~/Library/Application Support/FluidAudio` and `~/.cache/fluidaudio` instead, where other programs can share them | **Voice** |
 
-If Friday can't read one of these files, it keeps it next to the new one, with `.bad` at the end of its name; **Forget everything** and **Clear history** delete those of saved tasks and history too.
+If Friday can't read one of these files, it keeps it next to the new one, with `.bad` at the end of its name; **Forget everything** and **Clear history** delete those of saved tasks and history too, and saying "forget everything" that of what you told it to remember. "Forget my sister" leaves that old file alone.
+
+Three limits of "remember": a sentence that Friday doesn't read as one goes to your brain like any other. In live talk your voice goes to that company, so Friday keeps nothing you say there. And a voice from ElevenLabs or Hugging Face gets everything Friday says aloud, so also "your sister is Maya".
 
 If you turn on "only my voice", a print of your voice is kept on the Mac too.
 
