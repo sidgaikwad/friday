@@ -62,8 +62,8 @@ public struct InstalledApp: Sendable, Equatable {
     static func isNever(_ id: String) -> Bool { never.contains(id) || FrontWindow.secret.contains(id) || id.hasPrefix("com.jetbrains.") }
 
     private static let never: Set = [
-        "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty", "com.github.wez.wezterm", "org.alacritty", "co.zeit.hyper", "org.tabby",
-        "com.apple.dt.Xcode", "com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium", "com.todesktop.230313mzl4w4u92", "com.exafunction.windsurf", "dev.zed.Zed", "dev.zed.Zed-Preview",
+        "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty", "com.github.wez.wezterm", "org.alacritty", "co.zeit.hyper", "org.tabby", "com.cmuxterm.app", "com.raphaelamorim.rio",
+        "com.apple.dt.Xcode", "com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium", "com.todesktop.230313mzl4w4u92", "com.exafunction.windsurf", "dev.zed.Zed", "dev.zed.Zed-Preview", "com.trae.app", "dev.kiro.desktop", "com.google.antigravity",
         "com.sublimetext.3", "com.sublimetext.4", "com.panic.Nova", "com.barebones.bbedit", "com.macromates.TextMate", "org.vim.MacVim", "org.gnu.Emacs", "com.google.android.studio",
         "com.apple.systempreferences", "com.apple.ScriptEditor2", "com.apple.Automator", "com.apple.shortcuts", "com.apple.DiskUtility",
         "com.apple.ActivityMonitor", "com.apple.Console", "com.apple.MigrateAssistant", "dev.friday.app", "com.anthropic.claudefordesktop",
