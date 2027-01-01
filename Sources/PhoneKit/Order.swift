@@ -427,7 +427,7 @@ public enum Order: Equatable, Sendable {
         var text = said.trimmingCharacters(in: .whitespacesAndNewlines)
         while let found = text.first(#"^(hey|hi|hello|ok|okay|friday|please|now|can you|could you|would you|will you|i want you to|i need you to|just)\b[ ,.!]*"#), !found.range.isEmpty { text.removeSubrange(found.range) }
         // Not the words you want to send: "text Mum saying thank you". And not the day: "on Friday", but "turn the light on Friday" is the name.
-        let switches = text.first(#"^(?:turn|switch|put)\b"#) == nil ? "" : pages.map { "\\b(?:\($0.0)) |" }.joined()
+        let names = pages.map(\.0).joined(separator: "|"), switches = text.first("^(?:turn|switch|put) (?:the |my )?(?:\(names))\\b") == nil ? "" : pages.map { "\\b(?:\($0.0)) |" }.joined()
         let name = #"(?<!\b(?:(?<!\#(switches)light |torch |it )on|to|by|this|next|last|coming|until|till|for|every|before|after|from|and|or|of) )friday"#
         while let found = text.first(#"(?<!saying|says|that|:)[ ,]+(please|\#(name)|thanks|thank you)[.!?]*$"#) { text.removeSubrange(found.range) }
         return text
