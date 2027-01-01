@@ -48,3 +48,8 @@ import Testing
     #expect(Hands.meant([other])?.name == "Samantha" && Hands.meant([("Sam", true, "+1 1"), other])?.number == "+1 1")
     #expect(Hands.meant([("Sam", true, "+1 1"), ("Sam", true, "+1 3")]) == nil && Hands.meant([("Sam", true, "+1 1"), ("Sam", true, nil)])?.number == "+1 1")
 }
+
+@Test @MainActor func aNameFitsByWholeWords() {
+    #expect(!Hands.fits("Party", "the art") && !Hands.fits("Annual review", "Al"))
+    #expect(Hands.fits("Lunch with Sam", "lunch with Sam") && Hands.fits("Dentists", "my dentist") && Hands.fits("Moms birthday", "Mom's birthday"))
+}
