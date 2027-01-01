@@ -28,7 +28,7 @@ Sums and notes, ten of ten each in the real apps, and a few WhatsApp messages to
 
 ## Does it work on my iPhone?
 
-Yes, but you build it yourself with Xcode for now. It does reminders, timers, questions and messages, and you press send yourself. [Friday on your iPhone](iphone.md)
+Yes, but you build it yourself with Xcode for now. It does reminders, timers, questions and messages, and you press send yourself. Filling a Zepto cart is new, and was only tried with a made-up shop. [Friday on your iPhone](iphone.md)
 
 ## Which Mac do I need?
 
@@ -40,7 +40,7 @@ Because Apple hasn't checked it. That needs Apple's paid developer program, and 
 
 ## Can it pay for me?
 
-No. In an app it wasn't prepared for, it never pays, and the three it knows well are Calculator, Notes and WhatsApp. If it ever comes to a button that pays, you have to press it yourself. [It asks first](safety.md#it-asks-first)
+No. On the iPhone it can fill a Zepto cart, but only your finger places the order, and you pay on Zepto's own page. That was only tried with a made-up shop so far. On the Mac, if it ever comes to a button that pays, you have to press it yourself. [It asks first](safety.md#it-asks-first)
 
 ## Does it need the internet?
 
