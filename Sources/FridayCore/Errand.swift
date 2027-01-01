@@ -223,22 +223,67 @@ extension Errand {
 
     /// What is said at the end. `went`: nothing went wrong. What you said no to isn't wrong.
     public static func ending(_ lines: [Line]) -> (words: String, went: Bool) {
-        let done = lines.filter { $0.state == .done }, wrong = lines.filter { $0.state == .failed }, left = lines.filter { $0.state == .left }
+        let done = lines.count { $0.state == .done }
+        guard let missing = missing(lines) else { return ("All \(lines.count) steps are done", true) }
+        return ((done == 0 && lines.contains { $0.state == .failed } ? "That didn't work" : "\(done) of \(lines.count) steps are done") + ". " + missing, went(lines))
+    }
+
+    private static func went(_ lines: [Line]) -> Bool {
+        !lines.contains { $0.state == .failed || $0.state == .left && ($0.proof?.hasPrefix("It needs") == true || $0.proof == "Stopped") }
+    }
+
+    /// What failed and what was left out. `nil`: nothing.
+    private static func missing(_ lines: [Line]) -> String? {
+        let wrong = lines.filter { $0.state == .failed }, left = lines.filter { $0.state == .left }
         guard let first = wrong.first else {
-            if left.isEmpty { return ("All \(lines.count) steps are done", true) }
-            let what = left.count == 1 ? "I left out one: \(left[0].words.bare)" : "I left out \(left.count)"
-            return ("\(done.count) of \(lines.count) steps are done. \(what)", !left.contains { $0.proof?.hasPrefix("It needs") == true || $0.proof == "Stopped" })
+            if left.isEmpty { return nil }
+            return left.count == 1 ? "I left out one: \(left[0].words.bare)" : "I left out \(left.count)"
         }
-        var words = done.isEmpty ? "That didn't work" : "\(done.count) of \(lines.count) steps are done"
-        words += ". In \(first.place), \(first.words.bare.lowercasedFirst) didn't work: \((first.proof ?? "I don't know why").bare)"
         let others = wrong.count + left.count - 1
-        if others > 0 { words += ". \(others) more \(others == 1 ? "isn't" : "aren't") done" }
-        return (words, false)
+        return "In \(first.place), \(first.words.bare.lowercasedFirst) didn't work: \((first.proof ?? "I don't know why").bare)" + (others > 0 ? ". \(others) more \(others == 1 ? "isn't" : "aren't") done" : "")
+    }
+
+    /// The same for what you said: if you wanted to know something, the end is the answer, and not how many steps it took.
+    /// `found`: it is in there.
+    public func ending(_ lines: [Line], for said: String) -> (words: String, went: Bool, found: Bool) {
+        let plain = Self.ending(lines), asked = Asked(said), used = Set(jobs.flatMap(\.needs))
+        let finders = asked == .no ? [] : zip(jobs, lines).filter { $0.0.finds }.map(\.1)
+        let all = finders.filter { $0.state == .done && $0.proof?.bare.isEmpty == false }, unused = all.filter { !used.contains($0.id) }
+        // What a later line used was only on the way, unless there is nothing else.
+        let answers = (unused.isEmpty ? all.suffix(1) : unused[...]).compactMap(\.proof)
+        if !answers.isEmpty {
+            guard let missing = Self.missing(lines) else { return (answers.joined(separator: " "), true, true) }
+            return ((answers + [missing]).map(\.ended).joined(separator: " "), Self.went(lines), true)
+        }
+        guard let last = finders.last(where: { $0.proof != "Stopped" }) else {
+            guard asked == .plainly, !lines.contains(where: { $0.proof == "Stopped" }) else { return (plain.words, plain.went, false) }
+            return ("I didn't find the answer. \(plain.words)", false, false)
+        }
+        let isNo = last.state == .left && last.place == "Screen" && last.proof?.hasPrefix("It needs") == false
+        let others = lines.filter { $0.id != last.id }, done = lines.filter { $0.state == .done }
+        let words = [
+            isNo ? "I didn't look, so I don't have the answer" : last.state == .failed ? "I didn't find the answer: \((last.proof ?? "I don't know why").bare)" : "I didn't find the answer",
+            done.count == 1 ? done[0].proof : done.isEmpty ? nil : "\(done.count) of \(lines.count) steps are done", Self.missing(others),
+        ]
+        return (words.compactMap { $0?.bare }.joined(separator: ". "), false, false)
+    }
+}
+
+extension Errand.Job {
+    /// Whether what comes of it can be the answer: something was looked at, worked out or asked for there.
+    var finds: Bool {
+        switch place {
+        case .look: true
+        case .app(let name): name == AppGuide.calculator.app || Asked(words) != .no
+        case .site, .ask: false
+        }
     }
 }
 
 extension String {
-    fileprivate var bare: String { trimmingCharacters(in: CharacterSet(charactersIn: " .!?")) }
+    fileprivate var bare: String { trimmingCharacters(in: CharacterSet(charactersIn: " .,:!?…")) }
+    /// A sentence of its own.
+    fileprivate var ended: String { last.map { ".!?…".contains($0) } == true ? self : self + "." }
     /// "Add the flight" within a sentence. A name or "WhatsApp" stays as it is.
     fileprivate var lowercasedFirst: String {
         guard let first = split(separator: " ").first, first.dropFirst().allSatisfy(\.isLowercase), count > first.count else { return self }

@@ -24,7 +24,7 @@ public struct Engine: Sendable {
 
     public enum Outcome: Equatable, Sendable {
         case done(String, usedAI: Bool)
-        /// You asked a question, and this is the answer. Nothing on the Mac was touched.
+        /// You asked a question, and this is the answer.
         case answered(String, usedAI: Bool)
         /// Friday can't or won't.
         case cannot(String)
@@ -431,13 +431,14 @@ public struct Engine: Sendable {
             case .cannot(let why): return .failed(why)
             }
         }
-        let (words, went) = Errand.ending(end)
+        let (words, went, found) = errand.ending(end, for: said)
         if Task.isCancelled || stop.why != nil { return .stopped(Self.stopped + words) }
         guard went else { return .stopped(words) }
-        if learns, let knownAs, end.allSatisfy({ $0.state == .done }), (try? store.learn(knownAs, errand, before: before ?? Errands())) == true {
+        // If the answer came from the wrong page, the same list would only bring it again.
+        if learns, let knownAs, !(found && errand.apps.isEmpty), end.allSatisfy({ $0.state == .done }), (try? store.learn(knownAs, errand, before: before ?? Errands())) == true {
             you.tell(.learned(knownAs))
         }
-        return .done(words, usedAI: usedAI)
+        return found ? .answered(words, usedAI: usedAI || errand.jobs.contains { $0.place == .look }) : .done(words, usedAI: usedAI)
     }
 
     // MARK: Looking at your screen

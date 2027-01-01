@@ -329,7 +329,8 @@ private final class Seen: @unchecked Sendable {
         // What the page said goes along, but it is never counted as your words.
         #expect(desk.asked.map(\.words) == (yes ? ["Make a note: It wants your work email."] : []))
         #expect(desk.asked.allSatisfy { $0.yours == "find the cheapest flight and note it" })
-        #expect(outcome == (yes ? .done("All 3 steps are done", usedAI: true) : .stopped("1 of 3 steps are done. I left out 2")))
+        // You hear which one it is, and not only that it is noted.
+        #expect(outcome == (yes ? .answered("It wants your work email.", usedAI: true) : .stopped("I didn't look, so I don't have the answer. open. I left out one: Make a note")))
     }
 }
 
