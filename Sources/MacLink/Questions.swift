@@ -30,14 +30,20 @@ extension ToPhone {
         number += 1
         tell(.agree(id: task ?? ToPhone.macsOwn, question: number, title: title, message: message, yes: button, byHand: byHand))
         leave(after: seconds, holds: holds)
-        return await withCheckedContinuation { yes = $0; began() }
+        return await untilStopped { await withCheckedContinuation { yes = $0; began() } }
     }
 
     /// Words that are missing. How long it waits is said with `leave`.
     public func words(_ question: String, began: () -> Void = {}) async -> String? {
         number += 1
         tell(.missing(id: task ?? ToPhone.macsOwn, question: number, question))
-        return await withCheckedContinuation { words = $0; began() }
+        return await untilStopped { await withCheckedContinuation { words = $0; began() } }
+    }
+
+    /// Esc twice ends the task that asks, and nobody else hears of it. Its question ends with it, here and on your iPhone.
+    private func untilStopped<Answer: Sendable>(_ wait: () async -> Answer) async -> Answer {
+        let mine = number
+        return await withTaskCancellationHandler(operation: wait) { Task { @MainActor in if self.number == mine { self.stop() } } }
     }
 
     /// Nobody waits for ever. Said again, the time starts again.
