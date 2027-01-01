@@ -22,3 +22,9 @@ import Testing
     #expect(PhoneVoices.read("supertonic:F1")?.voice == "F1" && PhoneVoices.read("kokoro:af_heart")?.model == .kokoro)
     #expect(PhoneVoices.read("") == nil && PhoneVoices.read("com.apple.voice.compact.en-IN.Rishi") == nil && PhoneVoices.read("phonon:nobody") == nil)
 }
+
+@Test @MainActor func oneThingRightAfterAnotherIsNoClash() {
+    func at(_ hour: Double) -> Date { Date(timeIntervalSinceReferenceDate: hour * 3600) }
+    #expect(!Hands.meet((at(9), at(10)), (at(8), at(9))) && !Hands.meet((at(9), at(10)), (at(10), at(11))))
+    #expect(Hands.meet((at(9), at(10)), (at(8), at(9.5))) && Hands.meet((at(9), at(10)), (at(9), at(10))) && Hands.meet((at(9), at(10)), (at(9.5), at(9.5))))
+}
