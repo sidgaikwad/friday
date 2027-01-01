@@ -45,3 +45,7 @@ import Testing
     for said in ["Never mind.", "cancel", "oh, forget it", "stop please"] { #expect(WakeWord.isNeverMind(said), "\(said)") }
     for said in ["no", "WhatsApp", "tell her to stop", "cancel my meeting"] { #expect(!WakeWord.isNeverMind(said), "\(said)") }
 }
+
+@Test func areYouThereIsAnswered() {
+    for said in ["Are you there?", "Friday, are you there"] { #expect(SmallTalk.reply(to: said) == "Yes, I'm here.", "\(said)") }
+}
