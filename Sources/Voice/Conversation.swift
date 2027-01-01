@@ -53,6 +53,8 @@ public final class Conversation {
     var listened = (seconds: 0.0, at: Date.distantPast)
     /// Something was missed in this wait: the microphone went away, or nothing came from it.
     private var missed = false
+    /// Nobody said anything in this wait, and it listened until the end. A wait that the key ended, or without a microphone, is no silence.
+    private var wasSilent = false
     /// It works out what you said, and stays open for a "stop" right behind it. That sentence waits here.
     private(set) var stays = false
     private var lingering: Task<Void, Never>?
@@ -121,7 +123,7 @@ public final class Conversation {
         lingering?.cancel()
         stays = true
         defer { linger() }
-        guard let sound = await sound(for: seconds) else { return missed ? Spoken("", isYours: false) : nil }
+        guard let sound = await sound(for: seconds) else { return wasSilent ? nil : Spoken("", isYours: false) }
         let words = await understand(sound)
         return words.isEmpty ? Spoken("", isYours: false) : Spoken(words, isYours: await isMine(sound))
     }
@@ -153,7 +155,7 @@ public final class Conversation {
     /// The next sentence as sound, for learning your voice.
     public func sound(for seconds: Double) async -> [Float]? {
         finishWait(nil)
-        (missed, listened.seconds) = (false, 0)
+        (missed, wasSilent, listened.seconds) = (false, false, 0)
         guard room.mayOpen else { return nil }
         if let sound = behind { behind = nil; return sound }
         lastWait += 1
@@ -166,7 +168,7 @@ public final class Conversation {
             // Whoever is still talking may finish, as long as the microphone is there.
             while !Task.isCancelled, self.isHearing, self.listened.at.timeIntervalSinceNow > -1.5 { try? await Task.sleep(for: .milliseconds(200)) }
             guard !Task.isCancelled, self.waiting?.id == id else { return }
-            if self.isHearing || self.listened.seconds < seconds - 0.2 { self.missed = true }
+            self.wasSilent = !self.missed && !self.isHearing && self.listened.seconds >= seconds - 0.2
             self.finishWait(nil)
         }
         defer { limit.cancel() }

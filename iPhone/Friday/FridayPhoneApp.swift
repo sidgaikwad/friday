@@ -2,6 +2,7 @@ import PhoneKit
 import PhoneUI
 import SwiftUI
 import UIKit
+import WidgetKit
 
 @main
 struct FridayPhoneApp: App {
@@ -37,12 +38,10 @@ struct FridayPhoneApp: App {
         WindowGroup {
             PhoneRoom(phone)
                 .background(alignment: .bottom) { FloatingPlace(Self.floatingStar).frame(width: 60, height: 60).accessibilityHidden(true) }
-                .onOpenURL { url in
-                    // A widget or a link: friday://listen. It can only start listening, never do something by itself.
-                    if url.scheme == "friday", url.host() == "listen" { TalkIntent.act?() }
-                    // The Claude app's answer, through Shortcuts.
-                    Self.phone.cameBack(with: url)
-                }
+                // Any app and any web page can open a link, so it only opens Friday, or brings the Claude app's answer through Shortcuts.
+                .onOpenURL { Self.phone.cameBack(with: $0) }
+                // The star on the Lock Screen or in the Dynamic Island was tapped where it has no link. Only iOS says this, no other app can.
+                .onContinueUserActivity(NSUserActivityTypeLiveActivity) { _ in TalkIntent.act?() }
         }
     }
 }
