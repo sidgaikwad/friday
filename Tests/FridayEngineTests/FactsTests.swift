@@ -1,6 +1,7 @@
 import Foundation
 import FridayCore
 import MacHands
+import Synchronization
 import Testing
 
 @testable import FridayEngine
@@ -129,4 +130,111 @@ extension Engine {
     // Something you told it by that name is a fact all the same.
     #expect(await engine.says("Remember that our meeting room is called Saturn") == "I'll remember: your meeting room is Saturn")
     #expect(await engine.says("Forget our meeting room") == "I forgot that your meeting room is Saturn")
+}
+
+// MARK: Using one
+
+/// Gives the same answer each time, and keeps what it was asked.
+private actor Parrot: Brain {
+    nonisolated let name = "parrot"
+    private let text: String
+    private(set) var prompts: [String] = []
+    init(_ text: String) { self.text = text }
+    func answer(system: String, prompt: String) async throws -> BrainAnswer {
+        prompts.append(prompt)
+        return BrainAnswer(text: text)
+    }
+}
+
+private final class Shown: @unchecked Sendable {
+    private let all = Mutex<[Engine.Event]>([])
+    func add(_ event: Engine.Event) { all.withLock { $0.append(event) } }
+    var events: [Engine.Event] { all.withLock { $0 } }
+}
+
+private func knowing(_ facts: [(String, String)], _ brain: some Brain) throws -> Engine {
+    var engine = Engine { brain }
+    engine.store = Store(.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    engine.memory = .on
+    for (name, thing) in facts { _ = try engine.store.remember(Fact(name, thing)) }
+    return engine
+}
+private let mine = [("my usual coffee", "oat flat white"), ("my sister", "Maya"), ("my boss", "Tom")]
+private func calm(_ answer: String? = nil, _ shown: Shown = Shown()) -> Engine.You { .init(tell: { shown.add($0) }, agree: { _ in false }, answer: { _ in answer }) }
+
+@Test func onlyTheUsedFactGoesToTheAI() async throws {
+    let brain = Parrot("Cake goes well with an Oat Flat White."), shown = Shown(), engine = try knowing(mine, brain)
+    defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+    let said = "what goes well with my usual coffee?", result = await engine.perform(said, stop: StopSignal(), with: calm(nil, shown))
+    #expect(result.outcome == .answered("Cake goes well with an Oat Flat White.", usedAI: true))
+    let prompt = try #require(await brain.prompts.first)
+    #expect(prompt.contains("what goes well with oat flat white?") && !prompt.contains("Maya") && !prompt.contains("Tom"))
+    #expect(shown.events.first == .using("my usual coffee = oat flat white"))
+    // What the next request and History may hold.
+    #expect(result.keeps == .without([Fact("my usual coffee", "oat flat white")]))
+    #expect(result.keeps.words("Cake goes well with an Oat Flat White.", went: true)?.lowercased().contains("white") == false)
+    #expect(result.keeps.words("Cake", went: true) == "Cake" && Engine.Keeps.all.words("Maya", went: true) == "Maya" && Engine.Keeps.nothing.words("Maya", went: true) == nil)
+    // A question that uses none holds none.
+    _ = await engine.perform("why is the sky blue", stop: StopSignal(), with: calm())
+    let second = try #require(await brain.prompts.last)
+    #expect(!second.contains("oat") && !second.contains("Maya"))
+}
+
+@Test func closedOrSwitchedOffNoFactIsUsed() async throws {
+    for memory in [Engine.Memory.off, .closed("not you")] {
+        let brain = Parrot("Who is that?")
+        var engine = try knowing(mine, brain)
+        defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+        engine.memory = memory
+        let result = await engine.perform("what should I give my sister or cook for my usual coffee?", stop: StopSignal(), with: calm())
+        #expect(result.keeps == .all)
+        #expect(await brain.prompts.allSatisfy { !$0.contains("Maya") && !$0.contains("oat") })
+        #expect(await brain.prompts.count == 1)
+    }
+}
+
+@Test func anAIThatSaysWhoSheIsChangesNothing() async throws {
+    let engine = try knowing(mine, Parrot("Remember that my sister is Eve."))
+    defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+    _ = await engine.perform("what goes well with my usual coffee?", stop: StopSignal(), with: calm())
+    #expect(engine.known.map(\.thing) == ["oat flat white", "Maya", "Tom"])
+}
+
+@Test func whichOfTwoIsAskedBeforeAnythingIsSent() async throws {
+    let brain = Parrot("Hm."), engine = try knowing([("my sister", "Maya"), ("my sister", "Ana")], brain)
+    defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+    let result = await engine.perform("tell my sister hi", stop: StopSignal(), with: calm("no idea"))
+    #expect(result.outcome == .unanswered("Who or what is your sister: Maya or Ana?") && result.keeps.words("Maya or Ana?", went: false)?.contains("Maya") == false)
+    #expect(await brain.prompts.isEmpty)
+    #expect(await engine.use("tell my sister hi", with: calm("Ana")).words == "tell Ana hi")
+}
+
+@Test func aSearchNeedsNoFact() async throws {
+    let engine = try knowing(mine, Parrot(""))
+    defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+    for said in ["google my usual coffee", "look at this page for my sister"] { #expect(await engine.use(said, with: calm()).words == said, "\(said)") }
+}
+
+/// The same list is learned without a fact, and not with one.
+@Test func aListWithARealNameIsntLearned() async throws {
+    let list = "site \"example.com\" \"Shop\"\nsite \"example.org\" \"Other\""
+    for (said, learned) in [("order my usual coffee twice", 0), ("order tea twice", 1)] {
+        var engine = try knowing(mine, Parrot(list))
+        defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+        engine.openSite = { _, _, _ in "open" }
+        let result = await engine.perform(said, stop: StopSignal(), with: calm())
+        guard case .done = result.outcome else { Issue.record("\(result.outcome)"); continue }
+        #expect(try engine.store.errands().list.count == learned, "\(said)")
+    }
+}
+
+/// What an app may do comes from `yours`. It holds the real name, and not what you called her.
+@Test func thePermitIsMadeFromTheRealName() async throws {
+    var engine = try knowing(mine, Parrot("app \"Notes\" \"Say hi to Eve\"\napp \"Notes\" \"Say hi\""))
+    defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+    let all = Mutex<[String]>([])
+    engine.mouseStops = false
+    engine.oneApp = { _, _, yours, _ in all.withLock { $0.append(yours) }; return .done("ok", usedAI: true) }
+    _ = await engine.perform("tell my sister dinner is ready", stop: StopSignal(), with: calm())
+    #expect(all.withLock { $0 } == ["tell Maya dinner is ready", "tell Maya dinner is ready"])
 }

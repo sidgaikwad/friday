@@ -48,6 +48,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private var goneOn = 0
     /// How often you cut it off, so that nothing goes on by itself after that.
     private var cuts = 0
+    /// The fact that is used now: "my sister = Maya".
+    private var using: String?
     /// What to do instead, once the old task has stopped.
     private var redo: (said: String, isYours: Bool)?
     /// Asked for while it worked.
@@ -578,7 +580,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         hiding?.cancel()
         popover.performClose(nil)
         model.said = said
-        replied = nil
+        (replied, using) = (nil, nil)
         model.steps = []
         (model.list, model.listEnd) = ([], nil)
         model.answer = nil
@@ -690,10 +692,14 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             model.next = "Opening \(app)"
             tellPhone { .doing(id: $0, "Opening \(app)") }
             if line == nil { show(.working("Opening \(app)", proven: 0, of: 1)) }
+        case .using(let fact):
+            using = fact
+            model.next = fact
+            show(.thinking(fact))
         case .thinking:
-            model.next = "Thinking"
+            model.next = using.map { "Thinking, with \($0)" } ?? "Thinking"
             tellPhone { .doing(id: $0, "Thinking") }
-            if line == nil { show(.thinking(replied ?? model.said)) }
+            if line == nil { show(.thinking(replied ?? using ?? model.said)) }
         case .looking(let app):
             inApp = app
             model.next = "Looking at \(app)"
@@ -728,13 +734,14 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         tellPhone { .ended(id: $0, words: ending == .unanswered ? "Nothing was done, because this question got no answer: \(words)" : words, went: ending == .done) }
         forPhone = nil
         if case .answered = outcome { model.answer = words }
-        if keeps == .nothing {
-            // What you told Friday about you goes along to no AI, and into no history.
-        } else if case .answered = outcome {
-            talked.append((Date(), .init(question: said, answer: words)))
-        } else if ending == .done { talked.append((Date(), .init(question: said, answer: "Done\(app.isEmpty ? "" : " in \(app)"): \(words)"))) } else if ending == .unanswered {
-            // "Hey Friday, from Mumbai", a minute later, still makes sense.
-            talked.append((Date(), .init(question: said, answer: words)))
+        // What you told Friday about you goes into no history, and along with no other request.
+        if let kept = keeps.words(words, went: ending == .done) {
+            if case .answered = outcome {
+                talked.append((Date(), .init(question: said, answer: kept)))
+            } else if ending == .done { talked.append((Date(), .init(question: said, answer: "Done\(app.isEmpty ? "" : " in \(app)"): \(kept)"))) } else if ending == .unanswered {
+                // "Hey Friday, from Mumbai", a minute later, still makes sense.
+                talked.append((Date(), .init(question: said, answer: kept)))
+            }
         }
         let shown = ending == .unanswered ? "I got no answer, so I left it" : words
         if !model.list.isEmpty { model.listEnd = shown }
@@ -745,8 +752,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         ring(ending == .done ? .done : .stop)
         model.lastSent = try? String(contentsOf: store.lastSent, encoding: .utf8)
         refreshLearned()
-        if model.settings.keepsHistory, keeps != .nothing {
-            let entry = Entry(said: said, app: app, ending: ending, words: words, seconds: seconds, usedAI: usedAI, way: way)
+        if model.settings.keepsHistory, let kept = keeps.words(words, went: ending == .done) {
+            let entry = Entry(said: said, app: app, ending: ending, words: kept, seconds: seconds, usedAI: usedAI, way: way)
             model.history = (try? store.add(entry)) ?? (model.history + [entry]).suffix(500)
         }
         if let go = liveResult {

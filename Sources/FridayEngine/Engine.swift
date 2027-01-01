@@ -8,6 +8,8 @@ public struct Engine: Sendable {
     /// What you see while it works.
     public enum Event: Equatable, Sendable {
         case opening(String)
+        /// Something you told Friday is used: "my sister = Maya".
+        case using(String)
         case thinking
         /// Takes one picture of this app's window, for your question.
         case looking(String)
@@ -34,14 +36,27 @@ public struct Engine: Sendable {
     /// What may be done with the facts you told Friday.
     public enum Memory: Equatable, Sendable {
         case on
-        /// Nothing new is kept. What is there can still be heard and forgotten.
+        /// Nothing new is kept, and nothing is used. What is there can still be heard and forgotten.
         case off
-        /// It isn't surely you, here at this Mac, so nothing is kept, told or forgotten. Says why.
+        /// It isn't surely you, here at this Mac, so nothing is kept, used, told or forgotten. Says why.
         case closed(String)
     }
 
     /// What History and the talk of the last minutes may hold of a request.
-    public enum Keeps: Sendable { case all, nothing }
+    public enum Keeps: Equatable, Sendable {
+        case all, nothing
+        /// Your own sentence, and how it ended only if none of these facts is in it.
+        case without([Fact])
+
+        /// `nil`: nothing at all.
+        public func words(_ words: String, went: Bool) -> String? {
+            switch self {
+            case .all: words
+            case .nothing: nil
+            case .without(let facts): facts.contains { $0.isPart(of: words) } ? "\(went ? "Done" : "Not done"). I used something you told me, so I left the rest out" : words
+            }
+        }
+    }
 
     /// What it needs from you.
     public struct You: Sendable {
@@ -124,8 +139,35 @@ public struct Engine: Sendable {
         let said = said.trimmingCharacters(in: .whitespacesAndNewlines)
         // Before all else, so that no AI hears it.
         if let wish = Facts.read(said), !isElsewhere(wish) { return (await perform(wish, with: you), "", .nothing) }
-        let (outcome, app) = await carryOut(said, stop: stop, with: you)
-        return (outcome, app, .all)
+        let used = await use(said, with: you)
+        guard let words = used.words else { return (.unanswered(used.question), "", .without(used.facts)) }
+        guard !used.facts.isEmpty else {
+            let (outcome, app) = await carryOut(said, stop: stop, with: you)
+            return (outcome, app, .all)
+        }
+        you.tell(.using(used.facts.map { "\($0.name) = \($0.thing)" }.joined(separator: ", ")))
+        // What is learned would still hold it after you made Friday forget it.
+        var once = self
+        once.learns = false
+        let (outcome, app) = await once.carryOut(words, stop: stop, with: you)
+        return (outcome, app, .without(used.facts))
+    }
+
+    /// Your sentence with the real names in it. `words`: `nil` if you didn't say which of several you mean.
+    func use(_ said: String, with you: You) async -> (words: String?, facts: [Fact], question: String) {
+        // A page, a search, a key or a look at the screen needs no fact.
+        guard memory == .on, let facts = try? store.facts(), facts.use(in: said) != .none, !Glance.asked(said), Quick.read(said, apps: InstalledApp.all().map(\.name)) == nil else { return (said, [], "") }
+        var picked: [Fact] = []
+        while true {
+            switch facts.use(in: said, picked: picked) {
+            case .none: return (said, [], "")
+            case .of(let words, let used): return (words, used, "")
+            case .which(let fitting):
+                let question = "Who or what is \(Fact.yours(fitting[0].name)): \(fitting.map(\.thing).joined(separator: " or "))?"
+                guard let fact = await you.answer(question).flatMap({ Facts.picked($0, among: fitting) }) else { return (nil, fitting, question) }
+                picked.append(fact)
+            }
+        }
     }
 
     private func carryOut(_ said: String, stop: StopSignal, with you: You) async -> (outcome: Outcome, app: String) {
