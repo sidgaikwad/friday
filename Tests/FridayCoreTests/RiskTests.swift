@@ -179,3 +179,11 @@ func aNameFromAPictureIsJudgedLikeAnyOther(name: String) {
     let button = Item(.button, name + Helper.mark)
     #expect(Screen([button]).judgePress(button) == .risky(.pay))
 }
+
+/// A form is full of words when you check out. That is paying, not only sending.
+@Test func aPictureOfCheckoutIsPayingAlsoBesideAFilledBox() {
+    for (name, risk) in [("Checkout", Risk.pay), ("Delete", .delete), ("Arrow", .send)] {
+        let button = Item(.button, "\(name) (from a picture)")
+        #expect(Screen([Item(.field, "Address", value: "1 Main Street"), button]).judgePress(button) == .risky(risk), "\(name)")
+    }
+}
