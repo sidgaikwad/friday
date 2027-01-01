@@ -95,6 +95,16 @@ private func read(_ said: String) -> Order { Order.read(said, now: now, calendar
     #expect(search.url.absoluteString.contains("cheap%20flights%20to%20Goa") && page.url.host() == "github.com")
 }
 
+/// An alarm on another day must not ring tomorrow.
+@Test func anAlarmKeepsItsDay() {
+    let tests: [(String, Date)] = [
+        ("wake me up on Monday at 7", day(4, 7, month: 1, year: 2027)), ("wake me up at 7 on Monday", day(4, 7, month: 1, year: 2027)), ("set an alarm for Saturday at 6:30", day(2, 6, 30, month: 1, year: 2027)),
+        ("wake me up at 6 the day after tomorrow", day(1, 6, month: 1, year: 2027)), ("wake me up at 6 on 5 January", day(5, 6, month: 1, year: 2027)), ("wake me up in 3 days at 7", day(2, 7, month: 1, year: 2027)),
+        ("wake me up in the morning at 7", day(31, 7)), ("wake me up tomorrow morning at 7", day(31, 7)), ("wake me up today at 11", day(30, 11)),
+    ]
+    for (said, date) in tests { #expect(read(said) == .alarm(date), "\(said)") }
+}
+
 /// A question must never do something.
 @Test(arguments: ["Why is the sky blue?", "how do I set an alarm", "don't remind me", "should I call Mum", "what is a timer", "who was the first person on the moon", "what is the capital of Australia", "tell me a joke", "write a poem about rain", "call it a day", "what's the meaning of schedule", "book a table", "did I set a timer", "what's on my Mac", "how are you"])
 func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) }

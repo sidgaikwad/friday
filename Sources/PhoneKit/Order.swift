@@ -452,9 +452,10 @@ public enum Order: Equatable, Sendable {
             return .missing("At what time?", whole: text + " at ")
         }
         guard !clock.isSure, clock.hour < 12, text.first(#"\b(tonight|afternoon|evening|night)\b"#) == nil else { return When.read(text, now: now, calendar: calendar).map { .alarm($0.date) } }
-        let isTomorrow = text.first(#"\btomorrow\b"#) != nil
-        guard var date = calendar.date(bySettingHour: clock.hour, minute: clock.minute, second: 0, of: now) else { return nil }
-        if date <= now || isTomorrow { date = calendar.date(byAdding: .day, value: 1, to: date)! }
+        // "On Monday at 7": the day is in what is left without the time.
+        let day = When.read(plain, now: now, calendar: calendar)?.date ?? now
+        guard var date = calendar.date(bySettingHour: clock.hour, minute: clock.minute, second: 0, of: day) else { return nil }
+        if date <= now { date = calendar.date(byAdding: .day, value: 1, to: date)! }
         return .alarm(date)
     }
 
