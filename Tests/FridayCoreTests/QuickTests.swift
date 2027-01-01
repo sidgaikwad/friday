@@ -66,3 +66,10 @@ private func site(_ said: String, _ apps: [String] = []) -> Site? { if case .sit
     #expect(site("google salt and pepper")?.url.absoluteString == "https://www.google.com/search?q=salt%20and%20pepper")
     #expect(site("google it jobs in Pune") != nil)
 }
+
+@Test(arguments: [
+    "google plug and play usb drivers", "google show and tell ideas", "google text and email marketing strategies", "google cut and save coupons", "google point and click adventure games",
+]) func twoWordsThatBelongTogetherAreStillASearch(said: String) { #expect(site(said) != nil) }
+
+@Test(arguments: ["google the score and tell me who won", "search YouTube for jazz and save it", "google cheap flights and remind me to book", "google flights to Rome and then tell my brother the price"])
+func aSecondWishGoesToTheAI(said: String) { #expect(site(said) == nil) }
