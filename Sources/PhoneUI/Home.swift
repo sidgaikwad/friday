@@ -35,7 +35,8 @@ struct Home: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .bottom, spacing: 0) { below }
         .contentShape(.rect)
-        .onTapGesture { typing = false }
+        // Buttons keep their own taps. Anywhere else means: stop, like Siri.
+        .onTapGesture { typing = false; phone.tapAway() }
         .onChange(of: phone.turns.last?.id) { isPutAway = false }
         .onChange(of: phone.isListening) { if phone.isListening { isPutAway = false } }
         .modifier(ConnectsZepto(phone: phone))
@@ -198,13 +199,13 @@ struct Home: View {
     /// Talk, send or stop: whichever makes sense now.
     private var main: some View {
         let hasWords = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || photo != nil
-        let waits = phone.agreeing != nil || phone.missing != nil
-        let what: (name: String, image: String) = phone.isBusy && !waits ? ("Stop", "stop.fill") : hasWords ? ("Send", "arrow.up") : phone.isListening ? ("I'm done talking", "waveform") : ("Talk", "mic.fill")
+        let waits = phone.agreeing != nil || phone.missing != nil, stops = !waits && (phone.isBusy || phone.isSpeaking && !hasWords)
+        let what: (name: String, image: String) = stops ? ("Stop", "stop.fill") : hasWords ? ("Send", "arrow.up") : phone.isListening ? ("I'm done talking", "waveform") : ("Talk", "mic.fill")
         return Button {
-            if phone.isBusy, !waits { phone.stop() } else if hasWords { send() } else { typing = false; phone.listen() }
+            if stops { phone.stop() } else if hasWords { send() } else { typing = false; phone.listen() }
         } label: {
             Image(systemName: what.image).font(.system(size: 16, weight: .bold)).contentTransition(.symbolEffect(.replace)).foregroundStyle(theme.onGlow).frame(width: 38, height: 38)
-                .background(phone.isBusy && !waits ? theme.bad : theme.glow, in: .circle)
+                .background(stops ? theme.bad : theme.glow, in: .circle)
                 // A ring that follows your voice.
                 .background { if phone.isListening { Circle().fill(theme.glow.opacity(0.3)).scaleEffect(calm ? 1.2 : 1.1 + 0.55 * min(1, phone.voice)).animation(.easeOut(duration: 0.12), value: phone.voice).transition(.scale(scale: 0.6).combined(with: .opacity)) } }
                 .frame(width: 44, height: 44).contentShape(.circle)

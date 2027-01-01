@@ -160,7 +160,9 @@ public final class Phone {
     @ObservationIgnored private var awake: Task<Void, Never>?
     @ObservationIgnored private var mine: [Float]?
     @ObservationIgnored private var pupil: CheckedContinuation<[Float]?, Never>?
-    @ObservationIgnored private(set) var isSpeaking = false
+    public private(set) var isSpeaking = false
+    /// Goes up with each stop, so that nothing goes on by itself after it.
+    @ObservationIgnored private var stops = 0
     /// What was said before this was said by Friday itself, or to it.
     @ObservationIgnored private var deafUntil = Date.distantPast
     /// You only said its name: what you say next, until then, belongs to it.
@@ -373,6 +375,8 @@ public final class Phone {
         let isYesOrNo = agreeing != nil, looks = (byItself || agreeing != nil || isCalled) && settings.onlyMyVoice && mine != nil
         if isYesOrNo { hears(agreeing?.ears == .notYou ? .notYou : .open) } else { show(.listening("")) }
         hearing = Task {
+            // Stopped before it began: then the microphone stays closed.
+            guard !Task.isCancelled else { return }
             var last = "", isWell = true, sound: [Float] = []
             do {
                 for try await heard in ears.listen(settings.language, withSound: looks) {
@@ -386,11 +390,11 @@ public final class Phone {
             } catch is CancellationError {} catch { tell(Self.plain(error)); (last, isWell) = ("", false) }
             var isYours = true
             if looks, !last.isEmpty, !Task.isCancelled { isYours = await isYou(Overheard(last, sound: sound), isAnswer: true) }
-            (isListening, voice) = (false, 0)
-            let isMine = !Task.isCancelled
-            hearing = nil
             deafUntil = .now
-            guard isMine else { return }
+            // Cut off, and by now it may listen again already.
+            guard !Task.isCancelled else { return }
+            (isListening, voice) = (false, 0)
+            hearing = nil
             let said = last.trimmingCharacters(in: .whitespacesAndNewlines)
             // You said its name again, because iOS had heard it but Friday wasn't there yet. That isn't what you want from it.
             if isCalled, WakeWord.request(in: said) == "" { return listen() }
@@ -439,7 +443,7 @@ public final class Phone {
         guard askedAgain else {
             askedAgain = true
             Task {
-                await speak("\(why) \(question)")
+                guard await speak("\(why) \(question)") else { return }
                 if agreeing != nil || missing != nil, !isListening { listen(byItself: true) }
             }
             return
@@ -1101,8 +1105,7 @@ public final class Phone {
             self.whole = whole
             (missing, askedAgain) = (question, false)
             show(waiting)
-            await speak(question)
-            if bySpeech, missing != nil { work = nil; if !isListening { listen(byItself: true) } }
+            if await speak(question), bySpeech, missing != nil { work = nil; if !isListening { listen(byItself: true) } }
         case .ask(let question): try await answer(question, id)
         }
     }
@@ -1683,7 +1686,7 @@ public final class Phone {
         askedAgain = false
         guard bySpeech || agreeing != nil && hearsTyped else { return }
         Task {
-            await speak(words)
+            guard await speak(words) else { return }
             if agreeing?.byHand == false || missing != nil, !isListening { listen(byItself: true) }
         }
     }
@@ -1716,6 +1719,7 @@ public final class Phone {
     // MARK: Ending
 
     public func stop() {
+        stops += 1
         cancelListening()
         mouth.hush()
         if let onMac, let call { call.send(.stop(id: onMac.id)) }
@@ -1736,6 +1740,18 @@ public final class Phone {
         letGo()
         work = nil
         show(.hidden)
+    }
+
+    /// Something goes on that you can cut off: it listens, thinks, works, speaks or asks.
+    public var isTalking: Bool { isListening || isSpeaking || work != nil || agreeing != nil || missing != nil }
+
+    /// You tapped beside the pill. As with Siri, it stops right there. A question from your Mac only gets quiet here: it isn't yours to lose, and it waits on the Mac too.
+    public func tapAway() {
+        guard isTalking else { return }
+        guard isFromMac else { return stop() }
+        stops += 1
+        mouth.hush()
+        if isListening { cancelListening(); hears(.off); if agreeing == nil { show(waiting) } }
     }
 
     public func undo() {
@@ -1777,9 +1793,10 @@ public final class Phone {
         guard aloud else { return }
         if settings.sounds, !speaks { mouth.play(ending == .failed ? .stop : .done) }
         Task {
-            await speak(words)
+            let wasHeard = await speak(words), mine = stops
+            guard wasHeard else { return }
             try? await Task.sleep(for: .milliseconds(60))
-            guard work == nil, !isListening, turns.last?.id == id else { return }
+            guard stops == mine, work == nil, !isListening, turns.last?.id == id else { return }
             if bySpeech, settings.goesOn, ending != .failed { listen() } else { try? await Task.sleep(for: .seconds(1.6)); if work == nil, !isListening, turns.last?.id == id { show(.hidden) } }
         }
     }
@@ -1792,9 +1809,11 @@ public final class Phone {
         show(.stopped(trouble))
     }
 
-    private func speak(_ words: String) async {
-        guard speaks else { return }
-        await aloud(words)
+    /// False: you cut it off, so nothing goes on by itself.
+    @discardableResult private func speak(_ words: String) async -> Bool {
+        let mine = stops
+        if speaks { await aloud(words) }
+        return stops == mine
     }
     private func aloud(_ words: String) async {
         isSpeaking = true

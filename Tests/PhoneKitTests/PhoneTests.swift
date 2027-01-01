@@ -1660,3 +1660,32 @@ extension Stage {
     #expect(Order.atZepto("search for lassi", isJust: true) == nil, "that is no wish for the cart")
     #expect(Order.atZepto("add bread too", isJust: true) == .buy("bread", count: 1) && Order.atZepto("go to pay", isJust: true) == .basket(.pay))
 }
+
+@Test @MainActor func aTapBesideThePillStopsItRightThere() async {
+    let one = Stage()
+    // Nothing goes on, so nothing happens.
+    one.phone.tapAway()
+    #expect(one.phone.turns.isEmpty)
+    // It listens.
+    one.ears.waits = true
+    one.phone.listen()
+    #expect(one.phone.isListening && one.phone.isTalking)
+    one.phone.tapAway()
+    #expect(!one.phone.isListening && one.phone.star == .hidden)
+    // It speaks, and would listen again after that.
+    one.mouth.isSlow = true
+    one.phone.settings.goesOn = true
+    let listened = one.ears.listened
+    one.phone.say("what time is it", bySpeech: true)
+    await one.until { one.phone.isSpeaking }
+    one.phone.tapAway()
+    #expect(one.mouth.isHushed && one.phone.star == .hidden && one.phone.turns.last?.ending == .answered, "the answer stays there to read")
+    try? await Task.sleep(for: .milliseconds(200))
+    #expect(!one.phone.isTalking && one.ears.listened == listened)
+    // It asks something.
+    one.phone.say("wake me up", bySpeech: true)
+    await one.until { one.phone.missing != nil }
+    one.phone.tapAway()
+    try? await Task.sleep(for: .milliseconds(200))
+    #expect(one.phone.missing == nil && one.hands.did.isEmpty && !one.phone.isTalking && one.ears.listened == listened)
+}
