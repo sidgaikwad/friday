@@ -763,7 +763,7 @@ public final class Phone {
         }
         let new = try await waker.learn(sounds)
         // It takes the place of one that couldn't be read.
-        shut.remove(PhoneStore.voice)
+        if shut.remove(PhoneStore.voice) != nil { store.forget(PhoneStore.voice) }
         keep(new, PhoneStore.voice)
         store.forgetOld(PhoneStore.voice)
         (mine, knowsMyVoice, turnedAway) = (new, true, nil)
