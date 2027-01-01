@@ -26,10 +26,13 @@ struct Home: View {
             HStack {
                 RoundButton("History", "clock.arrow.circlepath") { sheet = .history }
                 Spacer()
-                if !phone.turns.isEmpty, !phone.isBusy { RoundButton("New talk", "square.and.pencil") { phone.clear() }.transition(.opacity) }
+                if !phone.turns.isEmpty, !phone.isBusy, !inPill || phone.settings.pillPlace == .bottom { RoundButton("New talk", "square.and.pencil") { phone.clear() }.transition(.opacity) }
                 RoundButton("Settings", "gearshape") { sheet = .settings }
             }
+            .overlay { if phone.settings.pillPlace == .top { bar(.top) } }
             .padding(.horizontal, 16).padding(.top, 4)
+            // Its light reaches over what is below.
+            .zIndex(1)
             if phone.turns.isEmpty { rest } else { talk }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -127,19 +130,14 @@ struct Home: View {
         default: phone.star
         }
     }
-    private var inPill: Bool { pill != .hidden && !isPutAway }
+    private var inPill: Bool { !phone.turns.isEmpty && pill != .hidden && !isPutAway }
+    private func bar(_ place: PhoneSettings.Place) -> some View { PhonePill(state: inPill ? pill : .hidden, trail: phone.trail, light: theme.light, voice: phone.voice, place: place, onStop: { phone.stop() }, onAway: putAway) }
     /// While it listens, it stops listening. While it works, it goes on, and the answer comes below.
     private func putAway() { if phone.isListening { phone.stop() } else { isPutAway = true } }
 
     private var talk: some View {
         VStack(spacing: 0) {
-            ZStack {
-                // The pill opens from the star, and folds back into it.
-                bigStar(150).scaleEffect(inPill ? 0.35 : 1).opacity(inPill ? 0 : 1).allowsHitTesting(!inPill).accessibilityHidden(inPill)
-                PhonePill(state: inPill ? pill : .hidden, trail: phone.trail, light: theme.light, voice: phone.voice, onStop: { phone.stop() }, onAway: putAway)
-            }
-            .frame(maxWidth: .infinity).frame(height: 150).padding(.top, -26).padding(.bottom, -24)
-            .animation(calm ? nil : .spring(duration: 0.4, bounce: 0), value: inPill)
+            bigStar(150).frame(maxWidth: .infinity).frame(height: 150).padding(.top, -26).padding(.bottom, -24)
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) { ForEach(phone.turns) { TurnView(phone: phone, turn: $0).transition(calm ? .opacity : .offset(y: 26).combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)).combined(with: .opacity)) } }
                     .frame(maxWidth: 640).frame(maxWidth: .infinity)
@@ -193,6 +191,7 @@ struct Home: View {
             .glassy(.rect(cornerRadius: 27, style: .continuous))
             .padding(.horizontal, 14)
         }
+        .overlay(alignment: .top) { if phone.settings.pillPlace == .bottom { bar(.bottom).offset(y: -22) } }
         .padding(.bottom, 8)
     }
 

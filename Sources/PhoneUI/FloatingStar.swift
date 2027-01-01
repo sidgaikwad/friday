@@ -23,8 +23,8 @@ public final class FloatingStar: NSObject, @preconcurrency AVPictureInPictureCon
     public static var isPossible: Bool { AVPictureInPictureController.isPictureInPictureSupported() }
     public var isUp: Bool { window?.isPictureInPictureActive == true }
 
-    /// As slim as the pill on the Mac, and higher for a long answer.
-    private static let slim = CGSize(width: 270, height: 52), high = CGSize(width: 270, height: 76)
+    /// iOS decides the width and takes only the shape from here, so the flattest one is the smallest. On an iPad it was 282 by 44 and 402 by 50 points; 270 by 52 came out 74 high, and a square for only the star up to 278.
+    private static let slim = CGSize(width: 400, height: 52), high = CGSize(width: 400, height: 76)
 
     public init(_ phone: Phone) {
         self.phone = phone
@@ -38,6 +38,10 @@ public final class FloatingStar: NSObject, @preconcurrency AVPictureInPictureCon
         view.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         inside.view.addSubview(view.view)
         view.didMove(toParent: inside)
+        // In Friday itself you have the real one. The window would only lie on top of it.
+        for name in [UIApplication.willEnterForegroundNotification, UIApplication.didBecomeActiveNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.goAway() } }
+        }
         follow()
     }
 
@@ -48,6 +52,17 @@ public final class FloatingStar: NSObject, @preconcurrency AVPictureInPictureCon
         new.delegate = self
         window = new
         update()
+    }
+
+    /// iOS doesn't close it while Friday is still coming to the front.
+    private func goAway() {
+        Task {
+            for _ in 0..<20 where isUp {
+                try? await Task.sleep(for: .milliseconds(150))
+                guard UIApplication.shared.applicationState != .background else { return }
+                window?.stopPictureInPicture()
+            }
+        }
     }
 
     private func follow() {

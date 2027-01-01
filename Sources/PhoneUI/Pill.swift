@@ -1,10 +1,11 @@
+import PhoneKit
 import StarUI
 import SwiftUI
 
-/// The Mac's pill, a little bigger for a finger. It moves by itself; the phone only says what is going on.
+/// The Mac's pill, as slim as there. It moves by itself; the phone only says what is going on.
 struct PhonePill: View {
-    let state: BarState, trail: Trail?, light: Light, voice: Double, onStop: () -> Void
-    /// Pushed up, like any note.
+    let state: BarState, trail: Trail?, light: Light, voice: Double, place: PhoneSettings.Place, onStop: () -> Void
+    /// Pushed to the edge it sits at, like any note.
     var onAway: () -> Void = {}
     /// How far your finger has pushed it.
     @State private var push = 0.0
@@ -13,7 +14,10 @@ struct PhonePill: View {
     @State private var model = BarModel()
     @State private var last: Date?
     @State private var isMoving = false
-    private static let scale = 1.25
+    /// Between the two round buttons there is less room than above the text field.
+    private var beside: Double { place == .top ? 136 : 28 }
+    /// Towards its edge.
+    private var out: Double { place == .top ? -1 : 1 }
 
     var body: some View {
         let space = BarView<EmptyView>.space
@@ -27,15 +31,14 @@ struct PhonePill: View {
                     if model.isGone { (isMoving, last) = (false, nil) }
                 }
         }
-        .scaleEffect(Self.scale, anchor: UnitPoint(x: 0.5, y: middle / space.height))
         .offset(y: push)
-        .opacity(1 + push / 160)
+        .opacity(1 - abs(push) / 160)
         .simultaneousGesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            // Down it gives way only a little: it doesn't go there.
-            .onChanged { push = $0.translation.height < 0 ? $0.translation.height : $0.translation.height * 0.15 }
+            // The other way it gives way only a little: it doesn't go there.
+            .onChanged { push = $0.translation.height * out > 0 ? $0.translation.height : $0.translation.height * 0.15 }
             .onEnded { drag in
-                let isAway = drag.translation.height < -28 || drag.predictedEndTranslation.height < -90
-                withAnimation(calm ? nil : .spring(duration: 0.3, bounce: 0)) { push = isAway ? -160 : 0 } completion: { if isAway { push = 0 } }
+                let isAway = drag.translation.height * out > 28 || drag.predictedEndTranslation.height * out > 90
+                withAnimation(calm ? nil : .spring(duration: 0.3, bounce: 0)) { push = isAway ? 160 * out : 0 } completion: { if isAway { push = 0 } }
                 if isAway { onAway() }
             })
         .offset(y: space.height / 2 - middle)
@@ -47,7 +50,7 @@ struct PhonePill: View {
         .onChange(of: state, initial: true) { show() }
         .onChange(of: trail) { show() }
         .onChange(of: voice) { model.voice = voice }
-        .background { GeometryReader { _ in Color.clear }.containerRelativeFrame(.horizontal).onGeometryChange(for: Double.self) { $0.size.width } action: { model.longest = min(300, max(120, ($0 - 28) / Self.scale - 66)) } }
+        .background { GeometryReader { _ in Color.clear }.containerRelativeFrame(.horizontal).onGeometryChange(for: Double.self) { $0.size.width } action: { model.longest = min(300, max(120, $0 - beside - 66)) } }
     }
 
     private func show() {
