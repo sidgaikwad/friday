@@ -54,7 +54,8 @@ public final class Conversation {
     /// Something was missed in this wait: the microphone went away, or nothing came from it.
     private var missed = false
     /// It works out what you said, and stays open for a "stop" right behind it. That sentence waits here.
-    private var stays = false, lingering: Task<Void, Never>?
+    private(set) var stays = false
+    private var lingering: Task<Void, Never>?
     var behind: [Float]?
     public private(set) var isSpeaking = false
     /// Which `say` is the newest.
@@ -129,9 +130,9 @@ public final class Conversation {
     private func linger() {
         lingering?.cancel()
         lingering = Task {
-            try? await Task.sleep(for: .seconds(0.5))
-            // A wait that is going on does this itself when it ends.
-            guard !Task.isCancelled, waiting == nil else { return }
+            // Not every wait ends this by itself, so it goes on until nobody waits. Else the microphone would stay open for good.
+            repeat { try? await Task.sleep(for: .seconds(0.5)) } while !Task.isCancelled && waiting != nil
+            guard !Task.isCancelled else { return }
             let sound = behind
             (stays, behind) = (false, nil)
             update()
