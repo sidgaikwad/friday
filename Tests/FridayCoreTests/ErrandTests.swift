@@ -129,3 +129,9 @@ private let trip = """
     lines[1].state = .failed
     #expect(Errand.count(lines) == "1 of 3 done, 1 for you")
 }
+
+@Test func aListOfOneIsNoList() {
+    #expect(Router.read("look \"What does this cost?\"") == .look)
+    #expect(Router.read("site \"github.com\" \"The website GitHub\"") == .site("github.com"))
+    #expect(Router.read("ask \"Which day?\"") == .need("Which day?"))
+}
