@@ -136,3 +136,11 @@ private struct Seeing: Brain {
         if case .done = result { #expect(yes) } else { #expect(!yes, "\(result)") }
     }
 }
+
+@Test func aTaskAboutTodayIsNotRepeatedTomorrow() throws {
+    let plan = try Plan(reading: "press button \"2 January\"\nsee text \"2 January\"\ndone \"ok\"")
+    #expect(Recipe(said: "show tomorrow in Planner", app: "Planner", plans: [plan]) == nil)
+    // The day is only in the words that were typed.
+    let typed = try Plan(reading: "type field \"New\" \"call mum tomorrow\"\nsee field \"New\" = \"call mum tomorrow\"\ndone \"ok\"")
+    #expect(Recipe(said: "In Planner, add call mum tomorrow", app: "Planner", plans: [typed])?.shown == "In Planner, add ___")
+}
