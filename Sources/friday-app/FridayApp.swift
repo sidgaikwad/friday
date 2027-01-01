@@ -372,6 +372,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         ripening?.cancel()
         switch what {
         case .wait:
+            // Your finger is on the key. A yes that is about to be sent doesn't take that for silence.
+            if !talk.isSpeaking { hearYesAgain() }
             ripening = Task {
                 try? await Task.sleep(for: .seconds(holding.ignoreBelow))
                 if !Task.isCancelled { act(holding.ripe()) }
@@ -384,6 +386,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             bySpeech = true
             // What you hold the key for is the answer.
             if questions.waitsForWords { hearing?.cancel(); hearing = nil; talk.stopListening() }
+            hearYesAgain()
             talk.hold()
             if holding.isLocked {
                 ripening = Task {
@@ -419,7 +422,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         if questions.waitsForWords, let question = model.missing { return hear(question, aloud: false) }
         heardName()
         Task {
-            if let heard = await talk.answer(for: 7) { said(heard) } else { heardNothing() }
+            if let heard = await talk.answer(for: 7), !heard.words.isEmpty { said(heard) } else { heardNothing() }
         }
     }
 
@@ -434,6 +437,12 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         if work == nil { show(.hidden) }
         // The key was only tapped, and the question still waits.
         if questions.waitsForWords, hearing == nil, let question = model.missing { hear(question, aloud: false) }
+        hearYesAgain()
+    }
+
+    /// A yes from before the key went down, or before words that couldn't be understood, sends nothing any more.
+    private func hearYesAgain() {
+        if questions.waitsForYes, hearing != nil, let question = model.question, question.risk == .send { hearYes(question) }
     }
 
     /// Words from your voice. What they mean depends on what Friday is doing.

@@ -114,6 +114,16 @@ func secretsAreNeverTyped(name: String) {
     #expect(Screen([Item(.button, "Delete", focused: true)]).judgeReturn() == .risky(.delete))
 }
 
+@Test(arguments: ["UPI PIN", "Card PIN", "New PIN", "4-digit PIN", "Código PIN", "Enter a PIN", "Create a PIN", "UPI PIN (6 digits)", "Add a PIN to your card", "Add a PIN", "Place a PIN"])
+func everyPINIsSecret(name: String) {
+    guard case .never = Screen([]).judgeTyping(in: Item(.field, name)) else { Issue.record("would type in \(name)"); return }
+}
+
+@Test(arguments: ["Drop a pin", "Place a pin on the map", "Drop a pin on the map", "Add a pin to the map"])
+func aPinOnAMapIsNoSecret(name: String) {
+    #expect(Screen([]).judgeTyping(in: Item(.field, name)) == .ordinary)
+}
+
 /// The vowel joins the last letter, so the whole letter differs: "भेज" and "भेजें".
 @Test func hindiButtonsAreRiskyWithTheirEndings() {
     for (name, risk) in [("भेजें", Risk.send), ("संदेश भेजें", .send), ("भेजो", .send), ("खरीदें", .pay)] {
@@ -168,4 +178,12 @@ func secretsAreNeverTyped(name: String) {
 func aNameFromAPictureIsJudgedLikeAnyOther(name: String) {
     let button = Item(.button, name + Helper.mark)
     #expect(Screen([button]).judgePress(button) == .risky(.pay))
+}
+
+/// A form is full of words when you check out. That is paying, not only sending.
+@Test func aPictureOfCheckoutIsPayingAlsoBesideAFilledBox() {
+    for (name, risk) in [("Checkout", Risk.pay), ("Delete", .delete), ("Arrow", .send)] {
+        let button = Item(.button, "\(name) (from a picture)")
+        #expect(Screen([Item(.field, "Address", value: "1 Main Street"), button]).judgePress(button) == .risky(risk), "\(name)")
+    }
 }

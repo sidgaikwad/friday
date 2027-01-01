@@ -63,7 +63,11 @@ public final class Hearing: PhoneEars {
         try PhoneMic.shared.open(.ears, tap(request, out, kept))
         (isOpen, self.request) = (true, request)
         out.yield(.ready)
-        task = recognizer.recognitionTask(with: request, resultHandler: result { [weak self] words, isFinal, error in self?.got(words, isFinal, error) })
+        task = recognizer.recognitionTask(with: request, resultHandler: result { [weak self, mine = ObjectIdentifier(request)] words, isFinal, error in
+            // The one before may still have something to say.
+            guard let self, self.request.map(ObjectIdentifier.init) == mine else { return }
+            got(words, isFinal, error)
+        })
         wait(7)
     }
 
@@ -130,9 +134,13 @@ final class Kept: Sendable {
 private func answer(_ go: CheckedContinuation<Bool, Never>) -> @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void { { go.resume(returning: $0 == .authorized) } }
 private func tap(_ request: SFSpeechAudioBufferRecognitionRequest, _ out: AsyncThrowingStream<Heard, any Error>.Continuation, _ kept: Kept?) -> PhoneMic.Hear {
     nonisolated(unsafe) let request = request
+    // Only the sound thread uses it.
+    nonisolated(unsafe) var last: ContinuousClock.Instant?
     let keep = kept.map { kept in Waker.samples { kept.add($0) } }
     return { buffer in
         request.append(buffer)
+        if let gap = last.map({ ContinuousClock.now - $0 }), gap > .seconds(0.5) { out.yield(.missed) }
+        last = .now
         keep?(buffer)
         guard let data = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
         let sum = UnsafeBufferPointer(start: data, count: Int(buffer.frameLength)).reduce(0) { $0 + $1 * $1 }

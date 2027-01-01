@@ -15,8 +15,13 @@ enum Judgement: Equatable {
 }
 
 extension Screen {
+    /// Whether something is written in a box, other than what is searched for. A box that can't be read may hold words too.
+    var holdsWords: Bool { items.contains { $0.kind == .field && $0.value?.isEmpty != true && !RiskyWords.isSearch(Words($0.name)) } }
+
     /// Judges a press from the thing's own name and the words around it.
     func judgePress(_ item: Item) -> Judgement {
+        // An arrow that only a picture named may send what stands in a box.
+        let mayBeSend = item.name.hasSuffix(Helper.mark) && holdsWords
         switch item.kind {
         case .button, .link, .menuitem: break
         // Opening a row or a tab called "Payments" pays nothing.
@@ -38,7 +43,8 @@ extension Screen {
                 if namesAPrice(text) { return .risky(.pay) }
             }
         }
-        return .ordinary
+        // Last, because paying and deleting ask for more than sending does.
+        return mayBeSend ? .risky(.send) : .ordinary
     }
 
     func judgeTyping(in item: Item) -> Judgement {
@@ -271,7 +277,9 @@ enum RiskyWords {
             "codice di verifica", "codice di sicurezza", "numero di carta", "numero della carta",
             "senha", "codigo de verificacao", "codigo de seguranca", "numero do cartao", "wachtwoord", "kaartnummer",
         ]
-        return anywhere.contains(where: name.hold) || name.are("pin") || name.start(with: "enter pin") || name.hold("pin code") || name.hold("your pin")
+        // "Add a PIN to your card" is a secret, "Add a pin to the map" is a place. "Add a PIN" alone may be either, so it is a secret.
+        let isOnAMap = ["drop a pin", "drop pin", "pin to the map", "pin on the map"].contains(where: name.hold)
+        return anywhere.contains(where: name.hold) || name.hold("pin") && !isOnAMap || name.start(with: "enter pin") || name.hold("pin code") || name.hold("your pin")
             || ["パスワード", "暗証番号", "カード番号", "密码", "密碼", "卡号", "비밀번호", "카드 번호", "пароль", "номер карты", "पासवर्ड"].contains(where: name.holdPart)
     }
 }
