@@ -60,3 +60,6 @@ private func site(_ said: String, _ apps: [String] = []) -> Site? { if case .sit
     #expect(Quick.read("Open a new Claude Code session") == .claude(""))
     for said in ["tell Maya about Claude Code", "what is Claude Code", "open Claude"] { if case .claude = Quick.read(said) { Issue.record("\(said)") } }
 }
+
+@Test(arguments: ["slides.pptx", "photo.heic", "letter.rtf", "song.wav", "Friday.dmg", "book.epub", "logo.svg", "pic.webp"])
+func aFileIsNotAWebsite(name: String) { #expect(site("open \(name)") == nil && Site.address(name) == nil) }

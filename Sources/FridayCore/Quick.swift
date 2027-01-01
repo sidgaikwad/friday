@@ -74,7 +74,7 @@ public struct Site: Equatable, Sendable {
         guard text.count <= 500, let url = URL(string: text), let host = url.host()?.lowercased(), ["https", "http"].contains(url.scheme?.lowercased()), url.user() == nil, url.password() == nil, url.port == nil else { return nil }
         let parts = host.split(separator: ".", omittingEmptySubsequences: false)
         // A name such as budget.csv is a file.
-        let files: Set = ["csv", "txt", "pdf", "doc", "docx", "xls", "xlsx", "png", "jpg", "jpeg", "gif", "zip", "md", "py", "js", "ts", "swift", "json", "html", "mov", "mp4", "mp3", "key", "pages", "numbers", "local"]
+        let files: Set = ["csv", "txt", "pdf", "doc", "docx", "xls", "xlsx", "png", "jpg", "jpeg", "gif", "zip", "md", "py", "js", "ts", "swift", "json", "html", "mov", "mp4", "mp3", "key", "pages", "numbers", "local", "ppt", "pptx", "heic", "rtf", "wav", "dmg", "epub", "svg", "webp", "log", "xml", "tar", "gz", "rar", "ics"]
         guard parts.count >= 2, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") } }), let last = parts.last, last.count >= 2, last.allSatisfy(\.isLetter), !files.contains(String(last)) else { return nil }
         return url
     }
