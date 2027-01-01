@@ -814,7 +814,7 @@ struct PrivacyPage: View {
                         side("Goes to your iPhone", "arrow.up.right", theme.warn, ["What I ask you, with the name and the message in it", "How a task went that you asked for there"])
                     }
                     Hairline().padding(.leading, -16)
-                    side("Stays on this Mac", "lock.fill", theme.good, (model.settings.talksLive && model.live != nil ? [] : ["Your voice"]) + ["Names of people, notes and lists that you didn't say, unless you ask about your screen", "What is typed in a box, unless you ask about your screen", "Passwords"] + (model.settings.talksLive && model.live != nil ? [] : ["How full your memory, battery and disk are"]))
+                    side("Stays on this Mac", "lock.fill", theme.good, (model.settings.talksLive && model.live != nil ? [] : ["Your voice"]) + ["Names of people, notes and lists that you didn't say, unless you ask about your screen", "What is typed in a box, unless you ask about your screen", "Passwords"] + ([.elevenLabs, .huggingFace].contains(model.settings.mouth) ? [] : ["What you told Friday to remember"]) + (model.settings.talksLive && model.live != nil ? [] : ["How full your memory, battery and disk are"]))
                 }
             }
             Part("Last request", note: model.lastSent == nil ? nil : "Nothing else was sent with it.") {
@@ -826,6 +826,7 @@ struct PrivacyPage: View {
             Part("What Friday remembers") {
                 SwitchRow("Learn what worked", "So it can be repeated without AI. Names and messages you said can stay in it.", isOn: $model.settings.learns)
                 SwitchRow("Keep a history", "What you asked for and how it went.", isOn: $model.settings.keepsHistory)
+                SwitchRow("Remember what you tell it", "Say \u{201C}Remember that my sister is called Maya\u{201D}. It is kept on this Mac, and no AI gets it. Ask \u{201C}What do you know about me?\u{201D} to hear it, and say \u{201C}Forget my sister\u{201D} or \u{201C}Forget everything\u{201D} to delete it. Off: nothing new is kept.", isOn: $model.settings.remembers)
             }
         }
     }
