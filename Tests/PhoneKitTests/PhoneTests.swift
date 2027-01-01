@@ -892,7 +892,7 @@ private let trip = """
 }
 
 /// Whatever becomes of the question, nobody is left listening.
-@Test(.timeLimit(.minutes(1)), arguments: ["stop", "no", "yes", "beside", "typed", "another wish"]) @MainActor func everyWayOutClosesTheMicrophone(way: String) async throws {
+@Test(.timeLimit(.minutes(1)), arguments: ["stop", "no", "yes", "beside", "typed", "another wish", "Mac goes on", "Mac is done", "Mac asks on", "line"]) @MainActor func everyWayOutClosesTheMicrophone(way: String) async throws {
     try await answers(["Send"], onlyMe: true, isSlow: true) { one, mac in
         await one.until { one.waker.compared == 1 }
         #expect(one.ears.isOpen && one.ears.spans == [.andBehind])

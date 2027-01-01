@@ -1609,8 +1609,14 @@ public final class Phone {
     /// What the star says while something goes on: in a list, with the place in it.
     private func busy(_ words: String) -> BarState { line.map { .working("\($0.place): \(words)", proven: $0.over, of: $0.all) } ?? .working(words, proven: 0, of: 1) }
 
-    private func letGo() {
+    /// The question is over, and not by an answer from here. So nobody listens for one any more.
+    private func endQuestion() {
+        if agreeing != nil || missing != nil { cancelListening() }
         (agreeing, missing) = (nil, nil)
+    }
+
+    private func letGo() {
+        endQuestion()
         let one = onMac
         onMac = nil
         one?.go.resume()
@@ -1641,7 +1647,7 @@ public final class Phone {
         case .hello, .plan, .voices, .sound, .said: break
         case .doing(let id, let words) where id == onMac.id:
             // Answered on the Mac itself, or too late.
-            (agreeing, missing) = (nil, nil)
+            endQuestion()
             if macList == nil { show(busy(words)) }
         case .step(let id, let words) where id == onMac.id:
             change(onMac.turn) { $0.steps.append(words) }
@@ -1655,15 +1661,17 @@ public final class Phone {
         case .locked(let id) where id == onMac.id:
             if let think = onMac.think, let call { call.send(.think(id: id, system: think.system, prompt: think.prompt, png: nil)) } else { end(onMac.turn, "Your Mac is locked, so I can't use its apps", .failed); letGo() }
         case .agree(let id, let question, let title, let words, let yes, let byHand) where id == onMac.id:
+            endQuestion()
             let new = hold(question, title, words, yes, byHand)
             show(waiting)
             ask((words.map { yes == "Send" ? "\(title) It says: \($0)" : "\(title) \($0)" } ?? title) + (new.byHand ? " You have to press that one yourself." : ""))
         case .missing(let id, let number, let question) where id == onMac.id:
+            endQuestion()
             (asked, missing) = (number, question)
             show(waiting)
             ask(question)
         case .ended(let id, let words, let went) where id == onMac.id:
-            (agreeing, missing) = (nil, nil)
+            endQuestion()
             if macPlan?.id == id { macPlan = (id, words, went); return letGo() }
             let turn = turns.first { $0.id == onMac.turn }
             end(onMac.turn, went ? words : words.sentence, went ? (turn?.steps.isEmpty != false && turn?.list == nil ? .answered : .done) : .failed)
