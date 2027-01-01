@@ -59,10 +59,13 @@ public struct InstalledApp: Sendable, Equatable {
     }
 
     /// Never touched, by the maker's own name for it: a copy of Terminal under another name is still one.
-    static let never: Set = [
-        "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty", "com.github.wez.wezterm",
-        "com.apple.dt.Xcode", "com.microsoft.VSCode", "com.todesktop.230313mzl4w4u92", "dev.zed.Zed", "com.apple.systempreferences", "com.apple.keychainaccess", "com.apple.Passwords",
-        "com.1password.1password", "com.bitwarden.desktop", "com.apple.ScriptEditor2", "com.apple.Automator", "com.apple.shortcuts", "com.apple.DiskUtility",
+    static func isNever(_ id: String) -> Bool { never.contains(id) || FrontWindow.secret.contains(id) || id.hasPrefix("com.jetbrains.") }
+
+    private static let never: Set = [
+        "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.Warp-Stable", "net.kovidgoyal.kitty", "com.github.wez.wezterm", "org.alacritty", "co.zeit.hyper", "org.tabby",
+        "com.apple.dt.Xcode", "com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium", "com.todesktop.230313mzl4w4u92", "com.exafunction.windsurf", "dev.zed.Zed", "dev.zed.Zed-Preview",
+        "com.sublimetext.3", "com.sublimetext.4", "com.panic.Nova", "com.barebones.bbedit", "com.macromates.TextMate", "org.vim.MacVim", "org.gnu.Emacs", "com.google.android.studio",
+        "com.apple.systempreferences", "com.apple.ScriptEditor2", "com.apple.Automator", "com.apple.shortcuts", "com.apple.DiskUtility",
         "com.apple.ActivityMonitor", "com.apple.Console", "com.apple.MigrateAssistant", "dev.friday.app", "com.anthropic.claudefordesktop",
     ]
 }
