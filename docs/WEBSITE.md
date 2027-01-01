@@ -121,9 +121,16 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 - **The search** (`src/ask.js`) is Friday's pill. It compares words in the browser, without AI, and shows the short answers from `docs/answers.md` first.
 - **The picture for shared links,** `assets/share.jpg`, is the first screen at 1200 by 630 points, without the cards. Take it again when that screen changes.
 - Nothing is drawn while nothing moves.
-- The Mac and the iPhone stand a little closer at first. While you scroll, the next part comes up as a sheet with a lit edge and pushes the whole desk back, to 86 percent of its size. People who turn movement off get the sheet without the push.
+- The Mac and the iPhone stand a little closer at first. While you scroll, the next part comes up as a sheet with a lit edge. Only the Mac, the iPhone and the task cards go back over the table. The room, the mug, the headline and the bar at the top stay where they are. Before, the whole first screen got smaller, and that looked like a page that is put away (`src/push.js`).
+  - Things that are pushed straight back over a table run to one point far behind the wall, so they get smaller towards that point, and what is nearer to you gets smaller faster: first the cards (to 73 percent), then the iPhone (77), then the Mac (79).
+  - For that, the Mac and the iPhone each have a picture of their own, with their shadow and their reflection, and there is one of the empty room behind them (`tools/render/away.py`). Put together they are the whole picture again: 0.1 of 255 apart on average. They come quietly after the page. Until then, the sheet comes up without the push.
+  - While the iPhone is in the kitchen, nothing goes back: two places can't run to one point. People who turn movement off get the sheet without the push.
 - In the three parts with steps (the trip, See inside, what the AI sees) a hard flick lands softly on each step: `src/pace.js`. Measured at 1512 by 860 with made-up swipes: after a very hard flick each step could be read for 0.1 to 0.2 seconds before, and for 0.6 seconds or more now. A normal swipe is about 2 seconds a step, as before. It only slows swipes and the wheel, only downwards, and not on a touch screen, where the phone scrolls by itself.
 - While the next part comes up over the desk, nothing on the desk is drawn anew: it only gets smaller and darker. Before, each small move of the mouse drew the whole desk anew under it. A card also grew away from the mouse, lost it and came back, about ten times a second: that was a flicker.
+- **Why Compare, Schedule and Write flickered.** Not because of too few pictures a second: it was 60 all the time. It was memory. Each picture of the trip fills the screen, and the whole desk stayed loaded under it, because its screens say for themselves that they are visible. When a browser has too little room for graphics, it leaves a picture out for a moment. We could make it happen by giving Chrome only 128 MB: 54 flashes on the way down. Now it is none with 192 and with 128 MB, down and up, and one with 96 MB, where it was 44.
+  - What changed: the desk is put away completely once it is covered (`.stage.gone`), never more than two pictures of the trip are loaded at once, the next one is there well before it is seen, and the dark side for the words is part of the picture.
+  - The Eiffel Tower also went soft and sharp again while it moved, by up to 16 percent, because it got a little bigger and smaller. Now the pictures keep their size and move by whole dots of the screen: 2 percent at most.
+  - **Not tried:** Safari on the Mac.
 - People who turn movement off get the same page. The windows and the iPhone are then simply there, without flying.
 - Measured on an M5 in Chrome, 1440 by 900 points at double sharpness: 60 pictures a second while a task runs, while the iPhone travels, and while you scroll, also through the sideways part. In Safari, in the iPhone simulator, a task, the whole page and the docs ran without an error. How smooth it is there says little about a real iPhone. **Not tried:** Safari on the Mac, an older Mac, a real phone.
 
@@ -133,7 +140,7 @@ On 31 December 2026 we read what people say who build such pages with Opus 5.5 a
 |---|---|---|---|
 | Until you can read and press | about 370 KB | 40 KB on a phone, 45 KB on a Mac | 101 KB on a phone, 177 KB on a Mac with a sharp screen |
 | With everything that comes by itself | about 370 KB | 283 KB on a phone, 288 KB on a Mac | 208 KB on a phone, 284 KB on a Mac with a sharp screen |
-| Quietly after that, by itself | nothing more | nothing more | about 0.6 to 0.7 MB: the kitchen and the iPhone's way there |
+| Quietly after that, by itself | nothing more | nothing more | about 0.6 to 1 MB: the Mac and the iPhone as pictures of their own, the kitchen, and the iPhone's way there |
 | The order, on top of that | | | 0.2 to 0.3 MB: the counter and the cans |
 | Each picture of the trip | | | 10 to 109 KB |
 | The five people, when you come near | | | about 0.3 MB on a sharp screen |
@@ -146,7 +153,7 @@ Measured compressed, in Chrome. On a slow phone line (1.6 megabits, 150 thousand
 
 **It is online since 1 January 2027, at [friday.siddz.xyz](https://friday.siddz.xyz/).** Vercel builds it again by itself when something new comes to `main`. It is only files: no server, no database, no keys. Any host for plain files could serve it.
 
-`sh tools/public.sh https://the.address` puts exactly what goes online into `site/new/out/`: 198 files, 5.7 MB, without sources and tools. It writes the address into the pages, because a shared link needs the full address of its picture, and makes `sitemap.xml` and `robots.txt`. That folder was tried on a small web server, in Chrome and in iPhone Safari: nothing was missing.
+`sh tools/public.sh https://the.address` puts exactly what goes online into `site/new/out/`: 207 files, 6.1 MB, without sources and tools. It writes the address into the pages, because a shared link needs the full address of its picture, and makes `sitemap.xml` and `robots.txt`. That folder was tried on a small web server, in Chrome and in iPhone Safari: nothing was missing.
 
 1. Vercel: import the repository and set the root directory to `site/new`. `vercel.json` has the rest: nothing to install, run `tools/public.sh`, serve `out/`. Vercel tells the script the address by itself.
 2. Add the subdomain in the project's domain settings. Vercel then shows one CNAME record, which goes into the DNS settings where the domain was bought. The HTTPS certificate comes by itself after that.
