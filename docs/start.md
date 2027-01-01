@@ -44,7 +44,7 @@ Without a brain, Friday still does the small things and what it has already lear
 | "how is my Mac doing" | Memory, processor, battery and disk |
 | "whatsapp myself: buy milk" | It types the message, then asks before it sends |
 
-Then say one of them again with other words in it, such as "make a note: call the bank". If it was saved, **Activity** shows "no AI" next to it.
+Then say the one for Reminders again with other words in it: "in Reminders, add call the bank". If it was saved, **Activity** shows "no AI" next to it.
 
 More of them, for the Mac and the iPhone: [What you can say](say.md).
 

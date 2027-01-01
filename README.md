@@ -87,7 +87,7 @@ Assistants like Skydive and Freefall are built around a loop: look at the screen
 
 A bigger AI model is something anybody can buy. Friday's own part is what happens around it:
 
-1. **It learns.** *"Tell Maya I'll be late"* becomes *"tell ‹who› ‹what›"*, so the next one works for Ben too, with no AI, no wait and no cost.
+1. **It learns.** *"Tell Maya I'll be late"* becomes *"tell ‹who› ‹what›"*, so the next one works for Ben too, with no AI, no wait and no cost. That is from the practice window: Notes, Calculator and WhatsApp still ask the AI each time.
 2. **It knows what it did.** Every step comes with its proof, such as *the open chat is Maya's*. "Done" has to be shown, not claimed.
 3. **It knows what it doesn't know.** Two chats called Alex? It stops and says so. It never picks one.
 4. **It repairs itself.** If a button got a new name, the saved steps stop, the AI is asked once, and the new plan takes the old one's place.

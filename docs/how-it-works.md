@@ -91,6 +91,8 @@ sequenceDiagram
 
 ## The next time (LLD)
 
+This is how it went with the chat app of the practice window. In Notes, Calculator and the real WhatsApp, Friday doesn't use a saved plan yet and asks the AI each time.
+
 ```mermaid
 sequenceDiagram
     actor You
