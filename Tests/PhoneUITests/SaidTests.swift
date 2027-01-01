@@ -92,3 +92,13 @@ import Testing
     func isLeft(_ from: Double, _ to: Double) -> Bool { Hands.isLeft(midnight.addingTimeInterval(from * 3600), midnight.addingTimeInterval(to * 3600), from: midnight) }
     #expect(!isLeft(-4, 0) && isLeft(-4, 1) && isLeft(0, 0) && isLeft(9, 10))
 }
+
+@Test func aTimerIsNamedTheWayYouCanNameIt() {
+    let now = Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 4, hour: 20, minute: 55))!
+    for seconds in [300, 600, 5400] {
+        let name = Said.ring(now.addingTimeInterval(Double(seconds)), seconds, now: now)
+        #expect(name == Said.length(seconds) && Said.fits(name, now.addingTimeInterval(Double(seconds)), seconds, now: now), "\(name)")
+    }
+    let seven = now.addingTimeInterval(10 * 3600 + 300)
+    #expect(Said.ring(seven, nil, now: now) == Said.when(seven, now: now) && Said.fits(Said.ring(seven, nil, now: now), seven, nil, now: now))
+}

@@ -236,8 +236,8 @@ public final class Hands: PhoneHands {
         guard !mine.isEmpty else { throw PhoneTrouble("I have no \(kind.rawValue) running. One you set in the Clock app, only you can stop") }
         // Without a name, the one that was set last is meant if there is only one; else you say which.
         let named = what.flatMap { what in what == "all" ? mine : mine.filter { Said.fits(what, $0.date, $0.length) } } ?? mine
-        guard !named.isEmpty else { throw PhoneTrouble("I have no \(kind.rawValue) like that. There is: \(mine.prefix(3).map { Said.when($0.date) }.joined(separator: ", "))") }
-        guard what == "all" || named.count == 1 else { throw PhoneTrouble("There is more than one: \(mine.prefix(3).map { Said.when($0.date) }.joined(separator: ", ")). Say \u{201C}cancel all \(kind.rawValue)s\u{201D}, or which") }
+        guard !named.isEmpty else { throw PhoneTrouble("I have no \(kind.rawValue) like that. There is: \(mine.prefix(3).map { Said.ring($0.date, $0.length) }.joined(separator: ", "))") }
+        guard what == "all" || named.count == 1 else { throw PhoneTrouble("There is more than one: \(mine.prefix(3).map { Said.ring($0.date, $0.length) }.joined(separator: ", ")). Say \u{201C}cancel all \(kind.rawValue)s\u{201D}, or which") }
         for one in named { if let id = UUID(uuidString: one.id) { try? AlarmManager.shared.cancel(id: id) }; rings[one.id] = nil }
         let left = Set((try? AlarmManager.shared.alarms.map(\.id.uuidString)) ?? [])
         guard named.allSatisfy({ !left.contains($0.id) }) else { throw PhoneTrouble("The iPhone didn't take the \(kind.rawValue) away") }
@@ -296,6 +296,9 @@ enum Said {
         let half = part != nil || what.contains(/\d ?[ap]\.?m\b|\b(?:noon|midnight)\b/.ignoresCase()) ? 24 : 12, other = Calendar.current.dateComponents([.hour, .minute], from: wanted)
         return clock.hour! % half == other.hour! % half && clock.minute == other.minute
     }
+
+    /// What you can call it, when there is more than one: a timer by its length, an alarm by its time.
+    static func ring(_ date: Date, _ length: Int?, now: Date = .now) -> String { length.map { Said.length($0) } ?? when(date, now: now) }
 
     static func when(_ date: Date, isAllDay: Bool = false, now: Date = .now, calendar: Calendar = .current) -> String {
         let time = isAllDay ? "" : " at \(date.formatted(date: .omitted, time: .shortened))"
