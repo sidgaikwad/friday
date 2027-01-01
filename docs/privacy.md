@@ -68,7 +68,9 @@ In `~/Library/Application Support/Friday`:
 |---|---|---|
 | Saved tasks | The steps, with blanks. No names and no messages | **Learned** to delete, **Privacy** to turn off |
 | History | What you asked and how it went, **with the names in it** | **Privacy** |
-| Voice models | What hears and speaks | **Voice** |
+| The last request | What was last sent to your brain, **word for word**. The next one takes its place. Deleting the history leaves it | Delete `last-sent-to-ai.txt` |
+| What it cost | How much each brain was used, and when. None of your words | Delete `spending.json` and `plan-use.json` |
+| Voice models | What hears and speaks. The two usual ones, Parakeet Redux and Kokoro, are in `~/Library/Application Support/FluidAudio` and `~/.cache/fluidaudio` instead, where other programs can share them | **Voice** |
 
 If you turn on "only my voice", a print of your voice is kept on the Mac too.
 
