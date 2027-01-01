@@ -41,3 +41,10 @@ import Testing
     let lunch = Hands.moved((hours(13), hours(14), false), to: hours(24), hasTime: false)
     #expect(lunch.start == hours(37) && lunch.end == hours(38) && !lunch.isAllDay)
 }
+
+@Test @MainActor func withoutANumberForSamNobodyElseIsCalled() {
+    let other: Hands.Person = ("Samantha", false, "+1 2")
+    #expect(Hands.meant([("Sam", true, nil), other]) == nil)
+    #expect(Hands.meant([other])?.name == "Samantha" && Hands.meant([("Sam", true, "+1 1"), other])?.number == "+1 1")
+    #expect(Hands.meant([("Sam", true, "+1 1"), ("Sam", true, "+1 3")]) == nil && Hands.meant([("Sam", true, "+1 1"), ("Sam", true, nil)])?.number == "+1 1")
+}
