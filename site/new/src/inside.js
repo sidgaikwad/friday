@@ -21,7 +21,10 @@ export class Inside {
     this.pill = h("div.pill1", {}, this.canvas, h("span.tells1", { "aria-hidden": "true" }, this.words, this.under), h("nav", { "aria-label": "The steps of one request", onkeydown: e => { const to = { ArrowRight: 1, ArrowLeft: -1 }[e.key], at = this.marks.indexOf(document.activeElement); if (to && this.marks[at + to]) { e.preventDefault(); this.marks[at + to].focus({ preventScroll: true }); this.go(at + to + 1); } } }, this.marks));
     stage.prepend(this.world, this.shade, this.frame1, this.sheet); stage.append(this.pill); new IntersectionObserver(([e]) => { this.on = e.isIntersecting; if (this.on) this.key = ""; }, { rootMargin: "20% 0px" }).observe(box);
   }
-  go(k) { this.goes(this.top + (k + .06 - FROM) / (TO - FROM) * this.long, 1.3); }
+  /// Where a stop stands on the page, for its button and for src/pace.js.
+  stands(k) { return this.top + (k + .06 - FROM) / (TO - FROM) * this.long; }
+  get holds() { return Array.from({ length: LAST + 1 }, (_, k) => [this.stands(k), (REST - .08) / (TO - FROM) * this.long]); }
+  go(k) { this.goes(this.stands(k), 1.3); }
   resize(calm) {
     this.calm = calm; const W = this.W = this.stage.clientWidth, H = this.H = this.stage.clientHeight, tall = this.tall = isTall(W, H), low = this.low = isLow(W, H), r = this.box.getBoundingClientRect(), plain = document.documentElement.classList.contains("plain"), side = parseFloat(getComputedStyle(this.box).getPropertyValue("--side-px")) || Math.max(20, W * .034); if (!W) return;
     this.top = r.top + scrollY; this.long = r.height - H; this.screen.calm = calm; for (const [n, v] of [["tall1", tall], ["low1", low], ["slim1", W < 620 && !low]]) this.stage.classList.toggle(n, v);

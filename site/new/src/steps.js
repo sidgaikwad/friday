@@ -38,10 +38,13 @@ const rest = start => [h("h2", {}, "That was one example. What do you need?"), h
 export class Steps {
   constructor(goes, hold, start) {
     $(".others").append(...rest(start)); const box = this.box = $(".trip"), scene = box.querySelector(".scene"); this.at = -1; this.list = new List(hold);
-    this.stops = moments.map((m, k) => h("button", { onclick: () => goes(this.top + this.long * (k + .12)) }, svg("i.point"), h("span", {}, m.does))); this.gone = h("i.run"); this.star = svg("i.flyer"); this.path = h("nav.path", { "aria-label": "The five moments" }, h("i.under"), this.gone, this.stops, this.star);
+    this.stops = moments.map((m, k) => h("button", { onclick: () => goes(this.stands(k)) }, svg("i.point"), h("span", {}, m.does))); this.gone = h("i.run"); this.star = svg("i.flyer"); this.path = h("nav.path", { "aria-label": "The five moments" }, h("i.under"), this.gone, this.stops, this.star);
     this.shots = moments.map(m => h("div.moment", { "data-id": m.id })); this.says = moments.map(m => h("li", {}, h("h3", {}, m.line), h("p", {}, m.more))); this.tally = h("b", {}, "0");
     scene.append(h("div.moments", {}, this.shots), h("i.shade", { "aria-hidden": "true" }), this.path, h("div.words2", {}, h("ol", {}, this.says), h("div.deed", {}, h("button.all28", { onclick: this.list.open }, "All 28 steps"), h("p.tally", { "aria-hidden": "true" }, this.tally, " of 28"))), h("p.truth2", {}, act.truth));
   }
+  /// Where a moment stands on the page, for its button and for src/pace.js.
+  stands(k) { return this.top + this.long * (k + .12); }
+  get holds() { return moments.map((_, k) => [this.stands(k), this.long * .35]); }
   /// Where it is on the page, and how far you scroll for one moment.
   resize(calm) { this.calm = calm; const r = this.box.getBoundingClientRect(); this.top = r.top + scrollY; this.tall = r.height; this.long = (r.height - innerHeight) / moments.length; this.room = this.path.clientHeight; this.key = ""; }
   /// The picture of a moment is only fetched when you come near it, and only shown when it is unpacked, so that the scrolling never waits for it.

@@ -38,7 +38,10 @@ export class Sees {
     let last = null, speed = 0; stage.addEventListener("pointerdown", e => { if (e.pointerType === "touch") { last = [e.clientX, e.timeStamp]; speed = 0; } }); stage.addEventListener("pointermove", e => { if (!last || e.pointerType !== "touch") return; const d = last[0] - e.clientX, dt = Math.max(1, e.timeStamp - last[1]); speed = mix(speed, d / dt, .4); last = [e.clientX, e.timeStamp]; scrollBy(0, d * 3); }); const lift = () => { if (last && Math.abs(speed) > .15) push(speed * 800); last = null; }; stage.addEventListener("pointerup", lift); stage.addEventListener("pointercancel", () => { last = null; });
     new IntersectionObserver(([e]) => { this.on = e.isIntersecting; if (this.on) this.key = ""; }, { rootMargin: "20% 0px" }).observe(box); new IntersectionObserver(([e], me) => { if (e.isIntersecting) { this.fetch(); me.disconnect(); } }, { rootMargin: "110% 0px" }).observe(box);
   }
-  go(k) { this.goes(this.top + (k + .04 - FROM) / (TO - FROM) * this.long, 1.3); }
+  /// Where a stop stands on the page, for its button and for src/pace.js.
+  stands(k) { return this.top + (k + .04 - FROM) / (TO - FROM) * this.long; }
+  get holds() { return Array.from({ length: LAST + 1 }, (_, k) => [this.stands(k), (REST - .08) / (TO - FROM) * this.long]); }
+  go(k) { this.goes(this.stands(k), 1.3); }
   fetch() { const img = h("img", { src: "assets/safe/room.webp", alt: "", draggable: false }), show = () => { this.room.append(img); requestAnimationFrame(() => this.room.classList.add("here")); }; img.decode().then(show, show); }
   resize(calm) {
     this.calm = calm; const W = this.W = this.stage.clientWidth, H = this.H = this.stage.clientHeight, tall = this.tall = W / H < 1.05, low = isLow(W, H), r = this.box.getBoundingClientRect(); this.top = r.top + scrollY; this.long = r.height - H; this.stage.classList.toggle("tall7", tall); this.stage.classList.toggle("slim7", W < 620 && !low);
