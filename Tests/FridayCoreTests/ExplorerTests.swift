@@ -136,3 +136,8 @@ private struct Seeing: Brain {
         if case .done = result { #expect(yes) } else { #expect(!yes, "\(result)") }
     }
 }
+
+@Test func workingFromHomeIsNotTheAppHome() {
+    #expect(AppName.named(in: "Remind me to work from home tomorrow", among: ["Home", "Reminders"]) == nil)
+    #expect(AppName.named(in: "open Home", among: ["Home", "Reminders"]) == "Home")
+}
