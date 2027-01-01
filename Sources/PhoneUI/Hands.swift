@@ -89,12 +89,15 @@ public final class Hands: PhoneHands {
     /// The calendar also gives what only touches: one thing ends at 9, the next begins then.
     static func meet(_ one: (start: Date, end: Date), _ other: (start: Date, end: Date)) -> Bool { one.start < other.end && other.start < one.end }
 
+    /// A party that ends at midnight is not on the next day.
+    static func isLeft(_ from: Date, _ to: Date, from start: Date) -> Bool { to > start || from >= start }
+
     public func agenda(_ day: Order.Day) async throws -> String {
         guard (try? await events.requestFullAccessToEvents()) == true else { throw PhoneTrouble(refused("Calendars")) }
         let calendar = Calendar.current, today = calendar.startOfDay(for: .now)
         let start = day == .tomorrow ? calendar.date(byAdding: .day, value: 1, to: today)! : .now
         let end = calendar.date(byAdding: .day, value: day == .week ? 7 : day == .tomorrow ? 2 : 1, to: today)!
-        let found = events.events(matching: events.predicateForEvents(withStart: start, end: end, calendars: nil)).sorted { $0.startDate < $1.startDate }
+        let found = events.events(matching: events.predicateForEvents(withStart: start, end: end, calendars: nil)).filter { Self.isLeft($0.startDate, $0.endDate, from: start) }.sorted { $0.startDate < $1.startDate }
         return Said.agenda(found.map { Said.seen($0.title ?? "Something", $0.startDate, $0.endDate, $0.isAllDay, from: calendar.startOfDay(for: start)) }, day)
     }
 

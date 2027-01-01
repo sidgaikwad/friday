@@ -86,3 +86,9 @@ import Testing
     #expect(!fits("1", at(4, 22)) && !fits("30", at(5, 6, 30)) && fits("6:30", at(5, 6, 30)) && fits("10 pm", at(4, 22)) && fits("tonight", at(4, 22)) && fits("10 tonight", at(4, 22)))
     #expect(fits("morning", at(5, 7)) && !fits("morning", at(4, 22)) && !fits("gym", at(5, 7)) && !fits("7 in the evening", at(5, 7)))
 }
+
+@Test @MainActor func whatEndsAtMidnightIsNotOnTheNextDay() {
+    let midnight = Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 5))!
+    func isLeft(_ from: Double, _ to: Double) -> Bool { Hands.isLeft(midnight.addingTimeInterval(from * 3600), midnight.addingTimeInterval(to * 3600), from: midnight) }
+    #expect(!isLeft(-4, 0) && isLeft(-4, 1) && isLeft(0, 0) && isLeft(9, 10))
+}
