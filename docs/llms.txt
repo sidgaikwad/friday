@@ -161,7 +161,7 @@ Pick these in **Voice**. All of them run on your Mac.
 
 ## Removing it
 
-Quit Friday and move it to the Trash. What it saved is in `~/Library/Application Support/Friday`: your history, saved tasks and voice models. Remove your keys in **Brain and keys** first, because they are in the Mac's Keychain.
+Quit Friday and move it to the Trash. What it saved is in `~/Library/Application Support/Friday`: your history, saved tasks, the last request to your brain and some voice models. The two usual voice models, about 1 GB, are in `~/Library/Application Support/FluidAudio` and `~/.cache/fluidaudio`, where other programs can share them. Remove your keys in **Brain and keys** first, because they are in the Mac's Keychain.
 
 
 ---
@@ -904,6 +904,7 @@ Friday has no server and no account, and it reports nothing to us. Things go out
 | Live line on, in an unknown app | OpenAI or Google | The same words and names as above. No picture |
 | **Live talk** on | OpenAI or Google | **Your voice,** what was said in the last 10 minutes, and how each task ended, with the names in it |
 | A voice from ElevenLabs or Hugging Face | ElevenLabs, or Hugging Face and fal.ai | What Friday says. Not your voice |
+| "Tell Claude Code to..." | Claude Code in the Claude app, so Anthropic | Your message, which may stay there as a session |
 | "Open YouTube", "search for..." | that website, in your browser | As if you had typed it |
 | Downloading a voice model | Hugging Face | A normal download |
 | Friday asks you something, and your iPhone is connected | your iPhone, over an encrypted line with no server in between | The question, **with the name and the message in it,** also for a task you started on the Mac. To stop it, turn off **iPhone > Take requests from my iPhone** |
@@ -955,9 +956,11 @@ In `~/Library/Application Support/Friday`:
 
 | | What is in it | Turn it off or delete it |
 |---|---|---|
-| Saved tasks | The steps, with blanks. No names and no messages | **Learned** to delete, **Privacy** to turn off |
+| Saved tasks | The steps, with blanks. In Notes and Calculator no name and no message is kept. In any other app, and for a request with several apps, your sentence can stay as you said it, **with names and messages in it** | **Learned** to delete, **Privacy** to turn off |
+| The last request | What was last sent to your brain, **word for word**. The next one takes its place. Deleting the history leaves it | Delete `last-sent-to-ai.txt` |
+| What it cost | How much each brain was used, and when. None of your words | Delete `spending.json` and `plan-use.json` |
 | History | What you asked and how it went, **with the names in it** | **Privacy** |
-| Voice models | What hears and speaks | **Voice** |
+| Voice models | What hears and speaks. The two usual ones, Parakeet Redux and Kokoro, are in `~/Library/Application Support/FluidAudio` and `~/.cache/fluidaudio` instead, where other programs can share them | **Voice** |
 
 If you turn on "only my voice", a print of your voice is kept on the Mac too.
 
