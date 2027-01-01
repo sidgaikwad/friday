@@ -93,4 +93,4 @@ Pick these in **Voice**. All of them run on your Mac.
 
 ## Removing it
 
-Quit Friday and move it to the Trash. What it saved is in `~/Library/Application Support/Friday`: your history, saved tasks and voice models. Remove your keys in **Brain and keys** first, because they are in the Mac's Keychain.
+Quit Friday and move it to the Trash. What it saved is in `~/Library/Application Support/Friday`: your history, saved tasks, the last request to your brain and some voice models. The two usual voice models, about 1 GB, are in `~/Library/Application Support/FluidAudio` and `~/.cache/fluidaudio`, where other programs can share them. Remove your keys in **Brain and keys** first, because they are in the Mac's Keychain.
