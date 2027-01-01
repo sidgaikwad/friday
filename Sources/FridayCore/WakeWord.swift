@@ -33,9 +33,11 @@ public enum WakeWord {
         }
         guard before.allSatisfy({ greetings.contains($0) || besideGreetings.contains($0) }), before.isEmpty || before.contains(where: greetings.contains) else { return nil }
         // "Hello, Friday works for me": here it is the day.
-        guard !day.contains(next) else { return nil }
+        let pauses = words[place].last.map { ",.!?:".contains($0) } == true
+        // "Hey Friday, is it raining?": after a greeting and with a pause, you ask it something.
+        let asks = !before.isEmpty && pauses && ["is", "was", "will", "would", "should", "the", "at", "for", "after", "before"].contains(next)
+        guard asks || !day.contains(next) else { return nil }
         if before.isEmpty, !next.isEmpty {
-            let pauses = words[place].last.map { ",.!?:".contains($0) } == true
             let asksYou = ["can", "could", "would", "will"].contains(next) && plain(place + 2) == "you"
             guard asksYou || (starters.contains(next) && (pauses || !unclear.contains(next))) else { return nil }
         }
