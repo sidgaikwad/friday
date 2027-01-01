@@ -28,7 +28,7 @@ let package = Package(
         .executableTarget(name: "voice-try", dependencies: ["Voice", "FridayCore"]),
         // Does what you said, start to end.
         .target(name: "FridayEngine", dependencies: ["FridayCore", "MacHands"]),
-        .testTarget(name: "FridayEngineTests", dependencies: ["FridayEngine", "FridayCore", "MacHands"]),
+        .testTarget(name: "FridayEngineTests", dependencies: ["FridayEngine", "FridayCore", "MacHands", "Brains", "PretendApps"]),
         // The ways to reach an AI.
         .target(name: "Brains", dependencies: ["FridayCore"]),
         // Scores the planner on 20 requests, in the pretend app.

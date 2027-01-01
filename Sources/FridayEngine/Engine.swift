@@ -103,6 +103,11 @@ public struct Engine: Sendable {
     /// A test puts its own here, so that no picture is taken.
     var frontWindow: @Sendable (Set<String>) async throws -> FrontWindow = { try await FrontWindow.now(blocked: $0) }
 
+    /// A test puts a pretend Mac here: the apps that are there, the hands for one of them, and nobody at the keyboard.
+    var installed: @Sendable () -> [InstalledApp] = { InstalledApp.all() }
+    var hands: (@Sendable (InstalledApp) -> any TargetApp)?
+    var watchesForEsc = true
+
     public init(brain: @escaping @Sendable () async throws -> any Brain) {
         self.brain = brain
         openSite = { try await FrontApp.open($0, among: $1, blocked: $2) }
@@ -157,7 +162,7 @@ public struct Engine: Sendable {
     /// Your sentence with the real names in it. `words`: `nil` if you didn't say which of several you mean.
     func use(_ said: String, with you: You) async -> (words: String?, facts: [Fact], question: String) {
         guard memory == .on, let facts = try? store.facts(), facts.use(in: said) != .none else { return (said, [], "") }
-        let apps = InstalledApp.all().map(\.name)
+        let apps = installed().map(\.name)
         // A page, a search, a message to Claude Code or a look at the screen gets no fact, and no fact makes a sentence one.
         func isQuick(_ words: String) -> Bool { Glance.asked(words) || Quick.read(words, apps: apps) != nil }
         guard !isQuick(said) else { return (said, [], "") }
@@ -176,7 +181,7 @@ public struct Engine: Sendable {
 
     private func carryOut(_ said: String, stop: StopSignal, with you: You) async -> (outcome: Outcome, app: String) {
         guard !said.isEmpty else { return (.unanswered("You said nothing"), "") }
-        let installed = InstalledApp.all()
+        let installed = installed()
         let quick = Quick.read(said, apps: installed.map(\.name))
         let looks = quick == nil && Glance.asked(said)
         // If it may need several apps, the AI says which. A list that worked before is known already.
@@ -189,7 +194,7 @@ public struct Engine: Sendable {
         let task = Mutex<Task<Outcome, Never>?>(nil)
         let watch = UserWatch(stop) { task.withLock { $0?.cancel() } }
         // Before anything else, so that Esc works while Friday thinks and asks too.
-        guard watch.start() else { return (.cannot("I can't see the Esc key, so you couldn't stop me. Please turn on Accessibility for Friday"), known?.name ?? "") }
+        guard !watchesForEsc || watch.start() else { return (.cannot("I can't see the Esc key, so you couldn't stop me. Please turn on Accessibility for Friday"), known?.name ?? "") }
         defer { watch.end() }
         watch.giveMouse()
         // While Friday waits for you, the mouse is yours.
@@ -501,18 +506,20 @@ public struct Engine: Sendable {
     private func run(_ wish: Planner.Wish, in app: InstalledApp, allowedBy yours: String? = nil, stop: StopSignal, with you: You) async throws -> Outcome {
         if let known = Prepared.all.first(where: { $0.guide.app == app.name }) {
             if Self.onlyOpens(wish.words, app.name) {
-                try await AppHands(known.app, at: app.url, stop: stop).bringUp(app.name)
+                if let hands { try await hands(app).open(app.name) } else { try await AppHands(known.app, at: app.url, stop: stop).bringUp(app.name) }
                 return .done("\(app.name) is open", usedAI: false)
             }
-            return try await runPrepared(wish, known, at: app.url, allowedBy: yours, stop: stop, with: you)
+            return try await runPrepared(wish, known, in: app, allowedBy: yours, stop: stop, with: you)
         }
         guard let allowed = AllowedApp.other(app) else { return .cannot("I never touch \(app.name)") }
         if Self.onlyOpens(wish.words, app.name) {
-            try await AppHands(allowed, at: app.url, stop: stop).open(app.name)
+            try await reach(app, allowed, stop: stop).open(app.name)
             return .done("\(app.name) is open", usedAI: false)
         }
         return try await explore(wish, app, allowed, stop: stop, with: you)
     }
+
+    private func reach(_ app: InstalledApp, _ allowed: AllowedApp, stop: StopSignal) -> any TargetApp { hands?(app) ?? AppHands(allowed, at: app.url, stop: stop) }
 
     // MARK: Apps it knows
 
@@ -523,9 +530,9 @@ public struct Engine: Sendable {
         var repeats: Bool { guide.app != AppGuide.whatsapp.app }
     }
 
-    private func runPrepared(_ wish: Planner.Wish, _ place: Prepared, at url: URL, allowedBy yours: String?, stop: StopSignal, with you: You) async throws -> Outcome {
+    private func runPrepared(_ wish: Planner.Wish, _ place: Prepared, in app: InstalledApp, allowedBy yours: String?, stop: StopSignal, with you: You) async throws -> Outcome {
         let name = place.guide.app, said = wish.words
-        let hands = AppHands(place.app, at: url, stop: stop)
+        let hands = reach(app, place.app, stop: stop)
         try await hands.open(name)
         // A saved task takes its permit from the words it is asked with. The AI's words give none.
         let tasks = place.repeats && yours == nil ? try? store.tasks() : nil
@@ -557,7 +564,7 @@ public struct Engine: Sendable {
             case .plan(let plan):
                 // What you answered counts as your words too. The AI's question doesn't.
                 let words = Planner.Wish(yours ?? said, added).words
-                hands.asked = plan.people
+                (hands as? AppHands)?.asked = plan.people
                 let result = await run(plan, Permit(yourWords: words, plan: plan, app: name), hands, with: you)
                 if case .done = result, learns, added.isEmpty, let tasks, let task = try? store.learn(said, plan: plan, app: name, replacing: old, before: tasks) {
                     you.tell(.learned(task.words))
@@ -567,12 +574,12 @@ public struct Engine: Sendable {
         }
     }
 
-    private func run(_ plan: Plan, _ permit: Permit, _ hands: AppHands, with you: You) async -> RunResult {
+    private func run(_ plan: Plan, _ permit: Permit, _ hands: any TargetApp, with you: You) async -> RunResult {
         let steps = plan.lines.filter { $0.step.plain != nil }.count
         var proven = 0
         return await Runner().run(plan, permit: permit, in: hands) { question in
             let yes = await you.agree(question)
-            if yes { hands.approve(question) }
+            if yes { (hands as? AppHands)?.approve(question) }
             return yes
         } report: { line, _ in
             guard let plain = line.step.plain else { return }
@@ -616,7 +623,7 @@ public struct Engine: Sendable {
             // A live brain gives one or two steps at a time, so it is asked more often.
             explorer.mostTurns = way == nil ? 20 : 9
             var proven = 0
-            let result = await explorer.run(in: AppHands(allowed, at: app.url, stop: stop), knowing: recipes, sending: { sent in
+            let result = await explorer.run(in: reach(app, allowed, stop: stop), knowing: recipes, sending: { sent in
                 log += sent.description + "\n"
                 try store.save(Data(log.utf8), store.lastSent)
                 you.tell(.thinking)

@@ -2,7 +2,7 @@ import FridayCore
 
 /// A notes app that exists only in memory. It starts with one old note open, which must never change.
 public final class PretendNotes: TargetApp {
-    public private(set) var notes = ["My old note"]
+    public private(set) var notes: [String]
     private var open = 0
     /// The New Note button does nothing, with no error.
     public var newIsDead = false
@@ -10,7 +10,7 @@ public final class PretendNotes: TargetApp {
     public var corrects: (from: String, to: String)?
     public private(set) var now: Duration = .zero
 
-    public init() {}
+    public init(old: String = "My old note") { notes = [old] }
 
     public func look() -> Screen { Screen([Item(.button, "New Note", id: 1), Item(.field, "Note", value: notes[open], id: 2)]) }
     public func open(_ name: String) throws { guard name == "Notes" else { throw NothingDone("no such app") } }
