@@ -53,3 +53,14 @@ import Testing
     #expect(!Hands.fits("Party", "the art") && !Hands.fits("Annual review", "Al"))
     #expect(Hands.fits("Lunch with Sam", "lunch with Sam") && Hands.fits("Dentists", "my dentist") && Hands.fits("Moms birthday", "Mom's birthday"))
 }
+
+import Foundation
+import PhoneKit
+import Testing
+@testable import PhoneUI
+
+@Test @MainActor func aRepeatingEventIsOneEvent() throws {
+    let gym = [("gym/RID=820546200", "Monday"), ("gym", "Tuesday"), ("gym", "Wednesday")]
+    #expect(try Hands.one(gym, "event", "gym", id: \.0, \.0).1 == "Monday", "the next one is meant, also if it was moved before")
+    #expect(throws: PhoneTrouble.self) { try Hands.one(gym + [("other gym", "Monday")], "event", "gym", id: \.0, \.0) }
+}
