@@ -24,6 +24,8 @@ extension Screen {
         }
         let around = items.filter { $0.kind == .text || $0.kind == .title }.map(\.name)
         if around.contains(where: isPermissionQuestion) { return .never("the Mac is asking for a permission, and only you may answer") }
+        // An arrow that only a picture named may send what stands in a box.
+        if item.name.hasSuffix(Helper.mark), items.contains(where: { $0.kind == .field && $0.value?.isEmpty == false && !RiskyWords.isSearch(Words($0.name)) }) { return .risky(.send) }
 
         let name = Words(item.name)
         if let risk = RiskyWords.risk(ofPressing: name, isMenu: item.kind == .menuitem) { return .risky(risk) }
