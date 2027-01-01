@@ -13,7 +13,7 @@ public struct PhonePlan: Equatable, Sendable {
     /// Steps that weren't what the iPhone knows, or had no real time in them.
     public var lost = 0
 
-    public static func prompt(_ said: String, before: [Planner.Exchange] = [], now: Date = .now, zone: TimeZone = .current, hasMac: Bool, usual: Order.Messenger = .messages) -> Planner.Sent {
+    public static func prompt(_ said: String, before: [Planner.Exchange] = [], now: Date = .now, zone: TimeZone = .current, hasMac: Bool, usual: Order.Messenger = .messages, fillsCart: Bool = true) -> Planner.Sent {
         let clock = DateFormatter()
         clock.locale = Locale(identifier: "en_US_POSIX"); clock.timeZone = zone; clock.dateFormat = "EEEE yyyy-MM-dd'T'HH:mm"
         let system = """
@@ -31,8 +31,8 @@ public struct PhonePlan: Equatable, Sendable {
             {"act":"chat","app":"WhatsApp","to":"Mum"}   {"act":"call","to":"Mum"}
             {"act":"open","app":"Spotify"}
             {"act":"find","in":"Web|YouTube|Spotify|Maps|App Store|Amazon|Zepto","what":"lo-fi"}   also to play something. Zepto only to look for something there
-            {"act":"cart","in":"Zepto","what":"milk","count":1}   for adding, ordering or buying at Zepto, only if they name it, one step for each product. The phone asks them first, and brings them to paying after the last one
-            {"act":"pay","in":"Zepto"}   only for what is in that cart already. The phone shows the total, and they press and pay themselves
+            {"act":"cart","in":"Zepto","what":"milk","count":1}   for adding, ordering or buying at Zepto, only if they name it, one step for each product. \(fillsCart ? "The phone asks them first, and brings them to paying after the last one" : "The phone opens the Zepto app on it, and they tap Add and pay there")
+            {"act":"pay","in":"Zepto"}   only for what is in that cart already. \(fillsCart ? "The phone shows the total, and they press and pay themselves" : "The phone opens the Zepto app, and they pay there")
             {"act":"map","to":"Pune airport"}   the way there
             {"act":"light","on":true}   {"act":"battery"}
             {"act":"settings","page":"\(Order.SettingsPage.allCases.map(\.rawValue).joined(separator: "|"))"}   no app may switch these, so this only shows the page

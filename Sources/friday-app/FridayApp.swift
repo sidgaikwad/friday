@@ -42,6 +42,8 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     /// Until then, a sentence without "Hey Friday" counts too.
     private var goesOnUntil: Date?
     private var goneOn = 0
+    /// How often you cut it off, so that nothing goes on by itself after that.
+    private var cuts = 0
     /// What to do instead, once the old task has stopped.
     private var redo: String?
     /// Asked for while it worked.
@@ -59,6 +61,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private lazy var bar: StarBar = {
         let bar = StarBar(onStop: { [weak self] in self?.stop("you pressed Stop") }, onAnswer: { [weak self] in self?.pressed($0) }, onChoose: { [weak self] in self?.reply($0) })
         bar.model.icon = { [weak self] in self?.model.icon(of: $0) }
+        bar.onAway = { [weak self] in self?.clickedAway() }
         return bar
     }()
     private(set) var window: NSWindow?
@@ -252,6 +255,19 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         goesOnUntil = nil
         goneOn = 0
         if work == nil { show(.hidden) }
+    }
+
+    /// You clicked somewhere else. As with Siri, it stops listening and speaking right there. A task goes on: that has its own Stop, and a note stays until you could read it.
+    private func clickedAway() {
+        guard work == nil, !holding.isHeld else { return }
+        let isTalking = if case .listening = model.bar { true } else { live != nil || talk.isSpeaking }
+        guard isTalking else { return }
+        cuts += 1
+        live?.end()
+        if holding.isLocked { act(holding.otherKey(isEsc: true)) }
+        talk.stopListening()
+        talk.hush()
+        endTalk()
     }
 
     /// Stops what it does and starts again with what you want instead.
@@ -698,9 +714,9 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         let speaks = shouldSpeak && !isForPhone
         Task {
             // Long enough to read it: about three words a second.
-            let reading = Double(shown.split(separator: " ").count) / 3
+            let reading = Double(shown.split(separator: " ").count) / 3, mine = cuts
             if speaks { await say(shown) }
-            guard work == nil else { return }
+            guard work == nil, cuts == mine || !queue.isEmpty else { return }
             if !queue.isEmpty {
                 try? await Task.sleep(for: .seconds(speaks ? 0.3 : 1.2))
                 guard work == nil, !queue.isEmpty else { return }

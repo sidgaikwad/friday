@@ -186,3 +186,18 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     for said in ["search the web for lassi", "search for lassi on Amazon", "search for cafes near me", "find my phone", "find out why the sky is blue", "add it", "what is lassi", "open WhatsApp", "add milk to my shopping list", "add a reminder for tomorrow", "show me my reminders"] { #expect(Order.said(said, in: .zepto) == nil, "\(said)") }
     #expect(Order.said("add lassi", in: .youTube) == nil && Order.said("search for lassi", in: .web) == nil)
 }
+
+/// What the ears make of a sentence for Zepto. None of these may need an AI.
+@Test func aSentenceForZeptoNeedNotBePerfect() {
+    let punch = "monster pipeline Punch"
+    for said in [
+        "Open Zepto search monster pipeline Punch and add that to my car", "open Zepto and search for monster pipeline Punch and add it to my cart", "Zepto monster pipeline Punch add to cart", "open zepto monster pipeline Punch add that my card",
+        "can you add monster pipeline Punch on Zepto please", "I need monster pipeline Punch Zepto", "Open Zepto search monster pipeline Punch add it to my cart and go to pay", "add a monster pipeline Punch in Zepto to my car",
+    ] { #expect(Order.read(said) == .buy(punch, count: 1), "\(said): \(Order.read(said))") }
+    #expect(Order.read("Zepto search monster pipeline Punch") == .find(.zepto, punch))
+    #expect(Order.atZepto("add milk to my car", isJust: false) == .buy("milk", count: 1))
+    // About Zepto, or for somebody else.
+    for said in ["where is my Zepto order", "is Zepto open now, I need milk", "track my zepto order", "why does Zepto need my address", "tell Mum to order milk on Zepto", "cancel my order on Zepto", "get help from Zepto", "add it on Zepto"] {
+        switch Order.read(said) { case .buy, .find(.zepto, _): Issue.record("\(said): \(Order.read(said))"); default: break }
+    }
+}

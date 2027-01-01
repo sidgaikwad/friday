@@ -38,8 +38,11 @@ import Testing
     _ = key.down(); _ = key.ripe()
     #expect(key.otherKey() == .drop)
     #expect(key.up(at: 3) == nil)
-    // Esc ends a locked talk.
-    _ = key.down(); _ = key.up(at: 5); _ = key.down(); _ = key.up(at: 5.2)
+    // Esc ends a locked talk. So does a click somewhere else, but never while your finger is on the key.
+    _ = key.down()
+    #expect(key.isHeld)
+    _ = key.up(at: 5); _ = key.down(); _ = key.up(at: 5.2)
+    #expect(!key.isHeld && key.isLocked)
     #expect(key.otherKey(isEsc: true) == .drop)
     #expect(!key.isLocked)
 }

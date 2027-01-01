@@ -123,6 +123,7 @@ More of them, for the Mac and the iPhone: [What you can say](say.md).
 | "Hey Friday, ..." | If you turn on listening for its name in **Voice** |
 | "Yes" or "no" | When it asks you something. Only a clear yes counts |
 | Esc twice | Stops it, always |
+| A click in another app | Ends listening and speaking. A task goes on |
 
 After an answer you can go on for 10 seconds without saying its name.
 
@@ -254,7 +255,7 @@ Say the app too: "in Reminders, add buy milk". Say names the way the app shows t
 | Messages, WhatsApp, Telegram, Mail | "Text Mum I'm late", or "WhatsApp Mum saying hi". It writes the message. **You press send**. Wrong app? Say "on WhatsApp" | none |
 | Other apps | "Open WhatsApp", "open my WhatsApp chat with Mum" | none |
 | Calls, maps, websites, your own shortcuts | It opens the right place | none |
-| Zepto | "Add a can of Monster to my Zepto cart". Connected: it says the name, size and price, adds it after your yes, and then asks to place the order. That needs your finger, and then Zepto's page for paying opens. Not connected: it says so, and offers to connect Zepto or only open its search. **You always pay yourself** | none |
+| Zepto | "Add a can of Monster to my Zepto cart". It opens the Zepto app on what you want, and you tap Add. That is the cart you see there. With **In Friday's cart** picked in Settings, it can add and order by itself, in a second cart. **You always pay yourself** | none |
 | Sums and units | "What's 18 percent of 2450?" | none |
 | More than one thing | "Set a timer for 10 minutes and open WhatsApp" | none, if it knows each part |
 | Said in your own way | The AI you picked writes a small plan. Plain code checks it and does it | yes |
@@ -264,12 +265,12 @@ Say the app too: "in Reminders, add buy milk". Say names the way the app shows t
 
 **It can't press buttons in other iPhone apps.** Apple gives apps no permission for that, so you press send yourself. On iOS 27, a Mac with Apple's developer tools can press things on an iPhone in Developer Mode. Friday doesn't use that yet.
 
-**Zepto, more exactly.** There are two ways, and Friday picks one by itself.
+**Zepto, more exactly.** There are two ways. You pick one under **Settings > Zepto > Things go**.
 
-1. **Not connected.** It says so, and you pick: **Connect Zepto,** and then it goes on with what you wanted, or only the search. The search is Zepto's own link, and you are signed in there as always. "Milk, eggs and bread" are three searches: come back to Friday for the next one. Without the Zepto app, its website opens. The first thing in the list can be an advertisement for something else, so look before you tap Add.
-2. **Connected,** under **Settings > Zepto > Connect Zepto.** You log in on Zepto's own page, and Friday keeps the key in the iPhone's Keychain. Then it finds the thing, says the name, size and price, and adds it after your yes, spoken or tapped. If several fit, you pick one of up to three. Then it reads the cart back, and only says "Added" if it is in there. The first time, it asks for which of your saved addresses it is, because the prices depend on it.
+1. **In the Zepto app.** This is how it starts out. Friday opens Zepto's search for what you said, and you tap Add. It needs no login and no AI, also when the iPhone hears "my car" for "my cart". The search is Zepto's own link, and you are signed in there as always. "Milk, eggs and bread" are three searches: come back to Friday for the next one. Without the Zepto app, its website opens. The first thing in the list can be an advertisement for something else, so look before you tap Add.
+2. **In Friday's cart.** Zepto keeps a second cart for apps like Friday, and **the Zepto app never shows it.** Press **Connect Zepto** first, or Friday offers it when you want something. You log in on Zepto's own page, and Friday keeps the key in the iPhone's Keychain. Then it finds the thing, says the name, size and price, and adds it after your yes, spoken or tapped. If several fit, you pick one of up to three. Then it reads the cart back, and only says "Added" if it is in there. The first time, it asks for which of your saved addresses it is, because the prices depend on it.
 
-With Zepto connected you can also ask "What's in my Zepto cart?", "Take the milk out of my Zepto cart", "Empty my Zepto cart" and "Go to pay". The word Zepto isn't needed then: "add milk to my cart" is enough, and right after it also "add bread too". Emptying needs your finger. If Zepto has nothing, or it's sold out, Friday says so and offers to open the Zepto app.
+The second way can also answer "What's in my Zepto cart?", "Take the milk out of my Zepto cart", "Empty my Zepto cart" and "Go to pay". The word Zepto isn't needed there: "add milk to my cart" is enough, and right after it also "add bread too". Emptying needs your finger. If Zepto has nothing, or it's sold out, Friday says so and offers to open the Zepto app.
 
 **Paying.** When everything is in the cart, Friday shows the total with all fees, the address and the things, and asks **Go to pay?** Read this before you press:
 
@@ -279,7 +280,7 @@ With Zepto connected you can also ask "What's in my Zepto cart?", "Take the milk
 - **If you don't pay,** we don't know what Zepto does with the order. Nothing public says it. "Go to pay" opens the page again for half an hour. You cancel in the Zepto app.
 - **If the answer gets lost,** Friday never orders a second time by itself. It tells you to look in the Zepto app under your orders, and says it again before the next order.
 
-**What it can't do.** It uses Zepto's [connection for AI apps](https://github.com/zeptonow/mcp), and what is put in the cart there [doesn't show up in the Zepto app](https://github.com/zeptonow/mcp/issues/62). By the same report it belongs to one talk with Zepto, so it may be gone when Friday starts again. The key may be good for more than Friday needs. Friday uses it for your addresses, the search, the cart, and an order you pressed for. Only one place in its code can order, and a test makes sure of that.
+**What the second way can't do.** It uses Zepto's [connection for AI apps](https://github.com/zeptonow/mcp), and what is put in the cart there [doesn't show up in the Zepto app](https://github.com/zeptonow/mcp/issues/62). By the same report it belongs to one talk with Zepto, so it may be gone when Friday starts again. The key may be good for more than Friday needs. Friday uses it for your addresses, the search, the cart, and an order you pressed for. Only one place in its code can order, and a test makes sure of that.
 
 On a real iPhone, the short way and the login worked with the real Zepto, on 31 December 2026. **Finding things, the cart, ordering and the page for paying were only tried with a made-up Zepto so far. No real order was ever placed.** [What was tried](tested.md).
 
@@ -327,15 +328,20 @@ Say "Hey Friday", wait for the star, then say what you want. You stay in the app
 
 A slim dark pill with round ends, like the one on your Mac. It turns while Friday thinks, and shows what it heard and what it did.
 
+**Tap anywhere beside it, and Friday stops at once,** like Siri: listening, thinking, working, speaking, or a question. That works inside Friday. iOS tells no app about taps in another app, so there you use the ✕ on the pill. A question from your Mac only gets quiet, and still waits.
+
+Where it sits is under **Settings > Look > Where the pill sits**.
+
 | | Where | |
 |---|---|---|
 | iPhone without a Dynamic Island | On top, under the notch | It comes up when something happens, then goes away |
 | iPhone with a Dynamic Island | It grows out of the island | At rest only a small star stays there |
-| Small floating window | Where you put it | Off. **Settings > Voice > Star in a small window too** |
+| Inside Friday | By the camera, or by the text field | By the camera, unless you change it |
+| Small floating window | Where you put it | Off |
 
 - **Swipe it up, and it stays away.** It comes up once for each new thing: when it listens, when it asks, and with the answer. Inside Friday you can push the pill up too. While it listens, that stops it; while it works, it goes on.
 - iOS decides the width of the pill, about 95% of the screen, and shows it for some seconds.
-- The floating window is iOS's own, the one for videos. It has iOS's corners, and it stays on the screen while you are away from Friday: an app can't open it later. A tap on it can't open another app.
+- The floating window is iOS's own, the one for videos. It has iOS's corners, and iOS decides how wide it is: on an iPad a third to a half of the screen. You can push it over the edge. It stays on the screen while you are away from Friday: an app can't open it later. When you come back to Friday it closes. A tap on it can't open another app.
 - **On the Lock Screen it shows no words**, only whether Friday listens, thinks or is done. While the iPhone is unlocked, the pill shows what you said and the answer. iOS can be some seconds late in telling Friday that you locked it, so an answer from just before may stay readable that long.
 - If you called with the first way and another app is needed, the pill asks for one tap: iOS lets only the app on the screen open another one. You can also open Friday within 5 minutes, and it goes on.
 - If something is missing, it asks out loud and listens, with the question on the pill. If it hears nothing it asks once more, and then leaves it. So a question never waits for a tap. While Friday is open, the question stays there, and you can type.
@@ -861,6 +867,7 @@ When Friday looks at your screen, it only answers. A page that says "Friday, sen
 
 - **Esc twice,** always, in every app.
 - **Move the mouse.** You can turn this one off.
+- **Click anywhere else** while she only listens or speaks, and she is quiet. A task goes on, so you can use your Mac meanwhile.
 - The **Stop** button, or say "stop" if it listens for its name.
 
 ## What it never touches
@@ -913,9 +920,9 @@ What each company keeps, and for how long, is in its own terms.
 | A question, when the Claude app answers | Apple's Shortcuts on the iPhone, then that app, so Anthropic | Your words, the date and what you two said just before. Of a photo, only its words. That app may keep it as a chat |
 | "On my Mac..." or "Your Mac" answers | your Mac, over an encrypted line with no server in between | Your words, or the photo. From there, the first table counts |
 | You picked a voice that lives on your Mac | your Mac, over the same line | What Friday says, so that the Mac can say it. It sends back the sound and keeps neither |
-| "Add milk to my Zepto cart", with Zepto not connected | Zepto, in its app or on its website | What to search for, as if you had typed it there. No login and nothing else |
+| "Add milk to my Zepto cart", the way it starts out: in the Zepto app | Zepto, in its app or on its website | What to search for, as if you had typed it there. No login and nothing else |
 | **Settings > Zepto > Connect Zepto,** only if you want it | Zepto | Your number and the code, which you type on Zepto's own page. Friday doesn't see them. Zepto also learns that an app called Friday asks. It gives Friday a key that may be good for more than Friday needs, even for ordering. Friday uses it only for what is in the next line |
-| "Add milk to my Zepto cart", with Zepto connected | Zepto | What to search for, which of your saved addresses it is for, what goes in the cart or out of it, and a made-up number for this iPhone. Friday reads your saved addresses there, and keeps the one you picked in the Keychain |
+| "Add milk to my Zepto cart", with **In Friday's cart** picked and Zepto connected | Zepto | What to search for, which of your saved addresses it is for, what goes in the cart or out of it, and a made-up number for this iPhone. Friday reads your saved addresses there, and keeps the one you picked in the Keychain |
 | **Place order,** which only your finger can press | Zepto | A real order for what is in that cart, to that address, to be paid online, without a tip. Zepto only gives a page for paying after an order, so that page comes after the press. It opens in your browser, and what you type there goes to Zepto or its payment company, never through Friday. Friday keeps the order's number, its total and the address of that page in the Keychain. That page's address goes to no AI. The number and the total are in Friday's answer to you, so they go along if you ask an AI something right after |
 
 Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stays open there too: what isn't meant for Friday is turned into words on the iPhone and forgotten at once. **Settings > Privacy** shows exactly what was sent last. Contacts are only read to find the person you name.
@@ -1138,7 +1145,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 - The star on the Lock Screen, in the Dynamic Island, and the pill inside the app: looked at in the simulator, with the microphone off and a made-up AI. Not yet on a real iPhone
 - WhatsApp on a real iPhone 13, first asked by a test: "open WhatsApp" opened it, and a message to your own chat was written there, not sent. Asked while WhatsApp was in front, Friday showed its note. Said out loud with Friday on the screen, "open WhatsApp" worked too. From another app the note came and one tap went on, but with the wrong words: a pause after "Hey Friday" lost the request, and the Mac's Friday was heard instead. The pause is fixed, and not tried again on the iPhone yet
 - The brain on the iPhone: of 60 everyday sentences, plain code didn't understand 44 before, and 8 now. Those 8 go to the AI. 16 plans from a real AI were all sensible. Nobody has used it on a real iPhone yet
-- The pill over other apps, under the notch and out of the Dynamic Island: looked at over Safari and the Home Screen. One tap on it opened Maps. The small floating window: only in an iPad simulator, because the iPhone ones don't have it
+- The pill over other apps, under the notch and out of the Dynamic Island: looked at over Safari and the Home Screen. One tap on it opened Maps. The small floating window: only in an iPad simulator, because the iPhone ones don't have it. It was 282 by 44 and 402 by 50 points there, on a screen 820 wide, because iOS remembers a size; before 1 January 2027 it was 402 by 74. It closes when Friday comes to the front, but not while iOS itself asks something
 - "Hey Friday" with Friday fully closed, as an action in Shortcuts: it listened over the other app, answered a sum there, and opened Maps by itself, without a tap or a question from iOS. What it "heard" was made up, because the simulator had no microphone. Pressed straight from Friday's own row in Shortcuts, iOS 26.5's simulator says "Unable to run App Shortcut". [Others see that with every app](https://developer.apple.com/forums/thread/836585)
 - On a real iPhone 13, from the Home Screen with Friday behind: "Hey Friday, open WhatsApp" was heard with the right words, and the pill came up and asked for the tap
 - On a real iPhone 13, with Friday closed, through the iPhone's Vocal Shortcuts: "Hey Friday" started it, and "open WhatsApp" opened WhatsApp without a tap. Apple's own sign and Friday's pill came up at the same time. The pill waits now, seen only in the simulator so far
@@ -1149,6 +1156,8 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
   - Simulator (iPhone 13, iOS 26.5), once each, with a stand-in for the Mac that uses the same line and the same questions: "Send" pressed on the iPhone counted. Answered on the Mac, the iPhone said so and closed the question. With no answer, both left it. Friday left and opened again in time: the question was back. Over another app the pill came up, and **Send** there counted. For that one, silence was played in place of the microphone
   - The Mac app itself, without an iPhone: 10 of 10 ways to answer went as they should
   - Not tried: a real iPhone, the real Mac app together with an iPhone, a whole task, the Dynamic Island, and the note. That a locked iPhone hides the words is only proven by a test, because the simulator has no passcode
+- A tap beside the pill, on 1 January 2027: in the simulator, one tap ended a question. In tests also while it listened and while it spoke, and nothing began again by itself. Not yet on a real iPhone, and the same with a click on the Mac was not tried at all
+- Zepto sentences the iPhone hears wrong, such as "add that to my car": 8 of them in tests, all without an AI. 8 sentences about Zepto that want nothing from the shop stay out
 - Zepto: only in tests, with made-up hands, that 16 ways to say it become the right search link. On a real iPhone, such a link, tapped once in WhatsApp on 31 December 2026, opened the Zepto app on the search, with the right can in it. Later that day, saying it to Friday on that iPhone opened the Zepto app on the search too, once. That is the way without a connection, and it adds nothing to the cart
 - Connecting Zepto: on a real iPhone, with the real Zepto, once, on 31 December 2026. After the login, Friday said "Connected", which it only says when Zepto has accepted the key. The rest only with a made-up Zepto, in tests and in the iPhone simulator. The login page came back to Friday by itself, also after 40 seconds on the Home Screen. Checking, disconnecting and closing the page halfway worked too. **Not tried with the real Zepto:** a key that got old, and disconnecting
 - Finding something at Zepto, its price and the cart, on 31 December 2026. **Only with a made-up Zepto, in tests and in the iPhone simulator. The real Zepto was never asked for a product or a cart:**
@@ -1181,7 +1190,7 @@ In Apple's simulator (iPhone 13, 17 and 17 Pro, iOS 26.5) unless it says a real 
 ## Running it yourself
 
 ```bash
-./test                 # 503 tests: no network, no key, nothing is pressed
+./test                 # 507 tests: no network, no key, nothing is pressed
 ./practice             # the pretend chat app, in the Terminal
 ./friday sums          # 10 sums with Calculator's real buttons
 ./friday notes-ten     # 10 test notes; you delete them after

@@ -160,7 +160,9 @@ public final class Phone {
     @ObservationIgnored private var awake: Task<Void, Never>?
     @ObservationIgnored private var mine: [Float]?
     @ObservationIgnored private var pupil: CheckedContinuation<[Float]?, Never>?
-    @ObservationIgnored private(set) var isSpeaking = false
+    public private(set) var isSpeaking = false
+    /// Goes up with each stop, so that nothing goes on by itself after it.
+    @ObservationIgnored private var stops = 0
     /// What was said before this was said by Friday itself, or to it.
     @ObservationIgnored private var deafUntil = Date.distantPast
     /// You only said its name: what you say next, until then, belongs to it.
@@ -373,6 +375,8 @@ public final class Phone {
         let isYesOrNo = agreeing != nil, looks = (byItself || agreeing != nil || isCalled) && settings.onlyMyVoice && mine != nil
         if isYesOrNo { hears(agreeing?.ears == .notYou ? .notYou : .open) } else { show(.listening("")) }
         hearing = Task {
+            // Stopped before it began: then the microphone stays closed.
+            guard !Task.isCancelled else { return }
             var last = "", isWell = true, sound: [Float] = []
             do {
                 for try await heard in ears.listen(settings.language, withSound: looks) {
@@ -386,11 +390,11 @@ public final class Phone {
             } catch is CancellationError {} catch { tell(Self.plain(error)); (last, isWell) = ("", false) }
             var isYours = true
             if looks, !last.isEmpty, !Task.isCancelled { isYours = await isYou(Overheard(last, sound: sound), isAnswer: true) }
-            (isListening, voice) = (false, 0)
-            let isMine = !Task.isCancelled
-            hearing = nil
             deafUntil = .now
-            guard isMine else { return }
+            // Cut off, and by now it may listen again already.
+            guard !Task.isCancelled else { return }
+            (isListening, voice) = (false, 0)
+            hearing = nil
             let said = last.trimmingCharacters(in: .whitespacesAndNewlines)
             // You said its name again, because iOS had heard it but Friday wasn't there yet. That isn't what you want from it.
             if isCalled, WakeWord.request(in: said) == "" { return listen() }
@@ -439,7 +443,7 @@ public final class Phone {
         guard askedAgain else {
             askedAgain = true
             Task {
-                await speak("\(why) \(question)")
+                guard await speak("\(why) \(question)") else { return }
                 if agreeing != nil || missing != nil, !isListening { listen(byItself: true) }
             }
             return
@@ -887,7 +891,7 @@ public final class Phone {
         let first = added.map { $0 + " " } ?? ""
         do {
             guard case .due(let due, let isNew) = try await errand.pay(isFresh: isFresh || added != nil, without: missed) else {
-                return end(id, "\(first)Nothing is ordered, and it stays in the cart. Say \u{201C}pay for my Zepto cart\u{201D} when you want it.", added == nil ? .answered : .done)
+                return end(id, "\(first)Nothing is ordered. It stays in the cart I keep at Zepto, which the Zepto app doesn't show. Say \u{201C}pay for my Zepto cart\u{201D} when you want it.", added == nil ? .answered : .done)
             }
             let number = due.number.flatMap { $0.count <= 16 ? " \($0)" : nil } ?? "", what = "\(first)\(isNew ? "The order\(number) is placed" : "That order\(number) is waiting"), \(ZeptoThing.rupees(due.total)) to pay."
             if Task.isCancelled {
@@ -978,8 +982,27 @@ public final class Phone {
         }
     }
 
+    /// The cart that counts is the one you see in the Zepto app, and no app can fill that from outside. So Friday opens Zepto on what you want, and you tap Add. Its own cart only if you chose it in Settings.
+    private func inZeptoApp(_ order: Order) -> Order {
+        guard !settings.fillsOwnCart else { return order }
+        switch order {
+        case .buy(let what, _): return .find(.zepto, what)
+        case .fill(let words, let inner, let clock): return .fill(words, like: inZeptoApp(inner), clock)
+        case .several(let all):
+            let all = inZeptoApp(all)
+            return all.count == 1 ? all[0] : .several(all)
+        default: return order
+        }
+    }
+    private func inZeptoApp(_ all: [Order]) -> [Order] {
+        guard !settings.fillsOwnCart else { return all }
+        let all = all.map { inZeptoApp($0) as Order }
+        // The page with what you want stays in front, instead of the first page of Zepto.
+        return all.contains { if case .find(.zepto, _) = $0 { true } else { false } } ? all.filter { if case .basket = $0 { false } else { true } } : all
+    }
+
     private func perform(_ order: Order, _ said: String, _ id: UUID) async throws {
-        var order = order
+        var order = inZeptoApp(order)
         // In a list that is asked once, before it begins.
         if gathered == nil, order.fillsCart {
             let all = if case .several(let all) = order { all } else { [order] }
@@ -1092,6 +1115,9 @@ public final class Phone {
             // In a list, paying is a step of its own.
             guard gathered == nil, done.isDone else { return came(done) }
             try await pay(id, after: done.words)
+        case .basket where !settings.fillsOwnCart:
+            // Nobody but you sees into that cart.
+            await open(PhoneApp.named("zepto")?.link ?? "", "Here is the Zepto app. Your cart is in there, and paying is yours to do.", or: "I couldn't open Zepto. Is it on this iPhone?", in: "Zepto")
         case .basket(let wish):
             zepto.look()
             guard zepto.isConnected else { throw PhoneTrouble("\(zepto.why), and I can only see a cart there that I fill myself. Connect it in Settings, under Zepto") }
@@ -1101,8 +1127,7 @@ public final class Phone {
             self.whole = whole
             (missing, askedAgain) = (question, false)
             show(waiting)
-            await speak(question)
-            if bySpeech, missing != nil { work = nil; if !isListening { listen(byItself: true) } }
+            if await speak(question), bySpeech, missing != nil { work = nil; if !isListening { listen(byItself: true) } }
         case .ask(let question): try await answer(question, id)
         }
     }
@@ -1313,7 +1338,7 @@ public final class Phone {
         let before = Array(earlier.suffix(6).filter { [.answered, .done].contains($0.ending) && !$0.said.isEmpty || $0.id == left?.turn }.map { Planner.Exchange(question: $0.said, answer: $0.id == left?.turn ? left?.question ?? "" : $0.answer) })
         // A locked iPhone gets answers, but nothing is started.
         var isPlan = !hands.isLocked
-        let sent = hands.isLocked ? PhoneTalk.prompt(question, before: before, isSmall: false) : PhonePlan.prompt(question, before: before, hasMac: pairing != nil, usual: usual)
+        let sent = hands.isLocked ? PhoneTalk.prompt(question, before: before, isSmall: false) : PhonePlan.prompt(question, before: before, hasMac: pairing != nil, usual: usual, fillsCart: settings.fillsOwnCart)
         let text: String
         if let app {
             guard hands.isInFront else {
@@ -1349,7 +1374,7 @@ public final class Phone {
         // Nothing but a question.
         if plan.steps.count == 1, case .choose(let ask) = plan.steps[0] { return try await perform(.choose(ask), question, id) }
         if !plan.steps.isEmpty {
-            guard let steps = try await ready(plan.steps, question, id) else { return }
+            guard let steps = try await ready(inZeptoApp(plan.steps), question, id) else { return }
             return try await perform(PhoneList(steps, numbers: plan.numbers, first: plan.say.map(PhoneTalk.read), lost: plan.lost, said: question, turn: id))
         }
         if let ask = plan.ask { return try await perform(.missing(ask, whole: question + ". "), question, id) }
@@ -1683,7 +1708,7 @@ public final class Phone {
         askedAgain = false
         guard bySpeech || agreeing != nil && hearsTyped else { return }
         Task {
-            await speak(words)
+            guard await speak(words) else { return }
             if agreeing?.byHand == false || missing != nil, !isListening { listen(byItself: true) }
         }
     }
@@ -1716,6 +1741,7 @@ public final class Phone {
     // MARK: Ending
 
     public func stop() {
+        stops += 1
         cancelListening()
         mouth.hush()
         if let onMac, let call { call.send(.stop(id: onMac.id)) }
@@ -1736,6 +1762,18 @@ public final class Phone {
         letGo()
         work = nil
         show(.hidden)
+    }
+
+    /// Something goes on that you can cut off: it listens, thinks, works, speaks or asks.
+    public var isTalking: Bool { isListening || isSpeaking || work != nil || agreeing != nil || missing != nil }
+
+    /// You tapped beside the pill. As with Siri, it stops right there. A question from your Mac only gets quiet here: it isn't yours to lose, and it waits on the Mac too.
+    public func tapAway() {
+        guard isTalking else { return }
+        guard isFromMac else { return stop() }
+        stops += 1
+        mouth.hush()
+        if isListening { cancelListening(); hears(.off); if agreeing == nil { show(waiting) } }
     }
 
     public func undo() {
@@ -1777,9 +1815,10 @@ public final class Phone {
         guard aloud else { return }
         if settings.sounds, !speaks { mouth.play(ending == .failed ? .stop : .done) }
         Task {
-            await speak(words)
+            let wasHeard = await speak(words), mine = stops
+            guard wasHeard else { return }
             try? await Task.sleep(for: .milliseconds(60))
-            guard work == nil, !isListening, turns.last?.id == id else { return }
+            guard stops == mine, work == nil, !isListening, turns.last?.id == id else { return }
             if bySpeech, settings.goesOn, ending != .failed { listen() } else { try? await Task.sleep(for: .seconds(1.6)); if work == nil, !isListening, turns.last?.id == id { show(.hidden) } }
         }
     }
@@ -1792,9 +1831,11 @@ public final class Phone {
         show(.stopped(trouble))
     }
 
-    private func speak(_ words: String) async {
-        guard speaks else { return }
-        await aloud(words)
+    /// False: you cut it off, so nothing goes on by itself.
+    @discardableResult private func speak(_ words: String) async -> Bool {
+        let mine = stops
+        if speaks { await aloud(words) }
+        return stops == mine
     }
     private func aloud(_ words: String) async {
         isSpeaking = true

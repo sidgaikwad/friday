@@ -48,7 +48,7 @@ struct SettingsSheet: View {
                 Section {
                     link("Who answers", answers, "brain") { BrainPage(phone: phone) }
                     link("Your Mac", macState, "macbook") { MacPage(phone: phone) }
-                    link("Zepto", phone.zepto.isConnected ? "Connected" : "Not connected", "cart") { ZeptoPage(zepto: phone.zepto) }
+                    link("Zepto", !phone.settings.fillsOwnCart ? "In its app" : phone.zepto.isConnected ? "Connected" : "Not connected", "cart") { ZeptoPage(phone: phone) }
                     link("Usage", "", "chart.bar") { UsagePage(phone: phone) }
                 }
                 Section {
@@ -102,6 +102,7 @@ struct LookPage: View {
                 }
                 .padding(.vertical, 8)
             }
+            Section { NavigationLink("Where the pill sits") { PillPage(phone: phone) } }
             Section { Toggle("Sparks from the star", isOn: $phone.settings.sparks); Toggle("Sounds", isOn: $phone.settings.sounds); Toggle("Taps you can feel", isOn: $phone.settings.haptics) }
         }
     }
@@ -128,6 +129,48 @@ struct LookPage: View {
 }
 
 // MARK: Voice
+
+/// As on the Mac, you say where it sits. Over other apps, iOS has the last word.
+struct PillPage: View {
+    @Bindable var phone: Phone
+    private var goesAway: Bool { phone.settings.heyFriday && phone.settings.heyFridayAway }
+    /// Without that window on this device, there is only the note.
+    private var over: Binding<PhoneSettings.Over> {
+        #if os(iOS)
+        let has = FloatingStar.isPossible
+        #else
+        let has = false
+        #endif
+        return Binding { phone.settings.over == .window && !has ? .news : phone.settings.over } set: { phone.settings.over = $0 }
+    }
+
+    var body: some View {
+        Page(name: "The pill") {
+            Section {
+                Picker("In Friday", selection: $phone.settings.pillPlace) { Text("By the camera").tag(PhoneSettings.Place.top); Text("By the text field").tag(PhoneSettings.Place.bottom) }
+            } footer: { Foot { Text("Push it to its edge, and it goes away until the next thing. Tap anywhere beside it, and I stop at once.") } }
+            Section {
+                if goesAway {
+                    Picker("Over other apps", selection: over) {
+                        Text("When something is new").tag(PhoneSettings.Over.news)
+                        #if os(iOS)
+                        if FloatingStar.isPossible { Text("In a small window").tag(PhoneSettings.Over.window) }
+                        #endif
+                        Text("Nowhere").tag(PhoneSettings.Over.nowhere)
+                    }
+                }
+            } footer: { Foot {
+                switch goesAway ? over.wrappedValue : nil {
+                case .news: Text("It comes down at the top for a few seconds, and it stays on the Lock Screen. How big it is there is up to iOS.")
+                case .window: Text("It stays all the time, as a thin strip. iOS doesn't let it be any smaller, but you can push it over the edge. It is on the Lock Screen too.")
+                case .nowhere: Text("You only hear me there, and see me when you come back.")
+                case nil: Text("Over other apps it is only there with \u{201C}Hey Friday\u{201D} on in other apps too. That is under Voice.")
+                }
+                Text("Only an iPhone with a Dynamic Island lets an app into the black part at the top, over other apps.")
+            } }
+        }
+    }
+}
 
 struct VoicePage: View {
     @Bindable var phone: Phone
@@ -174,10 +217,7 @@ extension VoicePage {
         Section {
             Toggle("Listen for \u{201C}Hey Friday\u{201D}", isOn: $phone.settings.heyFriday)
             if phone.settings.heyFriday { Toggle("Also in other apps, and locked", isOn: $phone.settings.heyFridayAway) }
-            if phone.settings.heyFriday, phone.settings.heyFridayAway { Toggle("Star over other apps, and locked", isOn: $phone.settings.lockStar) }
-            #if os(iOS)
-            if phone.settings.heyFriday, phone.settings.heyFridayAway, phone.settings.lockStar, FloatingStar.isPossible { Toggle("Star in a small window too", isOn: $phone.settings.starFromBottom) }
-            #endif
+            if phone.settings.heyFriday, phone.settings.heyFridayAway { NavigationLink("Where the pill sits") { PillPage(phone: phone) } }
             NavigationLink("When Friday is closed too") { HeyPage(phone: phone) }
         } footer: {
             Foot {

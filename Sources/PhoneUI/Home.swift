@@ -26,16 +26,20 @@ struct Home: View {
             HStack {
                 RoundButton("History", "clock.arrow.circlepath") { sheet = .history }
                 Spacer()
-                if !phone.turns.isEmpty, !phone.isBusy { RoundButton("New talk", "square.and.pencil") { phone.clear() }.transition(.opacity) }
+                if !phone.turns.isEmpty, !phone.isBusy, !inPill || phone.settings.pillPlace == .bottom { RoundButton("New talk", "square.and.pencil") { phone.clear() }.transition(.opacity) }
                 RoundButton("Settings", "gearshape") { sheet = .settings }
             }
+            .overlay { if phone.settings.pillPlace == .top { bar(.top) } }
             .padding(.horizontal, 16).padding(.top, 4)
+            // Its light reaches over what is below.
+            .zIndex(1)
             if phone.turns.isEmpty { rest } else { talk }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .bottom, spacing: 0) { below }
         .contentShape(.rect)
-        .onTapGesture { typing = false }
+        // Buttons keep their own taps. Anywhere else means: stop, like Siri.
+        .onTapGesture { typing = false; phone.tapAway() }
         .onChange(of: phone.turns.last?.id) { isPutAway = false }
         .onChange(of: phone.isListening) { if phone.isListening { isPutAway = false } }
         .modifier(ConnectsZepto(phone: phone))
@@ -126,19 +130,14 @@ struct Home: View {
         default: phone.star
         }
     }
-    private var inPill: Bool { pill != .hidden && !isPutAway }
+    private var inPill: Bool { !phone.turns.isEmpty && pill != .hidden && !isPutAway }
+    private func bar(_ place: PhoneSettings.Place) -> some View { PhonePill(state: inPill ? pill : .hidden, trail: phone.trail, light: theme.light, voice: phone.voice, place: place, onStop: { phone.stop() }, onAway: putAway) }
     /// While it listens, it stops listening. While it works, it goes on, and the answer comes below.
     private func putAway() { if phone.isListening { phone.stop() } else { isPutAway = true } }
 
     private var talk: some View {
         VStack(spacing: 0) {
-            ZStack {
-                // The pill opens from the star, and folds back into it.
-                bigStar(150).scaleEffect(inPill ? 0.35 : 1).opacity(inPill ? 0 : 1).allowsHitTesting(!inPill).accessibilityHidden(inPill)
-                PhonePill(state: inPill ? pill : .hidden, trail: phone.trail, light: theme.light, voice: phone.voice, onStop: { phone.stop() }, onAway: putAway)
-            }
-            .frame(maxWidth: .infinity).frame(height: 150).padding(.top, -26).padding(.bottom, -24)
-            .animation(calm ? nil : .spring(duration: 0.4, bounce: 0), value: inPill)
+            bigStar(150).frame(maxWidth: .infinity).frame(height: 150).padding(.top, -26).padding(.bottom, -24)
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) { ForEach(phone.turns) { TurnView(phone: phone, turn: $0).transition(calm ? .opacity : .offset(y: 26).combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)).combined(with: .opacity)) } }
                     .frame(maxWidth: 640).frame(maxWidth: .infinity)
@@ -192,19 +191,20 @@ struct Home: View {
             .glassy(.rect(cornerRadius: 27, style: .continuous))
             .padding(.horizontal, 14)
         }
+        .overlay(alignment: .top) { if phone.settings.pillPlace == .bottom { bar(.bottom).offset(y: -22) } }
         .padding(.bottom, 8)
     }
 
     /// Talk, send or stop: whichever makes sense now.
     private var main: some View {
         let hasWords = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || photo != nil
-        let waits = phone.agreeing != nil || phone.missing != nil
-        let what: (name: String, image: String) = phone.isBusy && !waits ? ("Stop", "stop.fill") : hasWords ? ("Send", "arrow.up") : phone.isListening ? ("I'm done talking", "waveform") : ("Talk", "mic.fill")
+        let waits = phone.agreeing != nil || phone.missing != nil, stops = !waits && (phone.isBusy || phone.isSpeaking && !hasWords)
+        let what: (name: String, image: String) = stops ? ("Stop", "stop.fill") : hasWords ? ("Send", "arrow.up") : phone.isListening ? ("I'm done talking", "waveform") : ("Talk", "mic.fill")
         return Button {
-            if phone.isBusy, !waits { phone.stop() } else if hasWords { send() } else { typing = false; phone.listen() }
+            if stops { phone.stop() } else if hasWords { send() } else { typing = false; phone.listen() }
         } label: {
             Image(systemName: what.image).font(.system(size: 16, weight: .bold)).contentTransition(.symbolEffect(.replace)).foregroundStyle(theme.onGlow).frame(width: 38, height: 38)
-                .background(phone.isBusy && !waits ? theme.bad : theme.glow, in: .circle)
+                .background(stops ? theme.bad : theme.glow, in: .circle)
                 // A ring that follows your voice.
                 .background { if phone.isListening { Circle().fill(theme.glow.opacity(0.3)).scaleEffect(calm ? 1.2 : 1.1 + 0.55 * min(1, phone.voice)).animation(.easeOut(duration: 0.12), value: phone.voice).transition(.scale(scale: 0.6).combined(with: .opacity)) } }
                 .frame(width: 44, height: 44).contentShape(.circle)

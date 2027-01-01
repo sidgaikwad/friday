@@ -17,6 +17,8 @@ public struct HoldToTalk: Sendable {
 
     private var isDown = false, isSpoiled = false, isOn = false, swallowsUp = false
     public private(set) var isLocked = false
+    /// Your finger is on it.
+    public var isHeld: Bool { isDown }
     private var lastTap: Double?
 
     public init(ignoreBelow: Double = 0.2, locksOnDoubleTap: Bool = true) { (self.ignoreBelow, self.locksOnDoubleTap) = (ignoreBelow, locksOnDoubleTap) }

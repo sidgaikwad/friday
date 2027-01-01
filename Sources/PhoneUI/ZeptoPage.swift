@@ -7,10 +7,15 @@ struct ZeptoPage: View {
     @Environment(\.theme) private var theme
     @Environment(\.scenePhase) private var phase
     @Environment(\.webAuthenticationSession) private var web
-    let zepto: ZeptoAccount
+    @Bindable var phone: Phone
+    private var zepto: ZeptoAccount { phone.zepto }
 
     var body: some View {
         Page(name: "Zepto") {
+            Section {
+                Picker("Things go", selection: $phone.settings.fillsOwnCart) { Text("In the Zepto app").tag(false); Text("In Friday's cart").tag(true) }
+            } footer: { Foot { Text(phone.settings.fillsOwnCart ? "I add things and show you the total here, by myself. But this is a second cart that Zepto keeps for me. The Zepto app never shows it." : "I open the Zepto app on what you want, and you tap Add. That is the cart you see there. No login is needed for this.") } }
+            if phone.settings.fillsOwnCart {
             Section {
                 if zepto.isConnected {
                     LabeledContent("Zepto") { HStack(spacing: 6) { Image(systemName: "checkmark.circle.fill"); Text("Connected") }.foregroundStyle(theme.good).fixedSize() }
@@ -38,7 +43,8 @@ struct ZeptoPage: View {
             Section("What the key could do") {
                 Text("It may be good for more than the cart, even for ordering. I use it only for your saved addresses, the search, the cart, and an order you press for.")
             }
-            Section {} footer: { Foot { Text("This is Zepto's own service for AI apps, and it has a cart of its own: the Zepto app doesn't show it, and Zepto may forget it when I start again. Ask me what's in it. Friday isn't made by Zepto.") } }
+            }
+            Section {} footer: { Foot { Text(!phone.settings.fillsOwnCart ? "Friday isn't made by Zepto." : "This is Zepto's own service for AI apps, and it has a cart of its own: the Zepto app doesn't show it, and Zepto may forget it when I start again. Ask me what's in it. Friday isn't made by Zepto.") } }
         }
         .onChange(of: phase) { if phase == .active { Task { await zepto.cameBack() } } }
     }

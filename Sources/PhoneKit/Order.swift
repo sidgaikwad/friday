@@ -156,7 +156,23 @@ public enum Order: Equatable, Sendable {
             case let order: return order
             }
         }
-        return found ?? .ask(said)
+        return found ?? readLoosely(text) ?? .ask(said)
+    }
+
+    /// The ears drop small words and mix up others: "open Zepto Monster Pipeline Punch add that my car". With "Zepto" and a word for shopping in it, what is left over is what you want. An AI could only guess the same, and it takes longer.
+    private static func readLoosely(_ said: String) -> Order? {
+        let text = cleaned(named(said)).trimmingCharacters(in: CharacterSet(charactersIn: " ?.!"))
+        guard text.first(#"\bzepto\b"#) != nil, text.first(#"\b(?:add|put|order|buy|get|search|find|look|need|want)\b"#) != nil else { return nil }
+        // About Zepto, and not for something in it.
+        guard text.first(#"^(?:how|why|what|when|where|who|which|is|are|was|were|does|do|did|has|have|should|don't|tell|cancel|stop|remove|delete|take|empty|clear)\b|\b(?:track|status|refund|late|help|job|account|address|delivery|deliver|orders|my order|remind|reminder|message|text|email|call|timer|alarm|note)\b"#) == nil else { return nil }
+        var left = text
+        for gone in [
+            #"(?:,? and(?: then)?|,| then) "# + paying + "$", #"\b(?:to|in|into|on|from|at)? ?(?:my |the )?(?:zepto )?\#(cart)$"#, #"\b(?:can|could|would) you\b|\bplease\b|\bi (?:want|need)(?: you)?(?: to)?\b|\bfor me\b|\bright now\b"#,
+            #"\b(?:open|go to|launch|start)\b"#, #"\b(?:on|in|at|from|to|with)? ?(?:the |my )?zepto(?: app)?\b"#, #"\b(?:search|look|find)(?: me)?(?: for| up)?\b"#, #"\b(?:add|put|order|buy|get)(?: me)?(?: (?:it|this|that|them|one))?(?: (?:to|in|into))?\b"#, #"\b(?:and|then)\b"#,
+        ] { left = left.replacingOccurrences(of: gone, with: " ", options: [.regularExpression, .caseInsensitive]).tidy }
+        let (name, count) = product(left.split(separator: " ").joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " ,.")))
+        guard !name.isEmpty, name.split(separator: " ").count <= 7, name.first(#"^(?:it|this|that|them|these|those|one|some|something|anything|things?|stuff|the|a|an|my|to|for|in|on|of)$"#) == nil else { return nil }
+        return text.first(#"\b(?:add|put|order|buy|get|need|want)\b"#) == nil ? .find(.zepto, name) : .buy(name, count: count)
     }
 
     /// "Set a timer for 5 minutes and open WhatsApp". The words of a message or a reminder may hold an "and" too, so there only a plain second order counts.
@@ -232,8 +248,8 @@ public enum Order: Equatable, Sendable {
     /// The ears don't know this name.
     private static func named(_ said: String) -> String { said.replacingOccurrences(of: #"\b(?:zapto|zeppto|septo|jepto|zep to)\b"#, with: "Zepto", options: [.regularExpression, .caseInsensitive]) }
     private static let shop = #"(?:the |my )?zepto(?: app)?"#
-    /// "Zepto cut" is what the ears make of it.
-    private static let cart = "(?:cart|cut|card|kart|basket|bag)"
+    /// "Zepto cut" and "my car" are what the ears make of it.
+    private static let cart = "(?:cart|car|cut|card|kart|basket|bag)"
 
     /// "Go to pay", with nothing else in it. Then only what was before says which shop.
     private static func isPaying(_ text: String) -> Bool { text.first("^" + paying + #"[.!?]?$"#) != nil }
@@ -253,6 +269,7 @@ public enum Order: Equatable, Sendable {
         guard text.first(#"\b(?:zepto|amazon|flipkart|blinkit|instamart|swiggy|bigbasket)\b"#) == nil else { return nil }
         if isPaying(text) { return .basket(.pay) }
         let named = text.replacingOccurrences(of: #"\b(?:my |the |this )?(?:cart|kart)\b"#, with: "my Zepto cart", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: #"\b(to|into|in) (?:my |the )?car$"#, with: "$1 my Zepto cart", options: [.regularExpression, .caseInsensitive])
         if named != text { return readBasket(named) ?? readZepto(named) }
         guard isJust, case .ask = read(said), text.first(#"\b(?:reminders?|alarms?|timers?|events?|meetings?|appointments?|notes?|contacts?|lists?|calendar)\b"#) == nil, let what = text.first(#"^(?:add|order|buy|get)(?: me)? (.+)$"#)?.parts[1] else { return nil }
         // "Add 2 and 3" is a sum.
@@ -277,7 +294,8 @@ public enum Order: Equatable, Sendable {
     private static func readZepto(_ said: String) -> Order? {
         var text = cleaned(said)
         if let wish = text.first(#"^(?:i(?:'d| would) like to|i want to|i wanna|i need to|let's|let me) (?=(?:add|put|order|buy|get|search|find|look|open)\b)"#) { text.removeSubrange(wish.range) }
-        let start = #"^(?:open|go to|launch|start) \#(shop)(?:,? and(?: then)?|,| to) "#, then = #"(?:,? and(?: then)?|,| then) "#, look = #"(?:search(?: for| up)?|look(?: up| for)?|find)(?: me)? "#
+        // Spoken, there is often nothing between "Zepto" and "search".
+        let start = #"^(?:open|go to|launch|start) \#(shop)(?:,? and(?: then)?|,| to| then)? "#, then = #"(?:,? and(?: then)?|,| then) "#, look = #"(?:search(?: for| up)?|look(?: up| for)?|find)(?: me)? "#
         /// "…and add it to my cart".
         let it = #"(?:(?:add|put|buy|order|get)(?: me)?(?: (?:it|this|that|one|them|the first one))?(?: (?:to|in|into) (?:my |the )?(?:zepto )?\#(cart))?|\#(paying))[.!]?$"#
         let patterns = [

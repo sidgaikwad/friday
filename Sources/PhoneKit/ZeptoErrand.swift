@@ -46,14 +46,14 @@ import Foundation
         if there.count > 1 {
             let some = Array(there.prefix(3)), words = some.map(offer)
             // Which one it is, with its price, is a yes as well.
-            guard let place = await pick("Which one for your Zepto cart?", words, "Which one? " + words.enumerated().map { "\($0 + 1): \($1)." }.joined(separator: " ")) else { throw Left() }
+            guard let place = await pick("Which one for Friday's Zepto cart?", words, "Which one? " + words.enumerated().map { "\($0 + 1): \($1)." }.joined(separator: " ")) else { throw Left() }
             thing = some[place]
         }
         try Task.checkCancellation()
         guard most(thing) > 0 else { throw PhoneTrouble("Zepto only has \(thing.left ?? 0) of \(thing.title), and that is in your cart already") }
         if there.count == 1 {
             let few = most(thing) < count ? "Zepto only has \(most(thing)) left. " : ""
-            guard await decide("Add it to your Zepto cart?", few + offer(thing), "Add", "\(few)\(offer(thing)). Shall I add it?", false) else { throw Left() }
+            guard await decide("Add it to Friday's Zepto cart?", few + offer(thing), "Add", "\(few)\(offer(thing)). Shall I add it?", false) else { throw Left() }
         }
         try Task.checkCancellation()
         doing("Adding \(thing.name)")

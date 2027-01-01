@@ -40,7 +40,7 @@ private var cola: [String: Any] { MadeUpZepto.thing("cola", "Cola Zero", "300 ml
     #expect(one.account.isConnected)
     let came = try await one.errand.add("Monster Pipeline Punch can", 1)
     // The name, the size and the price, before anything is added.
-    #expect(one.asked.map(\.question) == ["Add it to your Zepto cart?"] && one.asked[0].lines == ["Monster Energy Pipeline Punch, 350 ml, ₹110"])
+    #expect(one.asked.map(\.question) == ["Add it to Friday's Zepto cart?"] && one.asked[0].lines == ["Monster Energy Pipeline Punch, 350 ml, ₹110"])
     #expect(came.isDone && came.words == "Added Monster Energy Pipeline Punch, 350 ml, ₹110.")
     #expect(one.zepto.cart == ["can": 1] && one.zepto.now.withLock { $0.queries } == ["Monster Pipeline Punch can"])
     #expect(one.zepto.tools == ["list_saved_addresses", "select_saved_address", "search_products", "view_cart", "update_cart", "view_cart"])
