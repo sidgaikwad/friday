@@ -1,5 +1,5 @@
 // The version is the same as the Mac's. ./iphone keeps it so.
-MARKETING_VERSION = 0.2.0
+MARKETING_VERSION = 0.3.0
 FRIDAY_ID = dev.friday.phone
 // Who signs. This file is yours and isn't in git: DEVELOPMENT_TEAM = XXXXXXXXXX
 #include? "Team.xcconfig"
