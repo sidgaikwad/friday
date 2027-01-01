@@ -273,6 +273,15 @@ public final class Phone {
         knowsMyVoice = mine != nil
         shut = Set(Self.files.filter(store.isShut))
         startedLocked = hands.isLocked
+        tellWhatMoved()
+    }
+
+    /// A file that couldn't be read is still kept, so there is something to delete.
+    public private(set) var hasOldHistory = false
+    private func tellWhatMoved() {
+        hasOldHistory = store.hasOld("history.json")
+        let news = store.news()
+        if !news.isEmpty { tell(news.joined(separator: ". ")) }
     }
 
     private static let files = [PhoneStore.choices, "history.json", "spending.json", "plan.json", "lately.json", "voices.json", PhoneStore.voice]
@@ -301,6 +310,7 @@ public final class Phone {
             spending = kept
             for one in new { add(one) }
         }
+        tellWhatMoved()
         guard startedLocked else { return }
         startedLocked = false
         keys = Set(Self.companies.map(\.0).filter { vault.read($0) != nil })
@@ -1819,7 +1829,11 @@ public final class Phone {
         if settings.keepsHistory { keep(lately, "lately.json") }
     }
     public func openLink(_ url: URL) { Task { _ = await hands.open(url) } }
-    public func forgetHistory() { history = []; keep(history, "history.json") }
+    public func forgetHistory() {
+        history = []
+        store.forget("history.json")
+        hasOldHistory = store.hasOld("history.json")
+    }
     public func forget(_ id: UUID) { history.removeAll { $0.id == id }; keep(history, "history.json") }
 
     private func change(_ id: UUID, _ how: (inout Turn) -> Void) { if let place = turns.firstIndex(where: { $0.id == id }) { how(&turns[place]) } }

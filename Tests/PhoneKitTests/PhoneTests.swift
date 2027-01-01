@@ -1499,6 +1499,24 @@ extension Stage {
     #expect(PhoneStore(one.folder).read([Turn].self, "history.json")?.count == 2)
 }
 
+@Test @MainActor func aFileItCantReadIsKeptAndSaidOnce() async throws {
+    let one = Stage()
+    _ = await one.say("remind me to buy milk")
+    let file = one.folder.appending(path: "history.json"), bad = one.folder.appending(path: "history.json.bad"), half = Data(#"[{"said":"#.utf8)
+    try half.write(to: file)
+    func open() -> Phone { Phone(hands: one.hands, ears: one.ears, mouth: one.mouth, waker: one.waker, store: PhoneStore(one.folder), vault: .empty) }
+    let new = open()
+    #expect(new.turns.map(\.answer) == ["I couldn't read your history, so I started again. The old file is kept as history.json.bad"])
+    new.say("set a timer for ten minutes")
+    await one.until { !new.isBusy }
+    #expect(try Data(contentsOf: bad) == half)
+    let third = open()
+    #expect(third.turns.isEmpty && third.history.map(\.said) == ["set a timer for ten minutes"])
+    // What you delete is gone from the disk.
+    third.forgetHistory()
+    #expect(try FileManager.default.contentsOfDirectory(atPath: one.folder.path).filter { $0.hasPrefix("history") }.isEmpty)
+}
+
 @Test @MainActor func withItsSwitchOffNobodyStartsItFromOutside() async {
     let one = Stage()
     one.hands.isInFront = false

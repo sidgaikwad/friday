@@ -1,6 +1,7 @@
 import Foundation
 import FridayCore
 import StarUI
+import Synchronization
 
 /// What you chose on the iPhone. A choice that a later version adds keeps its usual value.
 public struct PhoneSettings: Codable, Equatable, Sendable {
@@ -102,18 +103,41 @@ public struct PhoneSpent: Codable, Equatable, Identifiable, Sendable {
 /// "Hey Friday" may start the app on a locked phone, and without these it would speak with the wrong voice, and to anybody.
 public struct PhoneStore: Sendable {
     let folder: URL
+    private final class Moved: Sendable { let names = Mutex<[String]>([]) }
+    private let moved = Moved()
     public init(_ folder: URL = .applicationSupportDirectory.appending(path: "Friday")) { self.folder = folder }
     static let choices = "settings.json", voice = "voice.json"
     /// Both are needed on a locked phone, once it was unlocked after a restart.
     private static let early: Set = [choices, voice]
 
-    func read<T: Decodable>(_ type: T.Type, _ name: String) -> T? { (try? Data(contentsOf: folder.appending(path: name))).flatMap { try? JSONDecoder().decode(type, from: $0) } }
+    /// One that makes no sense is moved aside, so that nothing is saved over it.
+    func read<T: Decodable>(_ type: T.Type, _ name: String) -> T? {
+        let file = folder.appending(path: name)
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        if let all = try? JSONDecoder().decode(type, from: data) { return all }
+        if let bad = try? SetAside.move(file) { moved.names.withLock { $0.append("I couldn't read \(Self.plain(name)), so I started again. The old file is kept as \(bad)") } }
+        return nil
+    }
+    /// What to say about files that were moved aside, once.
+    func news() -> [String] { moved.names.withLock { let all = $0; $0 = []; return all } }
+    private static func plain(_ name: String) -> String {
+        switch name {
+        case choices: "your settings"
+        case voice: "how your voice sounds"
+        case "history.json": "your history"
+        case "lately.json": "what we last talked about"
+        case "voices.json": "the voices of your Mac"
+        default: "what the AIs used"
+        }
+    }
     /// It is there, and nobody may read it now. That isn't the same as nothing being there.
     func isShut(_ name: String) -> Bool {
         let place = folder.appending(path: name)
         return FileManager.default.fileExists(atPath: place.path) && (try? Data(contentsOf: place, options: .mappedIfSafe)) == nil
     }
-    func forget(_ name: String) { try? FileManager.default.removeItem(at: folder.appending(path: name)) }
+    /// With what was moved aside.
+    func forget(_ name: String) { try? SetAside.remove(folder.appending(path: name)) }
+    func hasOld(_ name: String) -> Bool { !SetAside.all(folder.appending(path: name)).isEmpty }
     func write(_ value: some Encodable, _ name: String) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         #if os(iOS)
