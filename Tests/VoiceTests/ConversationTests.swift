@@ -27,8 +27,19 @@ private struct Hears: Ears {
     return await work?.value
 }
 
+/// A microphone that works, in a silent room.
+@MainActor private func silence(_ talk: Conversation) async throws {
+    for _ in 0..<40 { talk.listenedAt = .now; try await Task.sleep(for: .milliseconds(50)) }
+}
+
 @Test @MainActor func silenceSends() async {
-    #expect(await sends { _ in } == true)
+    #expect(await sends(silence) == true)
+}
+
+/// No sound at all is no silence, and a microphone that was changed in between may have missed a "stop".
+@Test @MainActor func aMicrophoneThatGoesAwaySendsNothing() async {
+    #expect(await sends { _ in } == nil)
+    #expect(await sends { talk in talk.reopen(); try await silence(talk) } == nil)
 }
 
 @Test @MainActor func aWaitThatTheKeyEndsIsNotSilence() async {

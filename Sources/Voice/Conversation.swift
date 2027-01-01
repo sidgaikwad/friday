@@ -49,6 +49,10 @@ public final class Conversation {
     /// Somebody waits for the next sentence, whatever it is.
     private var waiting: (id: Int, go: CheckedContinuation<[Float]?, Never>)?
     private var lastWait = 0
+    /// When it last listened to some sound. Without that there is no silence, only no microphone.
+    var listenedAt = Date.distantPast
+    /// Something was missed in this wait: the microphone went away, or nothing came from it.
+    private var missed = false
     public private(set) var isSpeaking = false
     /// Which `say` is the newest.
     private var saying = 0
@@ -108,7 +112,7 @@ public final class Conversation {
 
     /// The answer to a question, and whether it was your voice. Without words if it couldn't be understood. `nil`: nobody said anything in time.
     public func answer(for seconds: Double) async -> Spoken? {
-        guard let sound = await sound(for: seconds) else { return nil }
+        guard let sound = await sound(for: seconds) else { return missed ? Spoken("", isYours: false) : nil }
         let words = await understand(sound)
         return words.isEmpty ? Spoken("", isYours: false) : Spoken(words, isYours: await isMine(sound))
     }
@@ -126,6 +130,7 @@ public final class Conversation {
     /// The next sentence as sound, for learning your voice.
     public func sound(for seconds: Double) async -> [Float]? {
         finishWait(nil)
+        missed = false
         guard room.mayOpen else { return nil }
         lastWait += 1
         let id = lastWait
@@ -133,7 +138,9 @@ public final class Conversation {
             try? await Task.sleep(for: .seconds(seconds))
             // Whoever is still talking may finish.
             while !Task.isCancelled, self.isHearing { try? await Task.sleep(for: .milliseconds(200)) }
-            if !Task.isCancelled, self.waiting?.id == id { self.finishWait(nil) }
+            guard !Task.isCancelled, self.waiting?.id == id else { return }
+            if self.listenedAt.timeIntervalSinceNow < -1 { self.missed = true }
+            self.finishWait(nil)
         }
         defer { limit.cancel() }
         return await withCheckedContinuation { go in
@@ -238,7 +245,8 @@ public final class Conversation {
     }
 
     /// Another microphone, or the old one went away.
-    private func reopen() {
+    func reopen() {
+        missed = true
         guard room.isOpen else { return }
         room.close()
         work?.cancel()
@@ -253,7 +261,9 @@ public final class Conversation {
         }
         if waiting != nil { level(loudness(samples)) }
         do {
-            for heard in try await listener.add(samples) {
+            let all = try await listener.add(samples)
+            listenedAt = .now
+            for heard in all {
                 switch heard {
                 case .began: (isHearing, hearingSince) = (true, .now)
                 case .sentence(let sound):
@@ -262,7 +272,7 @@ public final class Conversation {
                 }
             }
         } catch {
-            isAwake = false
+            (isAwake, missed) = (false, true)
             trouble("\(error)")
         }
     }
