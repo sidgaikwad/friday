@@ -51,7 +51,7 @@ import UIKit
         private var said: [String]
         init(_ said: [String]) { self.said = said }
         private var talking: Task<Void, Never>?
-        func listen(_ language: String) -> AsyncThrowingStream<Heard, any Error> {
+        func listen(_ language: String, withSound: Bool) -> AsyncThrowingStream<Heard, any Error> {
             let (stream, go) = AsyncThrowingStream.makeStream(of: Heard.self)
             let words = said.isEmpty ? [] : said.removeFirst().split(separator: " ")
             talking = Task {
@@ -69,6 +69,7 @@ import UIKit
             return stream
         }
         func stop() { talking?.cancel() }
+        var isAllowed: Bool { true }
     }
 
     private final class Mouth: PhoneMouth {
@@ -83,7 +84,7 @@ import UIKit
         func close() { room?.finish() }
         func learn(_ sentences: [[Float]]) async throws -> [Float] { [] }
         func ready() async {}
-        func isSame(_ sound: [Float], as mine: [Float]) async -> Bool { true }
+        func isSame(_ sound: [Float], as mine: [Float], isAnswer: Bool) async -> Bool { true }
     }
 
     private actor Queue { var all: [String]; init(_ all: [String]) { self.all = all }; func next() -> String { all.isEmpty ? #"{"do": [], "say": "Done.", "ask": ""}"# : all.removeFirst() } }
