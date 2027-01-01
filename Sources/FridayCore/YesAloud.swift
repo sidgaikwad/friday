@@ -26,7 +26,7 @@ public struct YesAloud {
 
     let risk: Risk?
     let show: (Moment) -> Void
-    /// One sentence, or `nil` if nobody said anything in that many seconds.
+    /// One sentence, without words if it couldn't be understood. `nil`: nobody said anything in that many seconds.
     let listen: (Double) async -> Spoken?
     let moment: Double
 
@@ -50,9 +50,14 @@ public struct YesAloud {
             guard heard.isYours else { show(.notYou); continue }
             guard risk == .send else { return true }
             show(.soon)
-            guard let more = await next(for: moment) else { return Task.isCancelled ? nil : true }
-            if let again = WakeWord.answer(in: more.words) { return again }
-            // You said something else. Is it still a yes? Better ask again.
+            // A word is noticed about half a second after it began, so one from the last moment still counts.
+            let clock = ContinuousClock(), whole = moment + 0.6, end = clock.now + .seconds(whole)
+            let more = await listen(whole)
+            guard !Task.isCancelled else { return nil }
+            // Silence counts only if it was listened to until the end. The key you talk with ends it early, and you may be saying "stop" with it.
+            if more == nil, clock.now >= end { return true }
+            if let more, let again = WakeWord.answer(in: more.words) { return again }
+            // You said something else, or it couldn't hear you. Is it still a yes? Better ask again.
             show(.listening)
         }
         return nil

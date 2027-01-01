@@ -11,8 +11,8 @@ import Testing
         let one = YesAloud(risk: risk, moment: 0.05, show: { self.shown.append($0) }, listen: { seconds in
             self.waited.append(seconds)
             if !self.heard.isEmpty { return self.heard.removeFirst() }
-            // Nobody says any more, so whoever asks gives up. Not by the clock: a slow computer would lose a yes that way. The short moment after a yes just passes.
-            if seconds > 1 { self.work?.cancel() }
+            // Nobody says any more, so whoever asks gives up. Not by the clock: a slow computer would lose a yes that way. The short moment after a yes is listened to until its end, as real ears do.
+            if seconds > 1 { self.work?.cancel() } else { try? await Task.sleep(for: .seconds(seconds)) }
             return nil
         })
         let work = Task { await one.answer(first: first) }
@@ -35,6 +35,15 @@ private func other(_ words: String) -> Spoken { Spoken(words, isYours: false) }
     // Something else came: it asks again and doesn't send.
     let unclear = Room([Spoken("Send."), Spoken("Oh, I forgot to write the time in it")])
     #expect(await unclear.answer(.send) == nil && unclear.shown == [.listening, .soon, .listening])
+}
+
+/// You hold the key to say "stop". The microphone is the key's then, so the ears come back at once with nothing. That isn't the silence that sends.
+@Test @MainActor func aMomentThatCouldNotHearIsNoYes() async {
+    let held = Room([Spoken("Send it."), nil, other("No, stop")])
+    #expect(await held.answer(.send) == false && held.shown == [.listening, .soon, .listening])
+    // If nothing more comes, it is still no yes.
+    let gone = Room([Spoken("Send it."), nil])
+    #expect(await gone.answer(.send) == nil && gone.shown == [.listening, .soon, .listening])
 }
 
 @Test @MainActor func onlyYourVoiceSaysYesButAnybodySaysNo() async {
