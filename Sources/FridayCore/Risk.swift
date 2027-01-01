@@ -32,7 +32,6 @@ extension Screen {
         if item.name.hasSuffix(Helper.mark) { item.name.removeLast(Helper.mark.count) }
         let around = items.filter { $0.kind == .text || $0.kind == .title }.map(\.name)
         if around.contains(where: isPermissionQuestion) { return .never("the Mac is asking for a permission, and only you may answer") }
-        if mayBeSend { return .risky(.send) }
 
         let name = Words(item.name.replacing("&", with: " and "))
         if let risk = RiskyWords.risk(ofPressing: name, isMenu: item.kind == .menuitem) { return .risky(risk) }
@@ -44,7 +43,8 @@ extension Screen {
                 if namesAPrice(text) { return .risky(.pay) }
             }
         }
-        return .ordinary
+        // Last, because paying and deleting ask for more than sending does.
+        return mayBeSend ? .risky(.send) : .ordinary
     }
 
     func judgeTyping(in item: Item) -> Judgement {
