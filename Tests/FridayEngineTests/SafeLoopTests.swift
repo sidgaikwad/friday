@@ -1,6 +1,8 @@
 import Foundation
 import FridayCore
+import MacHands
 import PretendApps
+import Synchronization
 import Testing
 
 @testable import FridayEngine
@@ -54,4 +56,43 @@ private let writes: @Sendable (String) -> String = { prompt in
     // Your own words need no question, and neither does what was planned before anything was read.
     let own = await tell("Open pinewood.example and find out when the winter market opens", Planning([first, "site \"google.com/search?q=winter+market+pinewood\" \"A search\"\nsite \"pinewood.example\" \"Again\"\nlook \"When?\""], sees: ["missing \"nothing\"", "At 9"]))
     #expect(own.opened.count == 3 && own.questions.allSatisfy { !$0.description.contains("open this page") })
+}
+
+private let twoPages = "site \"a.example\" \"x\"\nlook \"One?\"\nsite \"b.example\" \"y\"\nlook \"Two?\"\napp \"Notes\" \"Make a note: {2}, {4}\""
+
+@Test func oneYesIsForAllLooksOfOneTaskAndANoToo() async {
+    let question = "May I look at your windows for this task? The pictures and the words in them go to Planning"
+    for yes in [true, false] {
+        let brain = Planning([twoPages]), one = await tell("Find out what a.example and b.example cost and note it", brain, agree: { _ in yes })
+        #expect(one.questions.map(\.description) == [question])
+        #expect(await brain.looks.count == (yes ? 2 : 0))
+        // The pill says it each time.
+        #expect(one.events.count { $0 == .looking("Safari") } == (yes ? 2 : 0))
+        // A no is no reason to look for another way.
+        #expect(one.jobs.count == (yes ? 1 : 0) && !one.events.contains { if case .planning = $0 { true } else { false } })
+    }
+    // It ends with the task.
+    let store = Store(URL.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)")), again = Planning([twoPages])
+    var engine = Engine { again }
+    (engine.store, engine.pageLoads, engine.mouseStops, engine.watchesForEsc) = (store, .zero, false, false)
+    (engine.openSite, engine.frontWindow, engine.oneApp) = ({ _, _, _ in "open" }, { _ in FrontWindow(app: "Safari") { Data() } }, { _, _, _, _ in .done("ok", usedAI: true) })
+    let asked = Mutex(0)
+    for _ in 1...2 { _ = await engine.perform("Find out what a.example costs and note it", stop: StopSignal(), with: .init(tell: { _ in }, agree: { _ in asked.withLock { $0 += 1 }; return true }, answer: { _ in nil })) }
+    #expect(asked.withLock { $0 } == 2)
+    try? FileManager.default.removeItem(at: store.folder)
+}
+
+private struct LeftAlone: Error, CustomStringConvertible { let description = "You told me to leave Bank alone" }
+
+/// Your yes was for the task, and not for what else you look at meanwhile, nor for an app that must be left alone.
+@Test func theYesIsNotForOtherWindows() async {
+    let windows = Mutex(["Safari", "Bank"])
+    let other = await tell("Find out what a.example and b.example cost and note it", Planning([twoPages]), change: { $0.frontWindow = { _ in FrontWindow(app: windows.withLock { $0.removeFirst() }) { Data() } } })
+    #expect(other.questions.map(\.short) == ["May I look at your windows for this task?", "Look at Bank?"])
+    let brain = Planning([twoPages]), count = Mutex(0)
+    let shut = await tell("Find out what a.example and b.example cost and note it", brain, change: { $0.frontWindow = { _ in
+        if count.withLock({ $0 += 1; return $0 }) == 2 { throw LeftAlone() }
+        return FrontWindow(app: "Safari") { Data() }
+    } })
+    #expect(await brain.looks.count == 1 && shut.questions.count == 1)
 }

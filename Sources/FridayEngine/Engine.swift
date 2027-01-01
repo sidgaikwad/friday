@@ -256,6 +256,7 @@ public struct Engine: Sendable {
                 guard !blocked.contains(app.bundleID) else { return .cannot("You told me to leave \(app.name) alone") }
                 you.tell(.opening(app.name))
                 takeMouse()
+                self.task.opens(app.name)
                 let trace = Trace()
                 var one = self, noting = yours
                 one.trace = trace
@@ -495,6 +496,7 @@ public struct Engine: Sendable {
                         guard await asking.agree(Question(risk: nil, description: "May I open this page? \(url.absoluteString). You didn't name it, and an address can carry away what I read")) else { return .left("You said no") }
                     }
                     outcome = .done(try await openSite(Site(url: url, name: url.host() ?? address), installed, blocked), usedAI: false)
+                    task.opensPage()
                 case .look:
                     if pageOpened { try await Task.sleep(for: pageLoads) }
                     outcome = try await inner.look(turn.marked, asksFirst: true, for: turn.isNeeded ? .passedOn : .aloud, with: asking)
@@ -502,6 +504,7 @@ public struct Engine: Sendable {
                     guard let app = Self.called(name, among: installed) else { return failed("I can't find \(name) on this Mac") }
                     guard !blocked.contains(app.bundleID) else { return .refused("You told me to leave \(app.name) alone") }
                     takeMouse()
+                    task.opens(app.name)
                     let words = yours.withLock { $0 }
                     outcome = if let oneApp { try await oneApp(job.words, app, words, asking) } else { try await inner.run(.init(turn.marked), in: app, allowedBy: words, stop: stop, with: asking) }
                 }
@@ -513,7 +516,7 @@ public struct Engine: Sendable {
             case .answered(let words, _): return .got(words)
             case .unanswered: return .left("No answer")
             case .stopped(let why), .cannot(let why):
-                if saidNo.withLock({ $0 }) { return .left("You said no") }
+                if saidNo.withLock({ $0 }) || job.place == .look && task.refusedToLook { return .left("You said no") }
                 told[turn.number] = trace.told(didWork: false)
                 return .failed(why)
             }
@@ -543,15 +546,23 @@ public struct Engine: Sendable {
 
     // MARK: Looking at your screen
 
+    /// One question for all the looks of one task. The window is named if it isn't one of the task.
+    private func mayLook(at app: String, _ brain: String, isList: Bool, with you: You) async -> Bool {
+        if let known = task.mayLook(at: app) { return known }
+        let isFirst = isList && !task.looks
+        let question = isFirst ? "May I look at your windows for this task? The pictures and the words in them go to \(brain)" : "Look at \(app)? One picture of its window goes to \(brain)"
+        let yes = await you.agree(Question(risk: nil, description: question))
+        task.agreed(toLook: yes, at: app)
+        return yes
+    }
+
     /// One picture of the window in front, one answer. Nothing is pressed, and what the picture says can't start anything.
     func look(_ said: String, asksFirst: Bool = false, for use: Glance.Use? = nil, with you: You) async throws -> Outcome {
         do {
             // Which window it is comes first, so that your yes is for that one.
             let window = try await frontWindow(blocked)
             let brain = try await limited()
-            if asksFirst {
-                guard await you.agree(Question(risk: nil, description: "Look at \(window.app)? One picture of its window goes to \(brain.name)")) else { return .stopped("I didn't look") }
-            }
+            if asksFirst { guard await mayLook(at: window.app, brain.name, isList: use != nil, with: you) else { return .stopped("I didn't look") } }
             try Task.checkCancellation()
             you.tell(.looking(window.app))
             you.tell(.way(.once))

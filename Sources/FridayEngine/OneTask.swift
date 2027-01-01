@@ -11,6 +11,9 @@ final class OneTask: Sendable {
         var calls = 0
         var brief: String?
         var sent: [String: Int] = [:]
+        var mayLook: Bool?
+        var windows: Set<String> = []
+        var hasPage = false
     }
     private let state = Mutex(State()), now: @Sendable () -> Duration, began: Duration
 
@@ -26,6 +29,27 @@ final class OneTask: Sendable {
         if let why = enough() { throw Enough(description: why) }
         state.withLock { $0.calls += 1 }
     }
+
+    // MARK: Looking at your windows
+
+    /// An app that the task itself works in, or a page that it opened in your browser.
+    func opens(_ app: String) { state.withLock { _ = $0.windows.insert(app) } }
+    func opensPage() { state.withLock { $0.hasPage = true } }
+
+    /// One yes is for all looks of this task, and a no is too. `nil`: you have to be asked, also for a window that has nothing to do with it.
+    func mayLook(at app: String) -> Bool? {
+        state.withLock { now in
+            guard now.mayLook == true else { return now.mayLook }
+            return now.windows.contains(app) || now.hasPage && Site.browsers.values.contains(app) ? true : nil
+        }
+    }
+    func agreed(toLook yes: Bool, at app: String) { state.withLock { now in
+        now.mayLook = yes
+        if yes { now.windows.insert(app) }
+    } }
+    /// You said yes already.
+    var looks: Bool { state.withLock { $0.mayLook == true } }
+    var refusedToLook: Bool { state.withLock { $0.mayLook == false } }
 
     // MARK: What was sent
 

@@ -379,7 +379,7 @@ private func say(_ said: String, _ routes: [String], sees: String = "The handle 
     let said = "Open a train website and tell me the cheapest train from Delhi to Jaipur on 5 May", route = "site \"google.com/search?q=trains+Delhi+Jaipur+5+May\""
     let one = await say(said, [route], sees: "The cheapest is the 6:10, for 310 rupees.")
     #expect(one.outcome == .answered("The cheapest is the 6:10, for 310 rupees.", usedAI: true))
-    #expect(one.asked == ["Look at Google Chrome?"] && one.opened == ["https://google.com/search?q=trains+Delhi+Jaipur+5+May"])
+    #expect(one.asked == ["May I look at your windows for this task?"] && one.opened == ["https://google.com/search?q=trains+Delhi+Jaipur+5+May"])
     let looks = await one.brain.looks
     #expect(looks.count == 1 && looks[0].contains(said))
     let no = await say(said, [route], yes: false)
@@ -401,10 +401,10 @@ private func say(_ said: String, _ routes: [String], sees: String = "The handle 
         let one = await say(said, routes, before: before)
         #expect(one.outcome == .answered("The handle is @quiet_otter.", usedAI: true) && one.opened == ["https://chirp.example/me"] && one.asked.count == 1, "\(said)")
     }
-    // Three pages, and the AI forgot to read them. Each look asks first.
+    // Three pages, and the AI forgot to read them. One question for all of it.
     let trip = "site \"a.example\" \"Flights to Lisbon on 8 May\"\nsite \"b.example\" \"Hotels in Lisbon\"\nsite \"c.example\" \"Places to visit in Lisbon\"", said = "Make it Lisbon, show me all the flights on 8 May, pick the cheapest, then look for hotels and places to visit"
     let three = await say(said, [trip], sees: "It is the first one.")
-    #expect(three.outcome == .answered("It is the first one. It is the first one. It is the first one.", usedAI: true) && three.opened.count == 3 && three.asked.count == 3)
+    #expect(three.outcome == .answered("It is the first one. It is the first one. It is the first one.", usedAI: true) && three.opened.count == 3 && three.asked.count == 1)
     #expect(await three.brain.looks.map { $0.contains("Flights to Lisbon") } == [true, false, false])
     let none = await say(said, [trip], yes: false)
     #expect(none.outcome == .stopped("I didn't look, so I don't have the answer. 3 of 6 steps are done. I left out 2"))
@@ -440,7 +440,7 @@ private func say(_ said: String, _ routes: [String], sees: String = "The handle 
 @Test func whatFridayCanFindOutItDoesntOffer() async throws {
     let offer = "I don't know it, but it is on your profile page. Want me to open it?", list = "site \"chirp.example/me\" \"Your profile\"\nlook \"Which handle is on the profile?\""
     let one = await say("What's my Chirp handle?", [offer, list])
-    #expect(one.outcome == .answered("The handle is @quiet_otter.", usedAI: true) && one.opened == ["https://chirp.example/me"] && one.asked == ["Look at Google Chrome?"])
+    #expect(one.outcome == .answered("The handle is @quiet_otter.", usedAI: true) && one.opened == ["https://chirp.example/me"] && one.asked == ["May I look at your windows for this task?"])
     let prompts = await one.brain.prompts
     #expect(prompts.count == 2 && prompts[1].contains(offer) && prompts[1].contains("Don't offer it"))
     // The AI's offer is no word of yours.
