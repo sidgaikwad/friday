@@ -319,3 +319,10 @@ private final class Seen: @unchecked Sendable {
         #expect(outcome == (yes ? .done("All 3 steps are done", usedAI: true) : .stopped("1 of 3 steps are done. I left out 2")))
     }
 }
+
+@Test func aMessageAboutAMeetingIsNotForTheCalendar() {
+    for said in ["Tell Maya the meeting is at five", "please text Maya that the event is cancelled", "Ask Tom about the meeting", "Let Sam know the meeting moved", "Send Maya a message about the appointment"] {
+        #expect(Engine.app(for: said, among: apps) == nil, "\(said)")
+    }
+    for (said, app) in [("tell me when my meeting is", "Calendar"), ("remind me to tell Maya about the meeting", "Reminders"), ("let me know when my meeting is", "Calendar")] { #expect(Engine.app(for: said, among: apps)?.name == app, "\(said)") }
+}

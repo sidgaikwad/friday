@@ -75,11 +75,11 @@ func mightBe(_ name: String, _ wanted: String) -> Bool {
     return false
 }
 
-/// For loose comparing only: no capitals, no accents, single spaces.
+/// For loose comparing only: no capitals, no accents, single spaces, each letter in one piece.
 func folded(_ text: String) -> String {
     visible(text)
         .folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-        .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        .split(whereSeparator: \.isWhitespace).joined(separator: " ").precomposedStringWithCanonicalMapping
 }
 
 private func visible(_ text: String) -> String {

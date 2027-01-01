@@ -85,7 +85,15 @@ extension Errand {
         if let colon = said.firstIndex(of: ":"), app(String(said[..<colon])) != nil { said = String(said[..<colon]) }
         said.replace(/"[^"]*"|“[^”]*”/, with: "it")
         let cut = said.replacing(/(?i)[,;.!?]?\s+(?:and then|and also|after that|and|then|also)\s+|[,;.!?]\s+/, with: "\n")
-        let parts = cut.split(separator: "\n").map(String.init)
+        var parts = cut.split(separator: "\n").map(String.init)
+        // "In Reminders, add milk" only says where.
+        for place in parts.indices.dropLast().reversed() {
+            let words = Words(parts[place]).list
+            guard ["in", "on", "with", "using"].contains(words.first), let name = app(parts[place]), !Errands.dependsOnToday(parts[place]),
+                words.dropFirst().filter({ !["the", "my", "app"].contains($0) }) == Words(name).list
+            else { continue }
+            parts[place] += " " + parts.remove(at: place + 1)
+        }
         guard parts.count > 1 else { return false }
         let apps = parts.map(app)
         if Set(apps.compactMap(\.self)).count > 1 { return true }

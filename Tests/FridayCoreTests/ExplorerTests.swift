@@ -105,7 +105,9 @@ private let addMilk = [
 /// Its attach button has no name until a picture gives it one.
 private final class Iconic: TargetApp {
     var name = "Unnamed button 1", pressed = 0, pictures = 0
-    func look() -> Screen { Screen([Item(.button, name, id: 1), Item(.text, pressed > 0 ? "Attachment" : "Empty")]) }
+    /// What is in its only box, if it has one.
+    var box: Item?
+    func look() -> Screen { Screen([Item(.button, name, id: 1), Item(.text, pressed > 0 ? "Attachment" : "Empty")] + [box].compactMap(\.self)) }
     func open(_ name: String) {}
     func press(_ id: Int) { pressed += 1 }
     func type(_ text: String, into id: Int) {}
@@ -135,4 +137,63 @@ private struct Seeing: Brain {
         #expect(app.pressed == (yes ? 1 : 0))
         if case .done = result { #expect(yes) } else { #expect(!yes, "\(result)") }
     }
+}
+
+@Test func workingFromHomeIsNotTheAppHome() {
+    #expect(AppName.named(in: "Remind me to work from home tomorrow", among: ["Home", "Reminders"]) == nil)
+    #expect(AppName.named(in: "open Home", among: ["Home", "Reminders"]) == "Home")
+}
+
+@Test func aTaskAboutTodayIsNotRepeatedTomorrow() throws {
+    let plan = try Plan(reading: "press button \"2 January\"\nsee text \"2 January\"\ndone \"ok\"")
+    #expect(Recipe(said: "show tomorrow in Planner", app: "Planner", plans: [plan]) == nil)
+    // The day is only in the words that were typed.
+    let typed = try Plan(reading: "type field \"New\" \"call mum tomorrow\"\nsee field \"New\" = \"call mum tomorrow\"\ndone \"ok\"")
+    #expect(Recipe(said: "In Planner, add call mum tomorrow", app: "Planner", plans: [typed])?.shown == "In Planner, add ___")
+}
+
+/// However the AI writes the press, and for each such button.
+@Test(arguments: ["maybe press button \"Attach (from a picture)\"", "press button \"attach (From a picture)\""])
+func aNameFromAPictureIsAlwaysAskedAbout(press: String) async {
+    let app = Iconic()
+    let brain = Seeing(script: Script("cannot \"no button for it\"", "\(press)\nsee text \"Attachment\"\ndone \"Attached\""))
+    var questions = 0
+    _ = await Explorer(brain: brain, app: "Blobby", said: "in Blobby attach a file", ownNames: []).run(in: app, agree: { _ in questions += 1; return false })
+    #expect(questions == 1 && app.pressed == 0)
+}
+
+/// It may be the arrow that sends them, and one "May I press it?" doesn't say so.
+@Test func aNameFromAPictureIsNotPressedWhileABoxHoldsWords() async {
+    for (box, presses) in [(Item(.field, "Message", value: "I'm late", id: 2), 0), (Item(.field, "Message", id: 2), 0), (Item(.field, "Message", value: "", id: 2), 1), (Item(.field, "Search", value: "milk", id: 2), 1)] {
+        let app = Iconic()
+        app.box = box
+        let brain = Seeing(script: Script("cannot \"no button for it\"", "press button \"Attach (from a picture)\"\nsee text \"Attachment\"\ndone \"Attached\""))
+        _ = await Explorer(brain: brain, app: "Blobby", said: "in Blobby attach a file", ownNames: []).run(in: app, agree: { _ in true })
+        #expect(app.pressed == presses, "\(box)")
+    }
+}
+
+/// Your yes couldn't allow it, so the question isn't asked.
+@Test(arguments: [("I'm late", ""), ("", "type field \"Message\" \"I'm late\"\nsee field \"Message\" = \"I'm late\"\n")])
+func aBoxWithWordsStopsBeforeTheQuestion(value: String, typing: String) async {
+    let app = Iconic()
+    app.box = Item(.field, "Message", value: value, id: 2)
+    let brain = Seeing(script: Script("cannot \"no button for it\"", "\(typing)press button \"Attach (from a picture)\"\nsee text \"Attachment\"\ndone \"Attached\""))
+    var questions = 0
+    let result = await Explorer(brain: brain, app: "Blobby", said: "in Blobby attach a file", ownNames: []).run(in: app, agree: { _ in questions += 1; return true })
+    #expect(questions == 0 && app.pressed == 0)
+    guard case .stopped(let why) = result else { Issue.record("\(result)"); return }
+    #expect(why.contains("it may send what is written"))
+}
+
+@Test func markIsAPersonUnlessSomethingIsMarked() {
+    let privacy = Privacy(ownNames: [String](), said: "add milk")
+    for name in ["Mark", "Chat with Mark", "Call Mark", "Mark Smith as admin"] { #expect(!privacy.mayShow(name), "\(name)") }
+    for name in ["Mark as read", "Mark all as read", "Mark completed", "Mark task as done"] { #expect(privacy.mayShow(name), "\(name)") }
+}
+
+@Test func aPhoneNumberInPairsIsHidden() {
+    let privacy = Privacy(ownNames: [String](), said: "add milk")
+    for name in ["Call 98 20 33 44 11", "Phone 06 12 34 56 78", "Code 48 21 93"] { #expect(!privacy.mayShow(name), "\(name)") }
+    for name in ["Timer 2", "Page 2 of 10", "Alarm 07:30"] { #expect(privacy.mayShow(name), "\(name)") }
 }

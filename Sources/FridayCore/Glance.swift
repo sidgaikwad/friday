@@ -10,6 +10,8 @@ public enum Glance {
         guard !has(#" (don t|dont|do not|never|stop|without) "#), !has(#" screen time "#) else { return false }
         // Something to do besides answering is a task.
         guard !has(#" (and|then) (then |please )?(send|message|text|whatsapp|open|save|add|remind|make|create|delete|click|press|submit|post|email) "#) else { return false }
+        // "Remind me to check my website" is about later, and "tell Maya to look at this page" is for Maya.
+        guard !has(#"^ ((hey|ok|okay|please|friday|can|could|would|will|you|just) )*(remind|add|note|text|message|whatsapp|email|mail|send|schedule|tell (?!me )|ask (?!me )|(make|take|write|create|set) (me )?(a|an) (?!look |screenshot ))"#) else { return false }
         let place = #"(screen|window|page|web ?page|website|site|tab|form|input|inputs|field|fields|input field|box|text box|error|popup|dialog)"#
         let this = #"(my|the|this|that|these|current)( current| whole| open| browser)?"#
         return [
@@ -37,13 +39,26 @@ public enum Glance {
         return plain.isEmpty ? "I looked, but I have no answer to that" : String(plain.prefix(1500))
     }
 
+    /// Years and prices in a table can add up too, but few start the way a card does.
+    private static func startsACard(_ digits: [Int]) -> Bool {
+        let four = digits.prefix(4).reduce(0) { $0 * 10 + $1 }
+        return (3000...6999).contains(four) || (8100...8299).contains(four) || (2221...2720).contains(four)
+    }
+
     /// Thirteen to nineteen digits that add up the way the numbers of bank cards do.
     public static func hasCardNumber(_ line: String) -> Bool {
         for run in line.split(whereSeparator: { !$0.isASCII || !($0.isNumber || " -.".contains($0)) }) {
-            let digits = run.compactMap(\.wholeNumberValue)
-            guard (13...19).contains(digits.count) else { continue }
-            let sum = digits.reversed().enumerated().reduce(0) { $0 + ($1.offset % 2 == 0 ? $1.element : $1.element * 2 > 9 ? $1.element * 2 - 9 : $1.element * 2) }
-            if sum % 10 == 0 { return true }
+            // The date and the code may stand right behind it, so every row of whole groups is tried.
+            let groups = run.split { !$0.isNumber }.map { $0.compactMap(\.wholeNumberValue) }
+            for start in groups.indices {
+                for end in start..<groups.count {
+                    let digits = groups[start...end].flatMap(\.self)
+                    guard digits.count <= 19 else { break }
+                    guard digits.count >= 13, end - start == groups.count - 1 || startsACard(digits) else { continue }
+                    let sum = digits.reversed().enumerated().reduce(0) { $0 + ($1.offset % 2 == 0 ? $1.element : $1.element * 2 > 9 ? $1.element * 2 - 9 : $1.element * 2) }
+                    if sum % 10 == 0 { return true }
+                }
+            }
         }
         return false
     }

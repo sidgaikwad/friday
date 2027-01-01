@@ -57,6 +57,8 @@ public struct PhoneTrouble: Error, Equatable, CustomStringConvertible {
 /// `ready`: the microphone is open now.
 public enum Heard: Equatable, Sendable {
     case ready, words(String), loud(Double)
+    /// For a moment no sound came in, such as when headphones come or go. Something may have been said then.
+    case missed
     /// All of it, once it is over, to tell whose voice it was. Only if it was asked for.
     case sound([Float])
 }
@@ -385,6 +387,7 @@ public final class Phone {
                     case .words(let words): last = words; if !isYesOrNo { show(.listening(words)) }
                     case .loud(let loud): voice = loud
                     case .sound(let all): sound = all
+                    case .missed: break
                     }
                 }
             } catch is CancellationError {} catch { tell(Self.plain(error)); (last, isWell) = ("", false) }
@@ -489,7 +492,7 @@ public final class Phone {
         hears(.soon)
         isListening = true
         hearing = Task {
-            var last = "", loudAt = Date.distantPast
+            var last = "", loudAt: Date?, levels: [Double] = [], since: Date?, hasGap = false, hasEnded = false
             let hear = Task {
                 do {
                     for try await heard in ears.listen(settings.language, withSound: false) {
@@ -497,25 +500,45 @@ public final class Phone {
                         case .words(let words):
                             last = words
                             if WakeWord.answer(in: words) == false { agree(false) }
-                        case .loud(let loud): if loud > 0.15 { loudAt = .now }
+                        case .loud(let loud):
+                            since = since ?? .now
+                            levels.append(loud)
+                            if loud > 0.15 { loudAt = .now }
+                        case .missed: hasGap = true
                         case .ready, .sound: break
                         }
                     }
                 } catch {}
+                hasEnded = true
             }
             defer { hear.cancel() }
-            try? await Task.sleep(for: .seconds(moment))
+            // The moment begins when the microphone hears: some start late. One more piece of sound proves that it still does.
+            @MainActor func wait(atMost seconds: Double, until isOver: @MainActor () -> Bool) async {
+                let latest = Date.now.addingTimeInterval(seconds)
+                while !Task.isCancelled, !hasEnded, !isOver(), .now < latest { try? await Task.sleep(for: .milliseconds(20)) }
+            }
+            await wait(atMost: moment + 3) { since.map { $0.timeIntervalSinceNow <= -moment } ?? false }
+            let before = levels.count
+            await wait(atMost: 1) { levels.count > before }
             // Somebody is just saying something. It takes a moment until that is a word.
-            if last.isEmpty, loudAt.timeIntervalSinceNow > -0.7 { try? await Task.sleep(for: .seconds(0.9)) }
-            if !last.isEmpty, !Task.isCancelled { ears.stop(); await hear.value }
+            if last.isEmpty, let loudAt, loudAt.timeIntervalSinceNow > -0.7 { try? await Task.sleep(for: .seconds(0.9)) }
+            // Only silence sends. It isn't silent if the microphone is gone, or if something was loud and never became a word.
+            let isSilent = !hasEnded && !hasGap && levels.count > before && !Self.stoodOut(levels)
+            if !last.isEmpty || loudAt != nil, !Task.isCancelled { ears.stop(); await hear.value }
             guard !Task.isCancelled, agreeing?.ears == .soon else { return }
-            if last.isEmpty { return agree(true) }
+            if last.isEmpty, isSilent { return agree(true) }
             // You said something else. Is it still a yes? Better ask again.
             if let clear = WakeWord.answer(in: last) { return agree(clear) }
             (isListening, hearing) = (false, nil)
             hears(.off)
             askAgain("Please say yes or no.")
         }
+    }
+
+    /// Whether something was louder than the room, and longer than a click. A street is loud all the time.
+    static func stoodOut(_ levels: [Double]) -> Bool {
+        let limit = max(0.15, 2 * (levels.sorted().dropFirst(levels.count / 2).first ?? 0))
+        return zip(levels, levels.dropFirst()).contains { min($0, $1) > limit }
     }
 
     private func cancelListening() {

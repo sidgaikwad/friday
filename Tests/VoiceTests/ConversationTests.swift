@@ -1,0 +1,81 @@
+import FridayCore
+import Testing
+
+@testable import Voice
+
+/// Nothing opens the real microphone here.
+private final class NoMicrophone: Microphone {
+    override var isOpen: Bool { true }
+    override var mayOpen: Bool { true }
+}
+private struct Hears: Ears {
+    let name = "Made up", words: String
+    func load(_ progress: @escaping @Sendable (Double) -> Void) async throws {}
+    func words(in samples: [Float]) async throws -> String { words }
+}
+
+/// You said "send it", and then `happens`. True: it is sent. `nil`: it asks again.
+@MainActor private func sends(moment: Double = 0.1, hearing words: String = "", _ happens: @escaping @MainActor (Conversation) async throws -> Void) async -> Bool? {
+    let talk = Conversation(volume: 0, room: NoMicrophone())
+    talk.ears = Hears(words: words)
+    var work: Task<Bool?, Never>?
+    let one = YesAloud(risk: .send, moment: moment, show: { if $0 == .listening { work?.cancel() } }, listen: { seconds in
+        Task { try await happens(talk) }
+        return await talk.answer(for: seconds)
+    })
+    work = Task { await one.answer(first: Spoken("Send it")) }
+    return await work?.value
+}
+
+/// A microphone that works, in a silent room.
+@MainActor private func silence(_ talk: Conversation) async throws {
+    for _ in 0..<40 { talk.listened = (talk.listened.seconds + 0.05, .now); try await Task.sleep(for: .milliseconds(50)) }
+}
+
+@Test @MainActor func silenceSends() async {
+    #expect(await sends(silence) == true)
+}
+
+/// No sound at all is no silence, and a microphone that was changed in between may have missed a "stop".
+@Test @MainActor func aMicrophoneThatGoesAwaySendsNothing() async {
+    #expect(await sends { _ in } == nil)
+    #expect(await sends { talk in talk.reopen(); try await silence(talk) } == nil)
+}
+
+/// Headphones may need a second until they hear. A "stop" has its whole time from then on.
+@Test @MainActor func theMomentBeginsWhenTheMicrophoneHears() async {
+    #expect(await sends(hearing: "Stop") { talk in
+        try await Task.sleep(for: .seconds(1))
+        talk.listened = (0.2, .now)
+        try await Task.sleep(for: .seconds(0.2))
+        talk.finishWait([0])
+    } == false)
+}
+
+/// "Send it. No, stop!": the second one comes while the first is still being turned into words.
+@Test @MainActor func aStopRightBehindTheYesCounts() async {
+    let talk = Conversation(volume: 0, room: NoMicrophone())
+    talk.ears = Hears(words: "Stop")
+    talk.behind = [0]
+    #expect(await talk.answer(for: 5)?.words == "Stop")
+}
+
+/// Somebody was talking when the microphone went away: the end of that never comes, and the wait ends all the same.
+@Test(.timeLimit(.minutes(1))) @MainActor func aSentenceWithoutAnEndIsNotWaitedForForEver() async {
+    #expect(await sends { talk in talk.isHearing = true; talk.listened = (1, .now) } == nil)
+}
+
+@Test @MainActor func aWaitThatTheKeyEndsIsNotSilence() async {
+    #expect(await sends(moment: 5) { $0.stopListening() } == nil)
+}
+
+/// The detector notices a word only after it began, here when the moment is just over.
+@Test(arguments: [("Stop!", false), ("", nil)] as [(String, Bool?)]) @MainActor func aWordThatBeganIsNotSilence(words: String, sent: Bool?) async {
+    #expect(await sends(hearing: words) { talk in
+        try await Task.sleep(for: .seconds(0.15))
+        talk.isHearing = true
+        try await Task.sleep(for: .seconds(0.8))
+        talk.isHearing = false
+        talk.finishWait([0])
+    } == sent)
+}

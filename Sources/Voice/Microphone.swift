@@ -4,7 +4,7 @@ import CoreAudio
 import FridayCore
 
 /// The Mac's microphone, as pieces of 16,000 samples a second. Open only while something needs it.
-public final class Microphone {
+public class Microphone {
     private var engine: AVAudioEngine?
     private var watch: (any NSObjectProtocol)?
 
@@ -20,6 +20,7 @@ public final class Microphone {
     }
 
     public var isOpen: Bool { engine != nil }
+    var mayOpen: Bool { Self.isAllowed }
 
     /// `lost` is called when the microphone goes away, such as headphones that are taken out.
     public func open(_ id: String?, lost: @escaping @Sendable () -> Void, _ hear: @escaping @Sendable ([Float]) -> Void) throws {

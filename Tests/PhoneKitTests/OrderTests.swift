@@ -95,6 +95,16 @@ private func read(_ said: String) -> Order { Order.read(said, now: now, calendar
     #expect(search.url.absoluteString.contains("cheap%20flights%20to%20Goa") && page.url.host() == "github.com")
 }
 
+/// The ears write small numbers as words. "Thirty five minutes" was a timer of 5.
+@Test func numbersInWords() {
+    let tests: [(String, Order)] = [
+        ("set a timer for thirty five minutes", .timer(seconds: 2100)), ("set a timer for fifty-five minutes", .timer(seconds: 3300)), ("set a timer for twenty two minutes", .timer(seconds: 1320)), ("set a timer for thirteen minutes", .timer(seconds: 780)),
+        ("set an eighteen minute timer", .timer(seconds: 1080)), ("set a timer for twenty five minutes", .timer(seconds: 1500)), ("set a timer for ninety seconds", .timer(seconds: 90)),
+        ("remind me to leave in thirty five minutes", .remind("Leave", day(30, 10, 35))), ("remind me in fourteen days to pay", .remind("Pay", day(13, 9, month: 1, year: 2027))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+}
+
 /// A question must never do something.
 @Test(arguments: ["Why is the sky blue?", "how do I set an alarm", "don't remind me", "should I call Mum", "what is a timer", "who was the first person on the moon", "what is the capital of Australia", "tell me a joke", "write a poem about rain", "call it a day", "what's the meaning of schedule", "book a table", "did I set a timer", "what's on my Mac", "how are you"])
 func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) }
@@ -200,4 +210,133 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     for said in ["where is my Zepto order", "is Zepto open now, I need milk", "track my zepto order", "why does Zepto need my address", "tell Mum to order milk on Zepto", "cancel my order on Zepto", "get help from Zepto", "add it on Zepto"] {
         switch Order.read(said) { case .buy, .find(.zepto, _): Issue.record("\(said): \(Order.read(said))"); default: break }
     }
+}
+
+/// "At ten past five" was ten in the evening.
+@Test func clockTimesInWords() {
+    let tests: [(String, Order)] = [
+        ("remind me at ten past five to leave", .remind("Leave", day(30, 17, 10))), ("remind me at 20 to 6 to leave", .remind("Leave", day(30, 17, 40))), ("remind me to leave at twenty past six", .remind("Leave", day(30, 18, 20))), ("remind me to leave at twenty five to seven", .remind("Leave", day(30, 18, 35))),
+        ("remind me to leave at five thirty", .remind("Leave", day(30, 17, 30))), ("remind me to leave at 5 30", .remind("Leave", day(30, 17, 30))), ("remind me to leave at 5.30", .remind("Leave", day(30, 17, 30))), ("remind me to leave at 17.30", .remind("Leave", day(30, 17, 30))),
+        ("remind me to leave at a quarter to nine", .remind("Leave", day(30, 20, 45))), ("remind me to leave at half past five", .remind("Leave", day(30, 17, 30))), ("wake me up at six thirty", .alarm(day(31, 6, 30))), ("wake me up at ten to seven", .alarm(day(31, 6, 50))),
+        ("remind me to leave at six thirty pm", .remind("Leave", day(30, 18, 30))), ("wake me up at quarter past six am", .alarm(day(31, 6, 15))),
+        ("remind me to leave at five past six", .remind("Leave", day(30, 18, 5))), ("wake me up at five past seven", .alarm(day(31, 7, 5))), ("remind me to leave at five to six", .remind("Leave", day(30, 17, 55))),
+        // Numbers of something else.
+        ("remind me at 6 to give half to 5 kids", .remind("Give half to 5 kids", day(30, 18))),
+        ("remind me at 5 to pay 20 people", .remind("Pay 20 people", day(30, 17))), ("remind me at 5 to 6 people", .remind("6 people", day(30, 17))), ("remind me at ten to call Mum", .remind("Call Mum", day(30, 22))), ("remind me at 5 30 minutes of yoga", .remind("30 minutes of yoga", day(30, 17))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+}
+
+/// "1.5 minutes" was 5 minutes, and "in 2 hours and 15 minutes" came 15 minutes early.
+@Test func lengthsWithPartsAndHalves() {
+    let tests: [(String, Order)] = [
+        ("set a timer for 1.5 minutes", .timer(seconds: 90)), ("set a 1.5 hour timer", .timer(seconds: 5400)), ("set a timer for two and a half minutes", .timer(seconds: 150)), ("set a half hour timer", .timer(seconds: 1800)),
+        ("set a timer for half a minute", .timer(seconds: 30)), ("set a timer for a quarter of an hour", .timer(seconds: 900)), ("set a timer for three quarters of an hour", .timer(seconds: 2700)), ("set a timer for one hour and half an hour", .timer(seconds: 5400)),
+        ("set a timer for an hour and a half", .timer(seconds: 5400)), ("set a timer for 2 minutes 30 seconds", .timer(seconds: 150)),
+        ("remind me in 2 hours and 15 minutes to leave", .remind("Leave", day(30, 12, 15))), ("remind me to leave in one hour and a half", .remind("Leave", day(30, 11, 30))), ("remind me to leave in two and a half hours", .remind("Leave", day(30, 12, 30))),
+        ("remind me to leave in 1.5 hours", .remind("Leave", day(30, 11, 30))), ("remind me in a quarter of an hour to leave", .remind("Leave", day(30, 10, 15))), ("wake me up in 2 and a half hours", .alarm(day(30, 12, 30))),
+        ("schedule a meeting with Sam tomorrow at 3 for an hour and a half", .event("Meeting with Sam", day(31, 15), minutes: 90)), ("schedule a meeting with Sam tomorrow at 3 for 1 hour and 15 minutes", .event("Meeting with Sam", day(31, 15), minutes: 75)),
+        ("schedule a meeting with Sam tomorrow at 3 for just 15 minutes", .event("Meeting with Sam", day(31, 15), minutes: 15)), ("schedule a meeting with Sam tomorrow at 3 for at least an hour and a half", .event("Meeting with Sam", day(31, 15), minutes: 90)),
+        ("set a three quarter hour timer", .timer(seconds: 2700)), ("set a timer for three-quarters of an hour", .timer(seconds: 2700)),
+        // The first "in" is when. The other one belongs to what you want to do.
+        ("remind me in a week to check in 2 hours before the flight", .remind("Check in 2 hours before the flight", day(6, 9, month: 1, year: 2027))), ("remind me in 2 hours to book a room in 3 days", .remind("Book a room in 3 days", day(30, 12))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+}
+
+/// "An alarm for 6 in the morning" rang at 9, and "tomorrow at 8 at night" was 8 in the morning.
+@Test func theTimeOfDayAfterTheHour() {
+    let tests: [(String, Order)] = [
+        ("set an alarm for 6 in the morning", .alarm(day(31, 6))), ("set an alarm for six in the morning", .alarm(day(31, 6))), ("set an alarm for 5 in the evening", .alarm(day(30, 17))), ("wake me up at 5 in the morning", .alarm(day(31, 5))),
+        ("remind me tomorrow at 8 at night to pack", .remind("Pack", day(31, 20))), ("remind me at 8 at night to pack", .remind("Pack", day(30, 20))), ("remind me at 9:30 at night to pack", .remind("Pack", day(30, 21, 30))), ("remind me at 2 at night to pack", .remind("Pack", day(31, 2))),
+        ("remind me tomorrow at 8 in the evening to pack", .remind("Pack", day(31, 20))), ("remind me in the morning at 8 to pack", .remind("Pack", day(31, 8))), ("remind me at 6 o'clock in the morning to run", .remind("Run", day(31, 6))),
+        ("remind me to take 2 in the morning", .remind("Take 2", day(31, 9))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+}
+
+/// At the end, "Friday" is the day after "on" or "next", and the name after anything else.
+@Test func fridayIsADayToo() {
+    let friday = day(1, 9, month: 1, year: 2027)
+    for end in ["on Friday", "on Friday.", "next Friday", "this Friday", "by Friday", "on friday please"] { #expect(read("remind me to water the plants \(end)") == .remind("Water the plants", friday), "\(end)") }
+    #expect(read("move dentist to Friday") == .move("dentist", friday, hasTime: false) && read("move the dentist until Friday") == .move("dentist", friday, hasTime: false))
+    #expect(read("schedule lunch with Sam at 1 on Friday") == .event("Lunch with Sam", day(1, 13, month: 1, year: 2027), minutes: 60) && read("wake me up at 6 am on Friday") == .alarm(day(1, 6, month: 1, year: 2027)))
+    for said in ["what's the time, Friday", "what's the time Friday?", "what time is it Friday"] { #expect(read(said) == .clock(isDate: false), "\(said)") }
+    #expect(read("remind me to buy milk, Friday") == .remind("Buy milk", nil) && read("open WhatsApp, Friday") == .open(PhoneApp.named("WhatsApp")!) && read("turn the torch on Friday") == .light(true))
+}
+
+/// "Tonight at 12" was noon, and "tonight at midnight" was the midnight before.
+@Test func afterMidnightIsStillTonight() {
+    let tests: [(String, Order)] = [
+        ("remind me tonight at midnight to pack", .remind("Pack", day(31, 0))), ("remind me tonight at 12 to pack", .remind("Pack", day(31, 0))), ("remind me tonight at 12:30 to pack", .remind("Pack", day(31, 0, 30))), ("remind me tonight at 1 to pack", .remind("Pack", day(31, 1))),
+        ("remind me tonight at 2 am to pack", .remind("Pack", day(31, 2))), ("remind me tomorrow night at 12 to pack", .remind("Pack", day(1, 0, month: 1, year: 2027))),
+        ("remind me tonight at 9 to pack", .remind("Pack", day(30, 21))), ("remind me this evening at 6 to pack", .remind("Pack", day(30, 18))), ("remind me at midnight to pack", .remind("Pack", day(31, 0))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+    // After midnight "tonight" is this same night.
+    #expect(Order.read("remind me tonight at 2 to pack", now: day(31, 0, 30), calendar: calendar) == .remind("Pack", day(31, 2)))
+}
+
+/// An alarm on another day must not ring tomorrow.
+@Test func anAlarmKeepsItsDay() {
+    let tests: [(String, Date)] = [
+        ("wake me up on Monday at 7", day(4, 7, month: 1, year: 2027)), ("wake me up at 7 on Monday", day(4, 7, month: 1, year: 2027)), ("set an alarm for Saturday at 6:30", day(2, 6, 30, month: 1, year: 2027)),
+        ("wake me up at 6 the day after tomorrow", day(1, 6, month: 1, year: 2027)), ("wake me up at 6 on 5 January", day(5, 6, month: 1, year: 2027)), ("wake me up in 3 days at 7", day(2, 7, month: 1, year: 2027)),
+        ("wake me up in the morning at 7", day(31, 7)), ("wake me up tomorrow morning at 7", day(31, 7)), ("wake me up today at 11", day(30, 11)),
+        ("set an alarm at 11 in the morning", day(30, 11)), ("wake me up this morning at 11", day(30, 11)), ("wake me up on Monday morning at 7", day(4, 7, month: 1, year: 2027)), ("wake me up on Wednesday at 7", day(6, 7, month: 1, year: 2027)),
+    ]
+    for (said, date) in tests { #expect(read(said) == .alarm(date), "\(said)") }
+    // Monday, 1 in the morning: that Monday has only begun.
+    for (said, date) in [("wake me up on Monday at 7", day(4, 7, month: 1, year: 2027)), ("wake me up next Monday at 7", day(11, 7, month: 1, year: 2027)), ("wake me up on Tuesday at 7", day(5, 7, month: 1, year: 2027))] {
+        #expect(Order.read(said, now: day(4, 1, month: 1, year: 2027), calendar: calendar) == .alarm(date), "\(said)")
+    }
+}
+
+/// "At 3 to prepare for tonight" was 3 in the night.
+@Test func tonightCountsOnlyBesideTheTime() {
+    let tests: [(String, Order)] = [
+        ("remind me at 3 to prepare for tonight", .remind("Prepare", day(30, 15))), ("remind me at 3 to cook for 2 tonight", .remind("Cook for 2", day(30, 15))),
+        ("remind me at 12 tonight to pack", .remind("Pack", day(31, 0))), ("remind me tonight at half past 12 to pack", .remind("Pack", day(31, 0, 30))), ("remind me at half past 12 tonight to pack", .remind("Pack", day(31, 0, 30))),
+        ("remind me at 2 am tonight to pack", .remind("Pack", day(31, 2))), ("remind me at 8 tonight to pack", .remind("Pack", day(30, 20))), ("remind me on Friday night at 12 to pack", .remind("Pack", day(2, 0, month: 1, year: 2027))),
+        ("remind me tonight to pack at 12", .remind("Pack", day(31, 0))), ("remind me to pack at 12, tonight", .remind("Pack", day(31, 0))), ("remind me tonight to take my pill at 1", .remind("Take my pill", day(31, 1))), ("remind me tonight to take my pill at 2 am", .remind("Take my pill", day(31, 2))),
+        ("remind me tomorrow night to pack at 12", .remind("Pack", day(1, 0, month: 1, year: 2027))), ("set an alarm for 12 o'clock tonight", .alarm(day(31, 0))), ("set an alarm for two am tonight", .alarm(day(31, 2))), ("remind me tonight to call Mum at 9", .remind("Call Mum", day(30, 21))),
+        // The same midnight, in other words.
+        ("remind me tomorrow night at 12 to pack", .remind("Pack", day(1, 0, month: 1, year: 2027))), ("remind me tomorrow at 12 at night to pack", .remind("Pack", day(1, 0, month: 1, year: 2027))), ("remind me tomorrow at 9 at night to pack", .remind("Pack", day(31, 21))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+    // Half past midnight: this 12 is over, the next one is meant.
+    #expect(Order.read("remind me tonight at 12 to pack", now: day(31, 0, 30), calendar: calendar) == .remind("Pack", day(1, 0, month: 1, year: 2027)))
+    #expect(Order.read("remind me at 2 at night to pack", now: day(31, 1), calendar: calendar) == .remind("Pack", day(31, 2)))
+}
+
+/// "Two and half hours" was 30 minutes, and "hand in a second copy" was due in one second.
+@Test func halvesWithoutAnAAndASecondCopy() {
+    let tests: [(String, Order)] = [
+        ("set a timer for two and half hours", .timer(seconds: 9000)), ("set a timer for one and three quarter hours", .timer(seconds: 6300)), ("set a timer for two and three quarters hours", .timer(seconds: 9900)), ("set a timer for 2 and a quarter hours", .timer(seconds: 8100)),
+        ("set a timer for one hour and half an hour", .timer(seconds: 5400)),
+        ("remind me tomorrow at 9 to hand in a second copy", .remind("Hand in a second copy", day(31, 9))), ("remind me in a second to look", .remind("Look", now.addingTimeInterval(1))), ("remind me in 30 seconds to look", .remind("Look", now.addingTimeInterval(30))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+}
+
+/// "18:30 in the evening" was 9 in the morning.
+@Test func aTimeOfDayAfterTwentyFourHours() {
+    let tests: [(String, Order)] = [
+        ("remind me tomorrow at 18:30 in the evening to pack", .remind("Pack", day(31, 18, 30))), ("remind me tomorrow at 15 in the afternoon to pack", .remind("Pack", day(31, 15))), ("wake me up at 22:15 at night", .alarm(day(30, 22, 15))),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+}
+
+/// "On Monday at 7 am", said on a Monday at 1, rang a week late.
+@Test func anAlarmWithAmKeepsItsDayToo() {
+    for (said, date) in [("wake me up on Monday at 7 am", day(4, 7, month: 1, year: 2027)), ("wake me up on Monday at 7 in the morning", day(4, 7, month: 1, year: 2027)), ("wake me up next Monday at 7 am", day(11, 7, month: 1, year: 2027)), ("wake me up at 7 am", day(4, 7, month: 1, year: 2027)), ("wake me up at 7 am tomorrow", day(5, 7, month: 1, year: 2027)), ("wake me up on Monday at 7 pm", day(11, 19, month: 1, year: 2027))] {
+        #expect(Order.read(said, now: day(4, 1, month: 1, year: 2027), calendar: calendar) == .alarm(date), "\(said)")
+    }
+}
+
+/// "Turn the wifi on Friday" is said to Friday. A reminder about the battery keeps its day.
+@Test func aSwitchIsTurnedOnByFriday() {
+    for (said, page) in [("turn the wifi on Friday", Order.SettingsPage.wifi), ("switch my Bluetooth on, Friday", .bluetooth), ("turn airplane mode on Friday", .mobile), ("put do not disturb on Friday", .focus)] { #expect(read(said) == .settings(page), "\(said)") }
+    for said in ["put a reminder to change the battery on Friday", "put a meeting about the wifi on Friday"] { if case .settings = read(said) { Issue.record("\(said) opens the settings") } }
+    #expect(read("remind me to change the battery on Friday") == .remind("Change the battery", day(1, 9, month: 1, year: 2027)))
 }
