@@ -96,7 +96,9 @@ public enum WakeWord {
 
     /// You changed your mind while Friday waits for an answer.
     public static func isNeverMind(_ heard: String) -> Bool {
-        ["never mind", "nevermind", "cancel", "stop", "forget it", "forget about it", "cancel that", "cancel it", "leave it"].contains(Words(heard).list.filter { !["friday", "please", "oh", "no", "just"].contains($0) }.joined(separator: " "))
+        // "Stop! Stop!" is one stop.
+        let words = Words(heard).list.filter { !["friday", "please", "oh", "no", "just"].contains($0) }.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }
+        return ["never mind", "nevermind", "cancel", "stop", "forget it", "forget about it", "cancel that", "cancel it", "leave it", "stop it", "stop that", "stop now"].contains(words.joined(separator: " "))
     }
 
     /// What you answered when Friday asked for something. `nil` if you only called it, or only said that you will answer: the answer comes next.
@@ -112,8 +114,8 @@ public enum WakeWord {
     /// Only a clear yes or no, for answering a question out loud. Anything else is `nil`, and is asked again.
     public static func answer(in heard: String) -> Bool? {
         let words = heard.lowercased().split { !$0.isLetter && $0 != "'" }.map(String.init)
-        guard !words.isEmpty, words.count <= 5 else { return nil }
         let no: Set = ["no", "nope", "don't", "dont", "stop", "cancel", "wait", "not", "never", "nahi", "nako", "mat"]
+        guard !words.isEmpty, words.count <= 5 || words.allSatisfy(no.contains) else { return nil }
         if words.contains(where: no.contains) { return false }
         let yes: Set = ["yes", "yeah", "yep", "sure", "okay", "ok", "send", "haan", "ha", "ho", "please", "go", "ahead", "it", "do"]
         return ["yes", "yeah", "yep", "sure", "send", "haan", "ho", "okay", "ok"].contains(words[0]) && words.allSatisfy(yes.contains) ? true : nil
