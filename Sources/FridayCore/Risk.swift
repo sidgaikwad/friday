@@ -22,6 +22,9 @@ extension Screen {
         // Opening a row or a tab called "Payments" pays nothing.
         case .row, .tab, .checkbox, .text, .title, .field, .display, .password: return .ordinary
         }
+        // "Checkout (from a picture)" is still Checkout.
+        var item = item
+        if item.name.hasSuffix(Helper.mark) { item.name.removeLast(Helper.mark.count) }
         let around = items.filter { $0.kind == .text || $0.kind == .title }.map(\.name)
         if around.contains(where: isPermissionQuestion) { return .never("the Mac is asking for a permission, and only you may answer") }
 

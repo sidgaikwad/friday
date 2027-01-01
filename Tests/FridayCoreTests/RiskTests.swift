@@ -163,3 +163,9 @@ func secretsAreNeverTyped(name: String) {
         #expect(Screen([button]).judgePress(button) == .ordinary, "\(name)")
     }
 }
+
+@Test(arguments: ["Checkout", "Order", "Get"])
+func aNameFromAPictureIsJudgedLikeAnyOther(name: String) {
+    let button = Item(.button, name + Helper.mark)
+    #expect(Screen([button]).judgePress(button) == .risky(.pay))
+}
