@@ -1,4 +1,5 @@
 import Foundation
+import PhoneKit
 import Testing
 @testable import PhoneUI
 
@@ -21,4 +22,10 @@ import Testing
 @Test @MainActor func aVoiceIsReadWithItsModel() {
     #expect(PhoneVoices.read("supertonic:F1")?.voice == "F1" && PhoneVoices.read("kokoro:af_heart")?.model == .kokoro)
     #expect(PhoneVoices.read("") == nil && PhoneVoices.read("com.apple.voice.compact.en-IN.Rishi") == nil && PhoneVoices.read("phonon:nobody") == nil)
+}
+
+@Test @MainActor func aRepeatingEventIsOneEvent() throws {
+    let gym = [("gym/RID=820546200", "Monday"), ("gym", "Tuesday"), ("gym", "Wednesday")]
+    #expect(try Hands.one(gym, "event", "gym", id: \.0, \.0).1 == "Monday", "the next one is meant, also if it was moved before")
+    #expect(throws: PhoneTrouble.self) { try Hands.one(gym + [("other gym", "Monday")], "event", "gym", id: \.0, \.0) }
 }

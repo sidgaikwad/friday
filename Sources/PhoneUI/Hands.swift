@@ -122,10 +122,10 @@ public final class Hands: PhoneHands {
         return !words.isEmpty && words.allSatisfy { name.contains($0) }
     }
 
-    /// More than one could be meant: then you say which, not Friday.
-    private func one<T>(_ all: [T], _ kind: String, _ what: String?, _ name: (T) -> String) throws -> T {
+    /// More than one could be meant: then you say which, not Friday. Of one that repeats, the next is meant: a day of it that was moved has the same name and "/RID=" behind it.
+    static func one<T>(_ all: [T], _ kind: String, _ what: String?, id: (T) -> String, _ name: (T) -> String) throws -> T {
         guard let first = all.first else { throw PhoneTrouble(what.map { "I didn't find \u{201C}\($0)\u{201D}" } ?? "There is no \(kind)") }
-        guard all.count == 1 else { throw PhoneTrouble("There is more than one: \(all.prefix(3).map(name).joined(separator: ", ")). Say its name") }
+        guard Set(all.map { id($0).prefix { $0 != "/" } }).count == 1 else { throw PhoneTrouble("There is more than one: \(all.prefix(3).map(name).joined(separator: ", ")). Say its name") }
         return first
     }
 
@@ -136,14 +136,14 @@ public final class Hands: PhoneHands {
             let all = try await open(), isAll = what == "all"
             // The whole list at once is too much to lose by a word heard wrong.
             guard !isAll else { throw PhoneTrouble("I take reminders away one by one. Say which") }
-            let old = try one(what.map { what in all.filter { Self.fits($0.title, what) } } ?? all, "reminder", what) { $0.title ?? "Something" }
+            let old = try Self.one(what.map { what in all.filter { Self.fits($0.title, what) } } ?? all, "reminder", what, id: \.calendarItemIdentifier) { $0.title ?? "Something" }
             old.isCompleted = true
             try events.save(old, commit: true)
             let id = old.calendarItemIdentifier
             return Did("Ticked off: \(old.title ?? "it")") { [events] in if let old = events.calendarItem(withIdentifier: id) as? EKReminder { old.isCompleted = false; try? events.save(old, commit: true) } }
         case .event:
             guard what != "all" else { throw PhoneTrouble("I take events away one by one. Say which") }
-            let old = try one(try await events(what), "event", what) { $0.title ?? "Something" }
+            let old = try Self.one(try await events(what), "event", what, id: { $0.calendarItemExternalIdentifier ?? $0.calendarItemIdentifier }) { $0.title ?? "Something" }
             guard !old.hasAttendees else { throw PhoneTrouble("Others are invited to that. Please cancel it in Calendar yourself") }
             let new = EKEvent(eventStore: events), title = old.title ?? "It", when = Said.when(old.startDate)
             (new.title, new.startDate, new.endDate, new.calendar, new.location, new.notes, new.isAllDay) = (old.title, old.startDate, old.endDate, old.calendar, old.location, old.notes, old.isAllDay)
@@ -153,7 +153,7 @@ public final class Hands: PhoneHands {
     }
 
     public func move(_ title: String, to date: Date, hasTime: Bool) async throws -> Did {
-        let one = try one(try await events(title), "event", title) { $0.title ?? "Something" }
+        let one = try Self.one(try await events(title), "event", title, id: { $0.calendarItemExternalIdentifier ?? $0.calendarItemIdentifier }) { $0.title ?? "Something" }
         guard !one.hasAttendees else { throw PhoneTrouble("Others are invited to that. Please move it in Calendar yourself") }
         let (start, end) = (one.startDate!, one.endDate!), calendar = Calendar.current
         let clock = calendar.dateComponents([.hour, .minute], from: start)
