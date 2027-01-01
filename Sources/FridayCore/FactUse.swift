@@ -1,6 +1,5 @@
 import Foundation
 
-
 /// Puts "Maya" where you said "my sister", by plain code. Only in the few kinds of sentence below, read from their very start.
 /// Everything else stays exactly as you said it.
 extension Facts {
