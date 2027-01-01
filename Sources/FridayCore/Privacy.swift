@@ -72,7 +72,8 @@ public struct Privacy: Sendable {
 public enum AppName {
     /// `nil` if you named none. Many apps are called after everyday words, so a word before it must say it is an app.
     public static func named(in words: String, among installed: [String]) -> String? {
-        let said = Words(words).joined
+        // "Work from home" is no app.
+        let said = Words(words).joined.replacing(" from home ", with: " ")
         let before = ["in", "in the", "in my", "on", "using", "use", "with", "open", "open the", "launch", "from", "go to", "start"]
         return installed.filter { name in
             let name = Words(name).list.joined(separator: " ")
