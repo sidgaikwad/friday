@@ -119,3 +119,14 @@ extension Engine {
     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     #expect(engine.known == [Fact("my sister", "Maya")])
 }
+
+/// It went on to Reminders before Friday could remember, and it still does.
+@Test func forgettingAReminderIsNotAboutAFact() async throws {
+    let engine = quiet()
+    defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+    for said in ["Forget my 3 pm reminder", "Forget my meeting with Sam"] { #expect(engine.isElsewhere(try #require(Facts.read(said))), "\(said)") }
+    #expect(!engine.isElsewhere(.forget(name: "my sister", thing: nil)))
+    // Something you told it by that name is a fact all the same.
+    #expect(await engine.says("Remember that our meeting room is called Saturn") == "I'll remember: your meeting room is Saturn")
+    #expect(await engine.says("Forget our meeting room") == "I forgot that your meeting room is Saturn")
+}

@@ -127,6 +127,12 @@ extension Facts {
         }
     }
 
+    /// Whether it may be in a calendar or a list: "my 3 pm reminder", "my meeting with Sam".
+    public static func isOnAList(_ name: String) -> Bool {
+        let words = Words(name)
+        return ["reminder", "reminders", "timer", "timers", "alarm", "alarms", "event", "events", "meeting", "meetings", "appointment", "appointments", "note", "notes", "task", "tasks"].contains { words.hold($0) }
+    }
+
     // MARK: Secrets
 
     /// Secret in any sentence.

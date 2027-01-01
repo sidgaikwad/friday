@@ -123,7 +123,7 @@ public struct Engine: Sendable {
     public func perform(_ said: String, stop: StopSignal, with you: You) async -> (outcome: Outcome, app: String, keeps: Keeps) {
         let said = said.trimmingCharacters(in: .whitespacesAndNewlines)
         // Before all else, so that no AI hears it.
-        if let wish = Facts.read(said) { return (await perform(wish, with: you), "", .nothing) }
+        if let wish = Facts.read(said), !isElsewhere(wish) { return (await perform(wish, with: you), "", .nothing) }
         let (outcome, app) = await carryOut(said, stop: stop, with: you)
         return (outcome, app, .all)
     }
@@ -213,6 +213,12 @@ public struct Engine: Sendable {
     }
 
     // MARK: What you told Friday about you
+
+    /// "Forget my 3 pm reminder" is about Reminders, unless you told Friday something of that name.
+    func isElsewhere(_ wish: Facts.Wish) -> Bool {
+        guard case .forget(let name, nil) = wish, Facts.isOnAList(name) else { return false }
+        return (try? store.facts().named(name).isEmpty) == true
+    }
 
     private func perform(_ wish: Facts.Wish, with you: You) async -> Outcome {
         if case .closed(let why) = memory { return .cannot(why) }
