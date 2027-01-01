@@ -118,7 +118,7 @@ enum RiskyWords {
             starts: [
                 "buy", "purchase", "pay", "place order", "place your order", "place my order", "order now", "order and pay",
                 "submit order", "complete order", "complete purchase", "checkout now", "check out now", "proceed to checkout", "tip", "subscribe", "start subscription",
-                "start free trial", "start trial", "upgrade now", "upgrade to", "book now", "book and pay", "reserve now", "donate",
+                "start free trial", "start trial", "upgrade now", "upgrade to", "book now", "book and pay", "reserve now", "pre order", "preorder", "donate",
                 "rent now", "send money", "transfer", "make payment", "renew", "top up", "add funds",
                 "acheter", "achetez", "payer", "payez", "commander", "passer la commande", "passer commande", "s abonner", "valider la commande",
                 "comprar", "compra", "pagar", "realizar pedido", "hacer pedido", "tramitar pedido", "suscribirse", "suscribirme",
@@ -127,32 +127,32 @@ enum RiskyWords {
                 "koop", "kopen", "betaal", "betalen", "bestellen", "bestelling plaatsen", "abonneren",
             ],
             exactly: ["checkout", "check out", "get", "order", "upgrade", "rent", "obtenir", "obtener", "laden", "ottieni", "obter"],
-            anywhere: ["kaufen", "bezahlen", "zahlen", "bestellen", "zahlungspflichtig", "abonnieren", "kostenpflichtig"],
-            parts: ["購入", "買う", "支払", "注文を確定", "注文する", "购买", "購買", "付款", "支付", "立即下单", "구매", "결제", "주문하기", "купить", "оплатить", "оформить заказ", "खरीद", "भुगतान"]),
+            anywhere: ["bestellung aufgeben", "kaufen", "bezahlen", "zahlen", "bestellen", "zahlungspflichtig", "abonnieren", "kostenpflichtig"],
+            parts: ["購入", "買う", "支払", "注文を確定", "注文する", "购买", "購買", "付款", "支付", "下单", "下單", "提交订单", "提交訂單", "结账", "結帳", "结算", "結算", "구매", "결제", "주문하기", "купить", "оплатить", "оформить заказ", "заказать", "खरीद", "भुगतान"]),
         List(
             risk: .delete,
             starts: [
                 "delete", "remove", "erase", "trash", "discard", "clear all", "clear history", "clear data", "empty", "wipe", "uninstall",
                 "destroy", "reset all", "factory reset", "format", "close account", "deactivate", "don t save",
-                "supprimer", "supprimez", "effacer", "vider", "corbeille", "retirer", "mettre a la corbeille", "placer dans la corbeille", "desinstaller",
+                "supprimer", "supprimez", "effacer", "vider", "corbeille", "retirer", "mettre a la corbeille", "deplacer vers la corbeille", "placer dans la corbeille", "desinstaller",
                 "eliminar", "elimina", "borrar", "quitar", "vaciar", "descartar", "mover a la papelera", "trasladar a la papelera", "desinstalar",
                 "cancella", "rimuovi", "svuota", "sposta nel cestino", "disinstalla", "scarta",
                 "excluir", "apagar", "remover", "esvaziar", "mover para o lixo", "mover para a lixeira",
                 "verwijder", "verwijderen", "wis", "wissen",
             ],
             anywhere: ["loschen", "entfernen", "verwerfen", "deinstallieren", "leeren", "papierkorb", "permanently", "move to trash", "move to bin", "to trash", "to bin", "prullenbak"],
-            parts: ["削除", "消去", "ゴミ箱", "删除", "刪除", "清空", "삭제", "удалить", "очистить", "हटा"]),
+            parts: ["削除", "消去", "ゴミ箱", "删除", "刪除", "清空", "废纸篓", "垃圾桶", "삭제", "휴지통", "удалить", "очистить", "переместить в корзину", "हटा", "मिटा"]),
         List(
             risk: .send,
             starts: [
-                "send", "submit", "post", "publish", "tweet", "share now", "reply now", "forward now", "invite", "call",
+                "send", "resend", "submit", "post", "publish", "tweet", "share now", "reply now", "forward now", "invite", "call",
                 "envoyer", "envoyez", "publier", "soumettre", "valider", "repondre et envoyer",
                 "enviar", "envia", "envie", "publicar", "mandar",
                 "invia", "inviare", "pubblica", "manda", "submeter", "postar",
                 "verstuur", "versturen", "verzend", "verzenden", "stuur", "plaatsen", "indienen",
             ],
             anywhere: ["senden", "absenden", "abschicken", "schicken", "veroffentlichen", "einreichen", "posten"],
-            parts: ["送信", "送る", "投稿", "发送", "傳送", "发布", "提交", "보내기", "전송", "게시", "отправить", "опубликовать", "भेज"]),
+            parts: ["送信", "送る", "投稿", "发送", "發送", "傳送", "送出", "发布", "發布", "發佈", "提交", "보내기", "전송", "게시", "отправить", "опубликовать", "भेज"]),
         List(
             risk: .signIn,
             starts: [
