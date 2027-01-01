@@ -61,6 +61,8 @@ public struct Settings: Codable, Equatable, Sendable {
     // Privacy
     public var learns = true
     public var keepsHistory = true
+    /// What you tell it about you, such as your sister's name.
+    public var remembers = true
     // Keys
     public var talkKey = Shortcut.usualTalk
     /// Two quick taps keep it listening until the next press.

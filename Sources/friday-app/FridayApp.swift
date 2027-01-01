@@ -49,9 +49,9 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     /// How often you cut it off, so that nothing goes on by itself after that.
     private var cuts = 0
     /// What to do instead, once the old task has stopped.
-    private var redo: String?
+    private var redo: (said: String, isYours: Bool)?
     /// Asked for while it worked.
-    private var queue: [(said: String, bySpeech: Bool)] = [] { didSet { model.waiting = queue.map(\.said) } }
+    private var queue: [(said: String, bySpeech: Bool, isYours: Bool)] = [] { didSet { model.waiting = queue.map(\.said) } }
     private let chime = Chime()
     lazy var phone = PhoneLine(model)
     /// What it asks you, here and on your iPhone.
@@ -295,11 +295,11 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     /// Stops what it does and starts again with what you want instead.
-    private func correct(_ new: String) {
-        guard work != nil else { return start(new, bySpeech: true) }
+    private func correct(_ new: String, isYours: Bool = true) {
+        guard work != nil else { return start(new, bySpeech: true, isYours: isYours) }
         let isWhole = Quick.read(new, apps: model.apps.map(\.name)) != nil || Engine.app(for: new) != nil
         let isAboutTheOldOne = new.lowercased().split(separator: " ").contains { ["it", "one", "that", "this", "them", "her", "him"].contains($0) }
-        redo = isWhole && !isAboutTheOldOne ? new : "\(model.said)\nNo, that was wrong. \(new)"
+        redo = (isWhole && !isAboutTheOldOne || Facts.read(model.said) != nil ? new : "\(model.said)\nNo, that was wrong. \(new)", isYours)
         stop("you corrected me")
     }
 
@@ -477,12 +477,13 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         } else if questions.waitsForWords {
             if let said = WakeWord.reply(in: heard) { reply(said) } else { heardNothing() }
         } else if work != nil {
-            if WakeWord.answer(in: heard) == false { stop("you said stop") } else if let new = WakeWord.correction(in: heard) { correct(new) } else { start(heard, bySpeech: true) }
+            if WakeWord.answer(in: heard) == false { stop("you said stop") } else if let new = WakeWord.correction(in: heard) { correct(new, isYours: one.isYours) } else { start(heard, bySpeech: true, isYours: one.isYours) }
         } else {
             goneOn = 0
             // What needs no AI, or is for an app it knows, is quicker without the live talk.
-            let isPlain = Quick.read(heard, apps: model.apps.map(\.name)) != nil || Engine.app(for: heard) != nil
-            if isPlain || !talkLive(heard) { start(heard, bySpeech: true) }
+            // And what you tell Friday about you is for no company.
+            let isPlain = Facts.read(heard) != nil || Quick.read(heard, apps: model.apps.map(\.name)) != nil || Engine.app(for: heard) != nil
+            if isPlain || !talkLive(heard) { start(heard, bySpeech: true, isYours: one.isYours) }
         }
     }
 
@@ -551,17 +552,18 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         // "On it" may finish first.
         for _ in 0..<30 where liveSound.isPlaying { try? await Task.sleep(for: .milliseconds(100)) }
         guard work == nil, live != nil else { return "Nothing was done." }
-        start(words, bySpeech: true)
+        start(words, bySpeech: true, isLive: true)
         guard work != nil else { return "Nothing was done. Friday needs Accessibility in System Settings first." }
         return await withCheckedContinuation { liveResult = $0 }
     }
 
     // MARK: Doing
 
-    func start(_ said: String, bySpeech: Bool) {
+    /// `isYours`: false if it was said in another voice than yours. `isLive`: a live talk wrote it down.
+    func start(_ said: String, bySpeech: Bool, isYours: Bool = true, isLive: Bool = false) {
         guard work == nil else {
             // It waits its turn.
-            if queue.count < 5 { queue.append((said, bySpeech)) }
+            if queue.count < 5 { queue.append((said, bySpeech, isYours)) }
             ring(.listen)
             return
         }
@@ -590,6 +592,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         engine.store = store
         engine.blocked = Set(settings.blockedApps.keys)
         engine.learns = settings.learns
+        engine.memory = memory(isYours: isYours, isLive: isLive)
         engine.mouseStops = settings.mouseStops
         engine.asksForClaude = settings.asksForClaude
         talked.removeAll { $0.date.timeIntervalSinceNow < -600 }
@@ -603,9 +606,17 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             choose: { question in await self.askWords(question, patience: 75) })
         let task = Task {
             let result = await engine.perform(said, stop: stop, with: you)
-            self.ended(result.outcome, app: result.app, said: said, seconds: Date().timeIntervalSince(began))
+            self.ended(result.outcome, app: result.app, keeps: result.keeps, said: said, seconds: Date().timeIntervalSince(began))
         }
         work = (task, stop)
+    }
+
+    /// Only you, here at this Mac, and never words that a company wrote down.
+    private func memory(isYours: Bool, isLive: Bool) -> Engine.Memory {
+        if isLive { return .closed("Tell me that again when we don't talk live, so that it stays on your Mac") }
+        if forPhone != nil { return .closed("I only do that on your Mac. Tell me there") }
+        guard isYours else { return .closed("I only do that for your voice, and I'm not sure that was you") }
+        return model.settings.remembers ? .on : .off
     }
 
     // MARK: Your iPhone
@@ -699,13 +710,13 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         }
     }
 
-    private func ended(_ outcome: Engine.Outcome, app: String, said: String, seconds: Double) {
+    private func ended(_ outcome: Engine.Outcome, app: String, keeps: Engine.Keeps, said: String, seconds: Double) {
         work = nil
         questions.stop()
         model.next = nil
         if let new = redo {
             redo = nil
-            return start(new, bySpeech: bySpeech)
+            return start(new.said, bySpeech: bySpeech, isYours: new.isYours)
         }
         let (ending, words, usedAI): (Entry.Ending, String, Bool) = switch outcome {
         case .done(let words, let usedAI), .answered(let words, let usedAI): (.done, words, usedAI)
@@ -716,8 +727,10 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         let isForPhone = forPhone != nil
         tellPhone { .ended(id: $0, words: ending == .unanswered ? "Nothing was done, because this question got no answer: \(words)" : words, went: ending == .done) }
         forPhone = nil
-        if case .answered = outcome {
-            model.answer = words
+        if case .answered = outcome { model.answer = words }
+        if keeps == .nothing {
+            // What you told Friday about you goes along to no AI, and into no history.
+        } else if case .answered = outcome {
             talked.append((Date(), .init(question: said, answer: words)))
         } else if ending == .done { talked.append((Date(), .init(question: said, answer: "Done\(app.isEmpty ? "" : " in \(app)"): \(words)"))) } else if ending == .unanswered {
             // "Hey Friday, from Mumbai", a minute later, still makes sense.
@@ -732,7 +745,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         ring(ending == .done ? .done : .stop)
         model.lastSent = try? String(contentsOf: store.lastSent, encoding: .utf8)
         refreshLearned()
-        if model.settings.keepsHistory {
+        if model.settings.keepsHistory, keeps != .nothing {
             let entry = Entry(said: said, app: app, ending: ending, words: words, seconds: seconds, usedAI: usedAI, way: way)
             model.history = (try? store.add(entry)) ?? (model.history + [entry]).suffix(500)
         }
@@ -740,7 +753,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             // The live talk says it.
             liveResult = nil
             go.resume(returning: ending == .done ? words : ending == .unanswered ? "Nothing was done, because this question got no answer: \(words)" : "It wasn't done: \(words)")
-            if !queue.isEmpty { let one = queue.removeFirst(); start(one.said, bySpeech: false) }
+            if !queue.isEmpty { let one = queue.removeFirst(); start(one.said, bySpeech: false, isYours: one.isYours) }
             return
         }
         // You are at your iPhone, not here.
@@ -754,7 +767,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
                 try? await Task.sleep(for: .seconds(speaks ? 0.3 : 1.2))
                 guard work == nil, !queue.isEmpty else { return }
                 let one = queue.removeFirst()
-                return start(one.said, bySpeech: one.bySpeech)
+                return start(one.said, bySpeech: one.bySpeech, isYours: one.isYours)
             }
             if speaks, ending != .stopped, ending != .unanswered { return goOn() }
             hideSoon(after: speaks ? 1 : ending == .done ? max(2.2, 1.5 + reading) : max(5, 1.5 + reading))
