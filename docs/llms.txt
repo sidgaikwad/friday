@@ -493,7 +493,7 @@ Friday takes the first one that fits.
 |---|---|---|---|
 | **1. Memory** | It did this before | none | nothing |
 | **2. Asked once** | New, in Calculator, Notes or WhatsApp | one question for the whole plan | your words, button names |
-| **3. Step by step** | New, in any other app | a few steps, then a new look, up to 9 times | the same, with private names hidden |
+| **3. Step by step** | New, in any other app | a few steps, then a new look, up to 9 times, or 20 with the live line | the same, with private names hidden |
 
 The third way can use a **live line**: one connection to OpenAI or Google that stays open, so each step doesn't start a new one. If it fails, or you have no key for it, your usual brain goes on from the same place. **Activity** shows which way each task went.
 
@@ -577,7 +577,7 @@ sequenceDiagram
     participant App as Any other app
     You->>F: "In Reminders, add buy milk"
     F->>App: Open it, read the names
-    loop A few steps at a time, up to 9 times
+    loop A few steps at a time, up to 9 times (20 live)
         Note over F: Hides names that may be private,<br/>and only counts them
         alt A live line is set up and works
             F->>L: Your words + what was done + names it may see
