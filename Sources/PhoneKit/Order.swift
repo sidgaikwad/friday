@@ -487,7 +487,7 @@ public enum Order: Equatable, Sendable {
             guard let found = text.first(pattern) else { continue }
             var words = found.parts.dropFirst().compactMap { $0 }.joined(separator: " ")
             var minutes = 60
-            if let long = words.first(#"\bfor (.+?(?:hours?|hrs?|minutes?|mins?|hour and a half))\b"#), let seconds = When.length(long.parts[1] ?? "") {
+            if let long = words.first(#"\bfor (?:about |around |the next )?\#(When.span)"#), let seconds = When.length(long.parts[0] ?? "") {
                 minutes = max(5, seconds / 60)
                 words.replaceSubrange(long.range, with: " ")
             }

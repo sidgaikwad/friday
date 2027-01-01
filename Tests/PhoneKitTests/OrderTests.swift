@@ -95,6 +95,19 @@ private func read(_ said: String) -> Order { Order.read(said, now: now, calendar
     #expect(search.url.absoluteString.contains("cheap%20flights%20to%20Goa") && page.url.host() == "github.com")
 }
 
+/// "1.5 minutes" was 5 minutes, and "in 2 hours and 15 minutes" came 15 minutes early.
+@Test func lengthsWithPartsAndHalves() {
+    let tests: [(String, Order)] = [
+        ("set a timer for 1.5 minutes", .timer(seconds: 90)), ("set a 1.5 hour timer", .timer(seconds: 5400)), ("set a timer for two and a half minutes", .timer(seconds: 150)), ("set a half hour timer", .timer(seconds: 1800)),
+        ("set a timer for half a minute", .timer(seconds: 30)), ("set a timer for a quarter of an hour", .timer(seconds: 900)), ("set a timer for three quarters of an hour", .timer(seconds: 2700)), ("set a timer for one hour and half an hour", .timer(seconds: 5400)),
+        ("set a timer for an hour and a half", .timer(seconds: 5400)), ("set a timer for 2 minutes 30 seconds", .timer(seconds: 150)),
+        ("remind me in 2 hours and 15 minutes to leave", .remind("Leave", day(30, 12, 15))), ("remind me to leave in one hour and a half", .remind("Leave", day(30, 11, 30))), ("remind me to leave in two and a half hours", .remind("Leave", day(30, 12, 30))),
+        ("remind me to leave in 1.5 hours", .remind("Leave", day(30, 11, 30))), ("remind me in a quarter of an hour to leave", .remind("Leave", day(30, 10, 15))), ("wake me up in 2 and a half hours", .alarm(day(30, 12, 30))),
+        ("schedule a meeting with Sam tomorrow at 3 for an hour and a half", .event("Meeting with Sam", day(31, 15), minutes: 90)), ("schedule a meeting with Sam tomorrow at 3 for 1 hour and 15 minutes", .event("Meeting with Sam", day(31, 15), minutes: 75)),
+    ]
+    for (said, order) in tests { #expect(read(said) == order, "\(said)") }
+}
+
 /// A question must never do something.
 @Test(arguments: ["Why is the sky blue?", "how do I set an alarm", "don't remind me", "should I call Mum", "what is a timer", "who was the first person on the moon", "what is the capital of Australia", "tell me a joke", "write a poem about rain", "call it a day", "what's the meaning of schedule", "book a table", "did I set a timer", "what's on my Mac", "how are you"])
 func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) }
