@@ -52,8 +52,8 @@ import Testing
 }
 
 @Test @MainActor func aNameFitsByWholeWords() {
-    #expect(!Hands.fits("Party", "the art") && !Hands.fits("Annual review", "Al"))
-    #expect(Hands.fits("Lunch with Sam", "lunch with Sam") && Hands.fits("Dentists", "my dentist") && Hands.fits("Moms birthday", "Mom's birthday"))
+    #expect(!Hands.fits("Party", "the art") && !Hands.fits("Annual review", "Al") && !Hands.fits("Meeting with Samantha", "meeting with Sam"))
+    #expect(Hands.fits("Lunch with Sam", "lunch with Sam") && Hands.fits("Dentists", "my dentist") && Hands.fits("Dentist", "dentists") && Hands.fits("Moms birthday", "Mom's birthday"))
 }
 
 import Foundation

@@ -122,10 +122,10 @@ public final class Hands: PhoneHands {
         return title.map { title in all.filter { Self.fits($0.title, title) } } ?? all
     }
 
-    /// Every word you said begins a word of its name. In the middle of one, "art" would take your party away.
+    /// Every word you said is a word of its name, give or take a last "s". By beginnings, "Sam" would take the meeting with Samantha away.
     static func fits(_ name: String?, _ said: String) -> Bool {
         let all = [name ?? "", said].map { $0.lowercased().split { !$0.isLetter && !$0.isNumber } }, words = all[1].filter { !["the", "my", "with", "a", "to", "about", "s"].contains($0) }
-        return !words.isEmpty && words.allSatisfy { word in all[0].contains { $0.hasPrefix(word) } }
+        return !words.isEmpty && words.allSatisfy { word in all[0].contains { $0 == word || $0 == word + "s" || $0 + "s" == word } }
     }
 
     /// More than one could be meant: then you say which, not Friday. Of one that repeats, the next is meant: a day of it that was moved has the same name and "/RID=" behind it.
