@@ -24,9 +24,11 @@ It should print `Friday-macOS.dmg: OK`.
 
 Friday walks you through this:
 
-1. **Accessibility.** This lets it read an app's buttons and press them. It can't work without it.
+1. **Accessibility.** This lets it read an app's buttons and press them. It can't work without it. The microphone is there too, if you want to talk.
 2. **Hearing and speaking,** if you want to talk to it. About 1 GB to download, and then it runs on your Mac.
-3. **A brain.** Paste your own key for Claude, OpenAI, Google Gemini or OpenRouter. See [Brain and keys](keys.md).
+3. **A brain.** Here you only pick one of the first three.
+
+After that, open **Brain and keys** and click **Add key**. Paste your own key for Claude, OpenAI, Google Gemini or OpenRouter there, and click **Save and test**. See [Brain and keys](keys.md).
 
 Without a brain, Friday still does the small things and what it has already learned.
 
