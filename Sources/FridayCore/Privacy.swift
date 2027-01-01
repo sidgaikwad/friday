@@ -21,7 +21,8 @@ public struct Privacy: Sendable {
         let words = Words(name).list
         // A small number only tells two alike things apart, such as "Timer 2".
         let real = words.filter { !($0.count <= 2 && $0.allSatisfy(\.isNumber)) }
-        return !real.isEmpty && real.allSatisfy(Self.controlWords.contains)
+        // More than two are a phone number or a code, cut into pairs.
+        return !real.isEmpty && words.count - real.count <= 2 && real.allSatisfy(Self.controlWords.contains)
     }
 
     /// Everything of the screen that the AI is told. Hidden things are only counted, and
