@@ -298,6 +298,8 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
         ("remind me at 3 to prepare for tonight", .remind("Prepare", day(30, 15))), ("remind me at 3 to cook for 2 tonight", .remind("Cook for 2", day(30, 15))),
         ("remind me at 12 tonight to pack", .remind("Pack", day(31, 0))), ("remind me tonight at half past 12 to pack", .remind("Pack", day(31, 0, 30))), ("remind me at half past 12 tonight to pack", .remind("Pack", day(31, 0, 30))),
         ("remind me at 2 am tonight to pack", .remind("Pack", day(31, 2))), ("remind me at 8 tonight to pack", .remind("Pack", day(30, 20))), ("remind me on Friday night at 12 to pack", .remind("Pack", day(2, 0, month: 1, year: 2027))),
+        ("remind me tonight to pack at 12", .remind("Pack", day(31, 0))), ("remind me to pack at 12, tonight", .remind("Pack", day(31, 0))), ("remind me tonight to take my pill at 1", .remind("Take my pill", day(31, 1))), ("remind me tonight to take my pill at 2 am", .remind("Take my pill", day(31, 2))),
+        ("remind me tomorrow night to pack at 12", .remind("Pack", day(1, 0, month: 1, year: 2027))), ("set an alarm for 12 o'clock tonight", .alarm(day(31, 0))), ("set an alarm for two am tonight", .alarm(day(31, 2))), ("remind me tonight to call Mum at 9", .remind("Call Mum", day(30, 21))),
         // The same midnight, in other words.
         ("remind me tomorrow night at 12 to pack", .remind("Pack", day(1, 0, month: 1, year: 2027))), ("remind me tomorrow at 12 at night to pack", .remind("Pack", day(1, 0, month: 1, year: 2027))), ("remind me tomorrow at 9 at night to pack", .remind("Pack", day(31, 21))),
     ]

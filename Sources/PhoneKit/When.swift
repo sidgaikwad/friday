@@ -48,10 +48,12 @@ struct When: Equatable {
         }
 
         // The day.
-        // Only right beside the time: "at 3 to prepare for tonight" is this afternoon.
-        let word = #"(?:midnight|\#(hours)(?:[:.]\d{2})?(?: (?:fifteen|thirty|forty[ -]five|15|30|45))?(?: ?[ap]\.?m\b\.?)?(?: o'?clock)?)"#, night = "(?:tonight|(?:tomorrow|\(days.joined(separator: "|"))) night)"
-        let isNight = text.first(#"\b\#(night),? (?:(?:at|by|from) (?:(?:half|(?:a )?quarter|\#(count)) (?:past|to) )?\#(word)|midnight\b|\d{1,2}(?::\d{2}| ?[ap]\.?m\b))"#) != nil
-            || text.first(#"(?:\b(?:at|by|from|past|to) \#(word)|\bmidnight|\b\d{1,2}(?::\d{2}| ?[ap]\.?m\b\.?)) (?:\#(night)|at night)\b"#) != nil
+        // Right beside the time, or before it: "tonight, to pack at 12". But "at 3 to prepare for tonight" is this afternoon.
+        let half = #"\b(?:am|pm|a\.m\.?|p\.m\.?|o'?clock)"#, word = #"\#(hours)(?:[:.]\d{2})?(?: (?:fifteen|thirty|forty[ -]five|15|30|45))?(?: ?(?:[ap]\.?m\b\.?|o'?clock\b))*"#
+        let clock = #"(?:\b(?:at|by|from|past|to) \#(word)|\bfor \#(hours)(?:[:.]\d{2})? ?\#(half)|\bmidnight|\b\d{1,2}(?::\d{2}| ?[ap]\.?m\b\.?))"#
+        let night = #"\b(?:tonight|(?:tomorrow|\#(days.joined(separator: "|"))) night)\b"#
+        var isNight = text.first(clock + #",? (?:\#(night)|at night\b)"#) != nil || text.first(night + #",? (?:at |by |from )?(?:(?:half|(?:a )?quarter|\#(count)) (?:past|to) \#(hours)\b|\#(clock))"#) != nil
+        if let one = text.first(#"(?<!\b(?:for|about|of|before|until|till) )"# + night), let time = text.first(clock), one.range.lowerBound < time.range.lowerBound { isNight = true }
         var day: Date?, part: String?
         if take(#"\bday after tomorrow\b"#) != nil { day = calendar.date(byAdding: .day, value: 2, to: now) }
         else if let parts = take(#"\btomorrow(?: (morning|afternoon|evening|night))?\b"#) { (day, part) = (calendar.date(byAdding: .day, value: 1, to: now), parts[1]) }
@@ -64,11 +66,11 @@ struct When: Equatable {
         else if let parts = take(#"\b(?:on )?(\#(months.joined(separator: "|"))) (?:the )?(\d{1,2})(?:st|nd|rd|th)?\b"#) { day = date(parts[2], parts[1], now, calendar) }
 
         part = part?.lowercased()
-        let clock = time(&text)
+        let named = time(&text)
         if part == nil, let parts = take(#"\bin the (morning|afternoon|evening)\b"#) { part = parts[1]?.lowercased() }
-        guard day != nil || clock != nil || part != nil else { return nil }
+        guard day != nil || named != nil || part != nil else { return nil }
 
-        guard let clock else {
+        guard let clock = named else {
             // "Tomorrow evening" has a time that is good enough.
             let hour = ["morning": 9, "afternoon": 15, "evening": 19, "night": 21][part ?? ""]
             guard var date = at((hour ?? 9, 0), of: day ?? now, calendar) else { return nil }
