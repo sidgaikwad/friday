@@ -167,7 +167,7 @@ All numbers, how they were measured and what they don't prove: [Tested](docs/tes
 
 ## Safety
 
-- **Asks before it sends, deletes, pays or signs in.** This can't be turned off. It knows those buttons by their words, in 12 languages, so stay close when money is involved.
+- **Asks before it sends, deletes, pays or signs in.** This can't be turned off, except for messages to Claude Code. It knows those buttons by their words, in 12 languages, so stay close when money is involved.
 - **Esc twice stops it.** So does moving the mouse.
 - **Never touches** terminals, code editors, password managers or System Settings. You can add more apps.
 - **Never types a password,** and never answers the Mac's own permission questions.

@@ -11,7 +11,7 @@ Before it presses anything that **sends, deletes, pays or signs in**, Friday sto
 - If you connected your iPhone, it asks there too. The first answer counts, and a later one does nothing. [What the iPhone can show, and when](iphone.md#when-your-mac-asks-you-something)
 - A locked iPhone can only say no. If the Mac is locked, a yes from the iPhone doesn't count for a task you started on the Mac.
 - The question is made from what is on the screen, not from what the AI says about it.
-- It can't be turned off.
+- It can't be turned off, with one exception: **Ask before a message goes to Claude Code**, in **Safety**. Without it, "tell Claude Code to..." goes off at once, and Friday only asks if the message is about deleting, keys, passwords or money.
 
 ## It only does what you said
 
