@@ -2,6 +2,8 @@
 # Builds, signs and starts Friday. Without words it opens the app; with words it works here in the Terminal.
 set -eu
 cd "$(dirname "$0")"
+# A fresh copy has no build folder yet.
+mkdir -p .build
 case "${1:-app}" in
   app | install | allow | do | tasks | forget | update | sent | brain | look | calculator | sums | notes-look | notes-ten | whatsapp-look | whatsapp-ten | app-look | whatsapp | notes | esc | message | send | ten | --build-only) ;;
   *)
