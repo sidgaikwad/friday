@@ -191,7 +191,7 @@ public final class BarModel {
 
     private func change(to words: String, growing: Bool) {
         let last = lines.last.flatMap { $0.gone == nil ? $0 : nil }
-        if last?.words == words { return }
+        if let last, last.words == words, last.place == place { return }
         // While you speak, words are added to the line; the line isn't replaced.
         if growing, let last, words.hasPrefix(last.words) {
             let count = words.split(separator: " ").count
