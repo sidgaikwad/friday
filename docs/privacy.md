@@ -66,7 +66,7 @@ In `~/Library/Application Support/Friday`:
 
 | | What is in it | Turn it off or delete it |
 |---|---|---|
-| Saved tasks | The steps, with blanks. No names and no messages | **Learned** to delete, **Privacy** to turn off |
+| Saved tasks | The steps, with a blank for what was typed. The rest of your sentence stays as you said it, and a request for several apps stays whole, **with names and messages in it** | **Learned** to delete, **Privacy** to turn off |
 | History | What you asked and how it went, **with the names in it** | **Privacy** |
 | The last request | What was last sent to your brain, **word for word**. The next one takes its place. Deleting the history leaves it | Delete `last-sent-to-ai.txt` |
 | What it cost | How much each brain was used, and when. None of your words | Delete `spending.json` and `plan-use.json` |
