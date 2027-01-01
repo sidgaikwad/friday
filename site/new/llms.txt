@@ -1,6 +1,6 @@
 # Friday
 
-> A personal AI agent for the Mac, and an early one for the iPhone. An AI writes the plan once, plain code carries it out and proves every step, and what worked is repeated with no AI. Version 0.2.0, early: "What was tested" says what was really tried. Free, MIT licence.
+> A personal AI agent for the Mac, and an early one for the iPhone. An AI writes the plan once, plain code carries it out and proves every step, and what worked is repeated with no AI. Version 0.3.0, early: "What was tested" says what was really tried. Free, MIT licence.
 
 Every page below is plain Markdown. All of them in one file: [llms-full.txt](llms-full.txt). The code: https://github.com/sidgaikwad/friday
 

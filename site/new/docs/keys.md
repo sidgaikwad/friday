@@ -1,8 +1,10 @@
 # Brain and keys
 
-Friday needs an AI for new tasks and questions: its brain. It comes with none inside. You pick yours in **Brain and keys**: a plan you already pay for, or your own key.
+Friday needs an AI for new tasks and questions: its brain. It comes with none inside. You pick yours in **Brain and keys**: your own key, or, if you build Friday yourself, a plan you already pay for.
 
 ## A plan you already pay for
+
+**Only in a Friday you build yourself.** The download, 0.3.0, takes a key. Both companies have rules for apps that use their plans, so the download waits until it is clear that Friday keeps them.
 
 | Plan | How it is reached | What you need |
 |---|---|---|
@@ -12,7 +14,6 @@ Friday needs an AI for new tasks and questions: its brain. It comes with none in
 - There is no extra bill. It counts toward your plan's limits.
 - Friday has no login of its own and never sees your password.
 - What your plan may be used for is in that company's terms.
-- The download, 0.2.0, doesn't have this yet. It is in the newest code.
 
 On your iPhone, the Claude app can answer too: [Friday on your iPhone](iphone.md#your-claude-app-without-the-mac).
 

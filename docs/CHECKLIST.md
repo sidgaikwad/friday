@@ -1,6 +1,6 @@
 # Checklist
 
-**Where we are (30 December 2026):** the Mac app is built, and version 0.2.0 can be made with one command. Most of what is open needs something only you have: a microphone and your voice, a real key, or your opinion.
+**Where we are (1 January 2027):** the Mac app is built, and version 0.3.0 can be made with one command. Most of what is open needs something only you have: a microphone and your voice, a real key, or your opinion.
 
 How we use this list:
 

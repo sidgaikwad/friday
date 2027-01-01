@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.2.0-5aa9ff" alt="Version 0.2.0">
+  <img src="https://img.shields.io/badge/version-0.3.0-5aa9ff" alt="Version 0.3.0">
   <img src="https://img.shields.io/badge/status-early-orange" alt="Status: early">
   <img src="https://img.shields.io/badge/macOS-15%2B-black?logo=apple" alt="macOS 15 or later">
   <img src="https://img.shields.io/badge/Mac-Apple%20silicon-black" alt="Apple silicon only">
@@ -37,10 +37,10 @@ You say what you want. An AI writes the whole plan once, plain code on your Mac 
 ## Quickstart
 
 1. **Install.** Download `Friday-macOS.dmg` from the [releases page](https://github.com/sidgaikwad/friday/releases) and drag Friday to Applications. The Mac blocks it the first time, because Apple hasn't checked it: open **System Settings > Privacy & Security** and click **Open Anyway**.
-2. **Set it up.** Friday asks for one permission (Accessibility), offers to download its voice (about 1 GB), and takes your own API key, or a plan you already pay for.
+2. **Set it up.** Friday asks for one permission (Accessibility), offers to download its voice (about 1 GB), and takes your own API key.
 3. **Try it.** Hold the right ⌘ key and talk, or type in the window: *"make a note: buy milk"*. Press **Esc twice** to stop it at any moment.
 
-> **A plan you already pay for can be the brain,** instead of an API key: Claude, through the Claude Code on your Mac or the Claude app on your iPhone, and ChatGPT, through the ChatGPT app on your Mac. Friday has no login of its own and never sees your password. What your plan may be used for is in that company's terms. The downloads so far (0.1.0 and 0.2.0) don't have this yet.
+> **If you build Friday yourself, a plan you already pay for can be the brain,** instead of an API key: Claude, through the Claude Code on your Mac or the Claude app on your iPhone, and ChatGPT, through the ChatGPT app on your Mac. Friday has no login of its own and never sees your password. What your plan may be used for is in that company's terms. The download takes a key.
 
 **On your iPhone too:** reminders, timers, questions, and "on my Mac...". It is new, hardly tried on a real iPhone yet, and you build it yourself: [Friday on your iPhone](docs/iphone.md).
 
@@ -70,7 +70,7 @@ The AI only ever *suggests*. The permit, the checker and the question before sen
 
 Assistants like Skydive and Freefall are built around a loop: look at the screen, ask the AI, act, look again. Friday puts two faster ways in front of that loop.
 
-| | OpenAI Skydive | Freefall 0.4.0 | **Friday 0.2.0** |
+| | OpenAI Skydive | Freefall 0.4.0 | **Friday 0.3.0** |
 |---|---|---|---|
 | Something you did before | asks the AI again ¹ | asks the AI again, apart from a few instant commands ² | **repeats it with no AI** |
 | Something new, in an app it knows | a loop | a loop | **the AI is asked once** |
@@ -187,7 +187,7 @@ More in [Safety](docs/safety.md) and [What leaves your Mac](docs/privacy.md).
 | [Compared](docs/compared.md) | How Skydive, Freefall and Friday are built, with diagrams |
 | [Safety](docs/safety.md) | What it asks, what it refuses, how to stop it |
 | [What leaves your Mac](docs/privacy.md) | What goes to which company, and what never does |
-| [Brain and keys](docs/keys.md) | Your Claude or ChatGPT plan, or your own key |
+| [Brain and keys](docs/keys.md) | Your own key, or your Claude or ChatGPT plan |
 | [When it doesn't work](docs/help.md) | The usual problems and what to do |
 | [Tested](docs/tested.md) | Every number we have |
 | [Checklist](docs/CHECKLIST.md) and [plan](docs/PLAN.md) | What is built, what is next, and why |

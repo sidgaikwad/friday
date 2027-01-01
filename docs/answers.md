@@ -8,7 +8,7 @@ It asks before it sends, deletes, pays or signs in, and no answer means no. It o
 
 ## What does it cost?
 
-Friday is free. New tasks and questions need an AI: your Claude or ChatGPT plan, or your own key, and then you pay that company. What it has learned needs no AI, so it costs nothing. The download, 0.2.0, takes only a key. [Brain and keys](keys.md)
+Friday is free. New tasks and questions need an AI with your own key, and you pay that company for what you use. What it has learned needs no AI, so it costs nothing. If you build Friday yourself, it can also use your Claude or ChatGPT plan. [Brain and keys](keys.md)
 
 ## What leaves my Mac?
 

@@ -9,7 +9,7 @@ For Skydive and Freefall, an email window is open and you say "Open Maya's messa
 
 ## Side by side
 
-| | OpenAI Skydive | Freefall 0.4.0 | Friday 0.2.0 |
+| | OpenAI Skydive | Freefall 0.4.0 | Friday 0.3.0 |
 |---|---|---|---|
 | **The idea** | One model sees, hears and decides, live | An AI looks at the screen and acts, in a loop | An AI writes the plan once; plain code does it and remembers it |
 | **AI for a task you did before** | not stated; no way to skip the model is mentioned | yes, apart from instant commands such as "scroll down" | no |

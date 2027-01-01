@@ -1,6 +1,6 @@
 # Friday
 
-> A personal AI agent for the Mac, and an early one for the iPhone. An AI writes the plan once, plain code carries it out and proves every step, and what worked is repeated with no AI. Version 0.2.0, early: see "Tested" for what was really tried. MIT licence.
+> A personal AI agent for the Mac, and an early one for the iPhone. An AI writes the plan once, plain code carries it out and proves every step, and what worked is repeated with no AI. Version 0.3.0, early: see "Tested" for what was really tried. MIT licence.
 
 
 ---
@@ -16,7 +16,7 @@ It asks before it sends, deletes, pays or signs in, and no answer means no. It o
 
 ## What does it cost?
 
-Friday is free. New tasks and questions need an AI: your Claude or ChatGPT plan, or your own key, and then you pay that company. What it has learned needs no AI, so it costs nothing. The download, 0.2.0, takes only a key. [Brain and keys](keys.md)
+Friday is free. New tasks and questions need an AI with your own key, and you pay that company for what you use. What it has learned needs no AI, so it costs nothing. If you build Friday yourself, it can also use your Claude or ChatGPT plan. [Brain and keys](keys.md)
 
 ## What leaves my Mac?
 
@@ -70,7 +70,7 @@ Yes, all of it, under the MIT licence. You may use, change and share it. [The co
 
 You need a Mac with Apple silicon and macOS 15 or later.
 
-> **These pages describe the newest code.** The download, 0.2.0 of 30 December 2026, is a little older. It doesn't have yet: a Claude or ChatGPT plan as the brain, questions out loud that you answer by voice, "send" by voice, one wish across several apps, and the iPhone app.
+> **These pages describe the download, 0.3.0.** Two things you only get if you build them yourself: a Claude or ChatGPT plan as the brain, and [the iPhone app](iphone.md).
 
 ## Install
 
@@ -94,7 +94,7 @@ Friday walks you through this:
 
 1. **Accessibility.** This lets it read an app's buttons and press them. It can't work without it.
 2. **Hearing and speaking,** if you want to talk to it. About 1 GB to download, and then it runs on your Mac.
-3. **A brain.** Pick the Claude or ChatGPT plan you already pay for, or paste your own key for Claude, OpenAI, Google Gemini or OpenRouter. See [Brain and keys](keys.md).
+3. **A brain.** Paste your own key for Claude, OpenAI, Google Gemini or OpenRouter. See [Brain and keys](keys.md).
 
 Without a brain, Friday still does the small things and what it has already learned.
 
@@ -664,7 +664,7 @@ For Skydive and Freefall, an email window is open and you say "Open Maya's messa
 
 ## Side by side
 
-| | OpenAI Skydive | Freefall 0.4.0 | Friday 0.2.0 |
+| | OpenAI Skydive | Freefall 0.4.0 | Friday 0.3.0 |
 |---|---|---|---|
 | **The idea** | One model sees, hears and decides, live | An AI looks at the screen and acts, in a loop | An AI writes the plan once; plain code does it and remembers it |
 | **AI for a task you did before** | not stated; no way to skip the model is mentioned | yes, apart from instant commands such as "scroll down" | no |
@@ -971,9 +971,11 @@ It works with rules, not by understanding. A private name that looks like an ord
 
 # Brain and keys
 
-Friday needs an AI for new tasks and questions: its brain. It comes with none inside. You pick yours in **Brain and keys**: a plan you already pay for, or your own key.
+Friday needs an AI for new tasks and questions: its brain. It comes with none inside. You pick yours in **Brain and keys**: your own key, or, if you build Friday yourself, a plan you already pay for.
 
 ## A plan you already pay for
+
+**Only in a Friday you build yourself.** The download, 0.3.0, takes a key. Both companies have rules for apps that use their plans, so the download waits until it is clear that Friday keeps them.
 
 | Plan | How it is reached | What you need |
 |---|---|---|
@@ -983,7 +985,6 @@ Friday needs an AI for new tasks and questions: its brain. It comes with none in
 - There is no extra bill. It counts toward your plan's limits.
 - Friday has no login of its own and never sees your password.
 - What your plan may be used for is in that company's terms.
-- The download, 0.2.0, doesn't have this yet. It is in the newest code.
 
 On your iPhone, the Claude app can answer too: [Friday on your iPhone](iphone.md#your-claude-app-without-the-mac).
 
