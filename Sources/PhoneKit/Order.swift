@@ -336,11 +336,12 @@ public enum Order: Equatable, Sendable {
         return .several(things.map { .remind($0.sentence, nil) })
     }
 
+    /// No app may switch these, only show you the page.
+    private static let pages: [(String, SettingsPage)] = [("wi-?fi", .wifi), ("bluetooth", .bluetooth), ("(?:mobile|cellular) data|airplane mode|flight mode|hotspot", .mobile), ("do not disturb|dnd|focus(?: mode)?", .focus), ("brightness|dark mode|light mode|display", .display), ("low power mode|battery saver|battery", .battery), ("sounds?|ringtone|silent mode", .sounds)]
+
     private static func readSmall(_ text: String, _ said: String, _ now: Date, _ calendar: Calendar) -> Order? {
         let plain = text.trimmingCharacters(in: CharacterSet(charactersIn: " .!"))
         if let found = plain.first(#"^(?:turn|switch|put) (on|off) (?:the |my )?(?:flash ?light|torch|light)$|^(?:turn|switch|put) (?:the |my )?(?:flash ?light|torch|light) (on|off)$|^(?:flash ?light|torch) (on|off)$"#) { return .light(found.parts.dropFirst().contains { $0?.lowercased() == "on" }) }
-        // No app may switch these, only show you the page.
-        let pages: [(String, SettingsPage)] = [("wi-?fi", .wifi), ("bluetooth", .bluetooth), ("(?:mobile|cellular) data|airplane mode|flight mode|hotspot", .mobile), ("do not disturb|dnd|focus(?: mode)?", .focus), ("brightness|dark mode|light mode|display", .display), ("low power mode|battery saver|battery", .battery), ("sounds?|ringtone|silent mode", .sounds)]
         for (names, page) in pages where plain.first("^(?:turn|switch|put|set|open|show|go to|connect|disconnect|enable|disable|increase|lower|raise|change)\\b.*\\b(?:\(names))\\b(?: (?:on|off|settings?|page|up|down|to .+))*$") != nil && plain.first(#"\b(timer|alarm|remind|message|text)\b"#) == nil { return .settings(page) }
         if plain.first(#"\bvolume\b"#) != nil, plain.first(#"^(turn|set|raise|lower|increase|decrease|make|volume|mute)\b"#) != nil { return .no("An iPhone lets no app change the volume. The buttons on its side do that") }
         if plain.first(#"^(read|check|show)(?: me)? (?:my |the )?(?:new |last |latest |unread )?(messages?|whatsapps?|whatsapp messages?|emails?|mails?|notifications?)$"#) != nil { return .no("An iPhone lets no app read your messages. Say \u{201C}open WhatsApp\u{201D} or \u{201C}open Mail\u{201D}, and I'll take you there") }
@@ -426,7 +427,8 @@ public enum Order: Equatable, Sendable {
         var text = said.trimmingCharacters(in: .whitespacesAndNewlines)
         while let found = text.first(#"^(hey|hi|hello|ok|okay|friday|please|now|can you|could you|would you|will you|i want you to|i need you to|just)\b[ ,.!]*"#), !found.range.isEmpty { text.removeSubrange(found.range) }
         // Not the words you want to send: "text Mum saying thank you". And not the day: "on Friday", but "turn the light on Friday" is the name.
-        let name = #"(?<!\b(?:(?<!light |torch |it )on|to|by|this|next|last|coming|until|till|for|every|before|after|from|and|or|of) )friday"#
+        let switches = text.first(#"^(?:turn|switch|put)\b"#) == nil ? "" : pages.map { "\\b(?:\($0.0)) |" }.joined()
+        let name = #"(?<!\b(?:(?<!\#(switches)light |torch |it )on|to|by|this|next|last|coming|until|till|for|every|before|after|from|and|or|of) )friday"#
         while let found = text.first(#"(?<!saying|says|that|:)[ ,]+(please|\#(name)|thanks|thank you)[.!?]*$"#) { text.removeSubrange(found.range) }
         return text
     }

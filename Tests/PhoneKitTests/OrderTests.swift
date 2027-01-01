@@ -331,3 +331,9 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
         #expect(Order.read(said, now: day(4, 1, month: 1, year: 2027), calendar: calendar) == .alarm(date), "\(said)")
     }
 }
+
+/// "Turn the wifi on Friday" is said to Friday. A reminder about the battery keeps its day.
+@Test func aSwitchIsTurnedOnByFriday() {
+    for (said, page) in [("turn the wifi on Friday", Order.SettingsPage.wifi), ("switch my Bluetooth on, Friday", .bluetooth), ("turn airplane mode on Friday", .mobile), ("put do not disturb on Friday", .focus)] { #expect(read(said) == .settings(page), "\(said)") }
+    #expect(read("remind me to change the battery on Friday") == .remind("Change the battery", day(1, 9, month: 1, year: 2027)))
+}
