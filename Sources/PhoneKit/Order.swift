@@ -205,7 +205,7 @@ public enum Order: Equatable, Sendable {
         if plain.first(#"^(pause|stop|skip|resume|next|previous)\b.*\b(music|song|track|video|podcast)$|^(next|skip|pause|resume)$"#) != nil { return .no("An iPhone lets no app control another one's music. Swipe down from the top right corner for its buttons") }
         if let order = readBasket(plain) { return order }
         // "Cancel my alarm", "stop the timer", "delete the reminder about the bank".
-        if let found = plain.first(#"^(?:cancel|delete|remove|stop|turn off|clear|end) (all )?(?:of )?(?:my |the |that |this |all )*(?:(.+?) )?(timer|alarm|reminder|appointment|event|meeting)(s)?(?: (?:for|about|to|with|called|at|named) (.+))?$"#), let word = found.parts[3]?.lowercased() {
+        if let found = plain.first(#"^(?:cancel|delete|remove|stop|turn off|clear|end|kill|get rid of)(?: |(?=(?:the|my|all) ))(all )?(?:of )?(?:my |the |that |this |all )*(?:(.+?) )?(timer|alarm|reminder|appointment|event|meeting)(s)?(?: (?:for|about|to|with|called|at|named) (.+))?$"#), let word = found.parts[3]?.lowercased() {
             let kind: Kind = switch word { case "timer": .timer; case "alarm": .alarm; case "reminder": .reminder; default: .event }
             let what = [found.parts[2], found.parts[5]].compactMap { $0?.tidy }.filter { !$0.isEmpty }.joined(separator: " ")
             let isAll = found.parts[1] != nil || found.parts[4] != nil && what.isEmpty
@@ -419,7 +419,9 @@ public enum Order: Equatable, Sendable {
 
     /// Something to do that nothing here can do. A small AI would explain how instead of saying so.
     public static func isBeyond(_ said: String) -> Bool {
-        opening(said).first(#"^(set|remind|schedule|turn (on|off|up|down)|switch (on|off)|delete|cancel|remove|send|open|launch|start|play|pause|book|order|buy|pay|post|book|mute|lock|move|rename) \S"#) != nil && said.last != "?"
+        // "The timer is off", says a small AI, and it still runs.
+        if opening(said).first(#"^(?:cancel|stop|kill|end|clear|snooze|silence|dismiss|get rid of)\b.*\b(?:timers?|alarms?|reminders?|events?|appointments?)\b"#) != nil, said.last != "?" { return true }
+        return opening(said).first(#"^(set|remind|schedule|turn (on|off|up|down)|switch (on|off)|delete|cancel|remove|send|open|launch|start|play|pause|book|order|buy|pay|post|book|mute|lock|move|rename) \S"#) != nil && said.last != "?"
     }
 
     /// Without "Hey Friday, can you please".

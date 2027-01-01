@@ -116,7 +116,7 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
 }
 
 @Test func whatItCantDoIsSaid() {
-    for said in ["turn off the lights", "delete all my photos", "book a table for two"] { #expect(read(said) == .ask(said) && Order.isBeyond(said), "\(said)") }
+    for said in ["turn off the lights", "delete all my photos", "book a table for two", "snooze the alarm", "silence my timer please"] { #expect(read(said) == .ask(said) && Order.isBeyond(said), "\(said)") }
     for said in ["why is the sky blue", "write a poem", "open question: what is time?", "translate good night"] { #expect(!Order.isBeyond(said), "\(said)") }
 }
 
@@ -339,4 +339,10 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     for (said, page) in [("turn the wifi on Friday", Order.SettingsPage.wifi), ("switch my Bluetooth on, Friday", .bluetooth), ("turn airplane mode on Friday", .mobile), ("put do not disturb on Friday", .focus)] { #expect(read(said) == .settings(page), "\(said)") }
     for said in ["put a reminder to change the battery on Friday", "put a meeting about the wifi on Friday"] { if case .settings = read(said) { Issue.record("\(said) opens the settings") } }
     #expect(read("remind me to change the battery on Friday") == .remind("Change the battery", day(1, 9, month: 1, year: 2027)))
+}
+
+/// A lost space, or another word for it. Both still ran, and the AI said they were off.
+@Test func aTimerIsCancelledInOtherWordsToo() {
+    for said in ["cancelthe timer", "kill the timer", "get rid of the timer"] { #expect(read(said) == read("cancel the timer"), "\(said)") }
+    #expect(read("cancel the timer") != .ask("cancel the timer"))
 }
