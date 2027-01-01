@@ -30,7 +30,7 @@ public struct AllowedApp: Sendable {
     /// An app nobody prepared. `nil` for the ones that Friday never touches, and for the ones it knows better.
     public static func other(_ app: InstalledApp) -> AllowedApp? {
         let known = [practice, calculator, notes, whatsapp].map(\.bundleID)
-        guard !InstalledApp.never.contains(app.bundleID), !known.contains(app.bundleID) else { return nil }
+        guard !InstalledApp.isNever(app.bundleID), !known.contains(app.bundleID) else { return nil }
         return AllowedApp(name: app.name, bundleID: app.bundleID, isPrepared: false)
     }
 

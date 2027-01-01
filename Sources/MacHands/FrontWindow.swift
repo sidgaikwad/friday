@@ -12,6 +12,8 @@ public struct FrontWindow: Sendable {
     /// Never looked at, whatever you say: these are full of passwords.
     static let secret: Set = [
         "com.apple.keychainaccess", "com.apple.Passwords", "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop", "com.dashlane.Dashlane", "com.lastpass.LastPass", "org.keepassxc.keepassxc", "me.proton.pass.electron",
+        "com.lastpass.lastpassmacdesktop", "com.dashlane.dashlanephonefinal", "in.sinew.Enpass-Desktop", "com.nordsec.nordpass", "com.keepersecurity.passwordmanager", "com.hicknhacksoftware.MacPass",
+        "com.markmcguill.strongbox", "com.markmcguill.strongbox.pro", "com.markmcguill.strongbox.mac", "com.markmcguill.strongbox.mac.pro",
     ]
 
     /// Friday's own windows don't count, so you can ask from there too.
