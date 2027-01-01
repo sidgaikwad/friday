@@ -452,7 +452,7 @@ public enum Order: Equatable, Sendable {
             if let when = When.read(text, now: now, calendar: calendar), when.hasTime { return .alarm(when.date) }
             return .missing("At what time?", whole: text + " at ")
         }
-        guard !clock.isSure, clock.hour < 12, text.first(#"\b(tonight|afternoon|evening|night)\b"#) == nil else { return When.read(text, now: now, calendar: calendar).map { .alarm($0.date) } }
+        guard clock.hour < 12, text.first(#"\b(tonight|afternoon|evening|night)\b"#) == nil else { return When.read(text, now: now, calendar: calendar).map { .alarm($0.date) } }
         // "On Monday at 7": the day is in what is left without the time.
         func at(_ day: Date) -> Date? { calendar.date(bySettingHour: clock.hour, minute: clock.minute, second: 0, of: day) }
         // "Morning" has a time of its own, and it may be over already.

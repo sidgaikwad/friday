@@ -324,3 +324,10 @@ func questionsStayQuestions(_ said: String) { #expect(read(said) == .ask(said)) 
     ]
     for (said, order) in tests { #expect(read(said) == order, "\(said)") }
 }
+
+/// "On Monday at 7 am", said on a Monday at 1, rang a week late.
+@Test func anAlarmWithAmKeepsItsDayToo() {
+    for (said, date) in [("wake me up on Monday at 7 am", day(4, 7, month: 1, year: 2027)), ("wake me up on Monday at 7 in the morning", day(4, 7, month: 1, year: 2027)), ("wake me up next Monday at 7 am", day(11, 7, month: 1, year: 2027)), ("wake me up at 7 am", day(4, 7, month: 1, year: 2027)), ("wake me up at 7 am tomorrow", day(5, 7, month: 1, year: 2027)), ("wake me up on Monday at 7 pm", day(11, 19, month: 1, year: 2027))] {
+        #expect(Order.read(said, now: day(4, 1, month: 1, year: 2027), calendar: calendar) == .alarm(date), "\(said)")
+    }
+}
