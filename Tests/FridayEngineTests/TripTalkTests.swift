@@ -28,8 +28,9 @@ private let flights = "site \"google.com/travel/flights?q=Mumbai+to+Paris\" \"Fl
 private func say(_ said: String, _ answers: [String], sees: String = "Nordwing at 13:15, for 41,200 rupees.", you: [String] = [], change: (inout Engine) -> Void = { _ in }) async -> (outcome: Engine.Outcome, brain: Guide, questions: [String], talk: [Planner.Exchange]) {
     let brain = Guide(answers, sees: sees), questions = Mutex<[String]>([]), left = Mutex(you)
     var engine = Engine { brain }
-    engine.store = Store(.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
-    defer { try? FileManager.default.removeItem(at: engine.store.folder) }
+    let own = Store(.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    defer { try? FileManager.default.removeItem(at: own.folder) }
+    engine.store = own
     (engine.pageLoads, engine.mouseStops, engine.watchesForEsc) = (.zero, false, false)
     engine.installed = { ["Calendar", "Notes", "WhatsApp"].map { InstalledApp(name: $0, url: URL(filePath: "/\($0).app"), bundleID: "test.\($0)") } }
     engine.openSite = { site, _, _ in "\(site.name) is open" }
@@ -99,4 +100,26 @@ private struct Shut: Error, CustomStringConvertible { let description = "The win
     // What may be done there still comes from your words, and not from the AI's.
     #expect(heard.withLock { $0 } == ["Calendar: Add an event: Nordwing, 3 January 2027 at 13:15 | put that in my calendar"])
     #expect(one.outcome == .done("Added it.", usedAI: true) && one.brain.prompts.count == 1 && one.brain.prompts[0].contains("write out in it what is meant"))
+}
+
+@Test func whatYouLikeIsKeptSaidAndUsedTheNextTime() async throws {
+    let store = Store(.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+    defer { try? FileManager.default.removeItem(at: store.folder) }
+    func go(_ said: String, _ answers: [String], you: [String] = [], memory: Engine.Memory = .on) async -> (outcome: Engine.Outcome, brain: Guide, questions: [String], talk: [Planner.Exchange]) {
+        await say(said, answers, you: you) { ($0.store, $0.memory) = (store, memory) }
+    }
+    for memory in [Engine.Memory.off, .closed("not you")] { #expect(await go("where can I stay? I don't like hostels", ["Near the river."], memory: memory).outcome == .answered("Near the river.", usedAI: true)) }
+    #expect(try store.facts().likes.isEmpty)
+    let first = await go("where can I stay? I don't like hostels", ["Near the river."])
+    #expect(first.outcome == .answered("Near the river. I'll remember that you don't like hostels.", usedAI: true))
+    #expect(first.talk == [.init(question: "where can I stay? I don't like hostels", answer: "Near the river.")] && !first.brain.prompts[0].contains("some other day"))
+    // Known already, so it isn't said again. And it goes along.
+    let second = await go("find me a place in Rome, I don't like hostels", ["Near the park."])
+    #expect(second.outcome == .answered("Near the park.", usedAI: true) && second.brain.prompts[0].contains("some other day:\n\"I don't like hostels\""))
+    // In an answer, and only what you don't like.
+    _ = await go("find me food", ["need \"What kind?\"", "A cafe."], you: ["I prefer early dinner, and I don't eat meat"])
+    #expect(try store.facts().likes.map(\.words) == ["I don't like hostels", "I don't eat meat"])
+    #expect(await go("what do you know about me?", [""]).outcome == .answered("You don't eat meat. You don't like hostels.", usedAI: false))
+    #expect(await go("forget that I don't like hostels", [""]).outcome == .answered("I forgot that you don't like hostels", usedAI: false))
+    #expect(await !go("find me a place in Rome", ["Here."]).brain.prompts[0].contains("hostels"))
 }

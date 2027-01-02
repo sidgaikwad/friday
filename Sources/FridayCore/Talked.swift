@@ -46,6 +46,18 @@ public struct Talked: Sendable {
     /// Nothing that holds these words goes along any more.
     public mutating func forget(_ words: String) { all.removeAll { mightBe($0.question, words) || mightBe($0.answer, words) } }
     public mutating func forget() { all = [] }
+
+    /// What you made Friday forget doesn't live on in the talk.
+    public mutating func forget(_ wish: Facts.Wish) {
+        switch wish {
+        case .forgetAll: forget()
+        case .unlike(let like): Words(like.about).list.filter { $0.count > 3 }.forEach { forget($0) }
+        case .forget(let name, let thing):
+            forget(name)
+            if let thing { forget(thing) }
+        default: break
+        }
+    }
 }
 
 // MARK: Speaking of it

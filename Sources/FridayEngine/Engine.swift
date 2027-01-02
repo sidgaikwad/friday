@@ -131,6 +131,8 @@ public struct Engine: Sendable {
     private var mayOpen: (@Sendable (String) -> Bool)?
     /// What you told Friday before, and named in this sentence.
     private var facts: [Fact] = []
+    /// What you like, as you said it some other day.
+    private var likes: [Like] = []
     /// A test puts its own clock here.
     var makeTask: @Sendable () -> OneTask = { OneTask() }
 
@@ -193,10 +195,11 @@ public struct Engine: Sendable {
         var once = self
         once.task = task
         once.facts = spoken(in: words)
+        once.likes = memory == .on ? (try? store.facts().likes) ?? [] : []
         let facts = used.facts + once.facts.filter { !used.facts.contains($0) }
         guard !facts.isEmpty else {
             let (outcome, app) = await once.carryOut(said, stop: stop, with: you)
-            return ended(task.told(outcome), app, task.brief.map { .brief($0) } ?? .all)
+            return keep(said, asked.withLock { $0 }, ended(task.told(outcome), app, task.brief.map { .brief($0) } ?? .all))
         }
         you.tell(.using(facts.map { "\($0.name) = \($0.thing)" }.joined(separator: ", ")))
         // What is learned would still hold it after you made Friday forget it.
@@ -204,6 +207,25 @@ public struct Engine: Sendable {
         let (outcome, app) = await once.carryOut(words, stop: stop, with: you)
         // The app may be the fact: "my usual browser" is Firefox.
         return ended(task.told(outcome), facts.contains { $0.isPart(of: app) } ? "" : app, task.brief.map { .brief($0) } ?? .without(facts))
+    }
+
+    /// "I don't like hostels" is kept from your own words, and you hear it at the end. So nothing is kept behind your back.
+    private func keep(_ said: String, _ asked: [Planner.Exchange], _ end: (outcome: Outcome, app: String, keeps: Keeps, talk: [Planner.Exchange])) -> (outcome: Outcome, app: String, keeps: Keeps, talk: [Planner.Exchange]) {
+        guard memory == .on, !isQuick(said) else { return end }
+        let (words, build): (String, (String) -> Outcome)
+        switch end.outcome {
+        case .answered(let said, let usedAI): (words, build) = (said, { .answered($0, usedAI: usedAI) })
+        case .done(let said, let usedAI): (words, build) = (said, { .done($0, usedAI: usedAI) })
+        case .cannot(let said): (words, build) = (said, { .cannot($0) })
+        // You stopped it, or it asked and heard nothing. It may have heard you wrong, and you wouldn't hear this.
+        case .stopped, .unanswered: return end
+        }
+        let new = (Like.read(in: said) + asked.flatMap { Like.read(in: $0.answer, isAnswer: true) }).filter { (try? store.keep($0)) == true }
+        guard !new.isEmpty else { return end }
+        // Your own sentence stands in History anyway. That it was kept doesn't.
+        let keeps: Keeps = if case .all = end.keeps { .brief(words) } else { end.keeps }
+        let start = words.last.map { ".!?…".contains($0) } == true ? words : words + "."
+        return (build("\(start) I'll remember that \(new.map(\.told).joined(separator: ", and that "))."), end.app, keeps, end.talk)
     }
 
     /// Your sentence with the real names in it. `words`: `nil` if you didn't say which of several you mean.
@@ -281,7 +303,7 @@ public struct Engine: Sendable {
                 }
                 func several(_ errand: Errand, _ words: String) async throws -> Outcome {
                     used.withLock { $0 = errand.apps.joined(separator: ", ") }
-                    return try await perform(errand, for: words, knownAs: words == said && !isAboutEarlier && !errand.takes(from: before.flatMap { [$0.question, $0.answer] }, beyond: words) ? said : nil, before: lists, usedAI: old == nil, among: installed, stop: stop, takeMouse: takeMouse, with: yours)
+                    return try await perform(errand, for: words, knownAs: words == said && !isAboutEarlier && !errand.takes(from: before.flatMap { [$0.question, $0.answer] } + likes.map(\.words), beyond: words) ? said : nil, before: lists, usedAI: old == nil, among: installed, stop: stop, takeMouse: takeMouse, with: yours)
                 }
                 if let old { return try await several(old, said) }
                 var wish = Planner.Wish(said, facts: facts), app = known
@@ -358,10 +380,17 @@ public struct Engine: Sendable {
                 guard all.isEmpty else { return .answered(all.map { "\(Fact.yours($0.name).capitalizedStart) is \($0.thing)." }.joined(separator: " "), usedAI: false) }
                 return .answered("You haven't told me that. Say: “remember that \(name) is called …”. To hear everything I know, ask “what do you know about me?”", usedAI: false)
             case .list:
-                let all = try store.facts().list
-                guard !all.isEmpty else { return .answered("You haven't told me anything to remember", usedAI: false) }
-                let more = all.count > 5 ? " And \(all.count - 5) more, in facts.json in my folder." : ""
-                return .answered(all.suffix(5).reversed().map { "\(Fact.yours($0.name).capitalizedStart) is \($0.thing)." }.joined(separator: " ") + more, usedAI: false)
+                let all = try store.facts(), told = all.list.suffix(5).reversed().map(\.told) + all.likes.suffix(5).reversed().map(\.told.capitalizedStart), count = all.told.count
+                guard count > 0 else { return .answered("You haven't told me anything to remember", usedAI: false) }
+                let more = count > told.count ? " And \(count - told.count) more, under Privacy in my window." : ""
+                return .answered(told.map { $0 + "." }.joined(separator: " ") + more, usedAI: false)
+            case .like(let like):
+                guard memory == .on else { return .cannot("I kept nothing, because remembering is off. You can turn it on in Privacy") }
+                _ = try store.keep(like)
+                return .answered("I'll remember that \(like.told)", usedAI: false)
+            case .unlike(let like):
+                guard let old = try store.forget(like) else { return .answered("I didn't know that \(like.told), so there is nothing to forget", usedAI: false) }
+                return .answered("I forgot that \(old.told)", usedAI: false)
             case .forget(let name, let thing):
                 let all = try store.facts().named(name).filter { thing == nil || sameName($0.thing, thing!) }
                 guard !all.isEmpty else { return .answered("I know nothing about \(Fact.yours(name))\(thing.map { " being \($0)" } ?? ""), so there is nothing to forget", usedAI: false) }
@@ -411,7 +440,7 @@ public struct Engine: Sendable {
         let router = Router(brain: try await limited())
         var exchanges: [Planner.Exchange] = [], offered: String?
         while true {
-            let sent = router.request(said, exchanges: exchanges, facts: facts, before: before, isAboutEarlier: isAboutEarlier, offered: offered)
+            let sent = router.request(said, exchanges: exchanges, facts: facts, likes: likes, before: before, isAboutEarlier: isAboutEarlier, offered: offered)
             try store.save(Data(sent.description.utf8), store.lastSent)
             you.tell(.thinking)
             you.tell(.way(.once))
@@ -587,7 +616,7 @@ public struct Engine: Sendable {
             if stop.why != nil { throw CancellationError() }
             if case .failed = why { you.tell(.planning("Finding another way")) } else { you.tell(.planning("Working out what comes next")) }
             let brain = try await limited(), all = Planner.Wish(wish?.said ?? said, (wish?.answers ?? []) + answers.withLock { $0 }, facts: facts)
-            let request = NextLines(brain: brain).request(course, why, for: all, told: told, before: self.before)
+            let request = NextLines(brain: brain).request(course, why, for: all, told: told, likes: likes, before: self.before)
             try store.save(Data(request.description.utf8), store.lastSent)
             defer { keepWhatWasSent() }
             let answer = try await brain.answer(system: request.system, prompt: request.prompt)
@@ -878,6 +907,5 @@ extension Step {
 }
 
 extension String {
-    fileprivate var capitalizedStart: String { prefix(1).uppercased() + dropFirst() }
     fileprivate var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

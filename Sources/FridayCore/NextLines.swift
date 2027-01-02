@@ -7,8 +7,8 @@ public struct NextLines: Sendable {
 
     /// Your words, each line with what came of it, and why it can't just go on. `told`: what the AI may know of a line besides,
     /// such as its own steps in an app. Why a step failed can hold words from the screen, so that isn't told as it is.
-    public func request(_ course: Course, _ why: Course.Why, for wish: Planner.Wish, told: [Int: String] = [:], before: [Planner.Exchange] = [], now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
-        var prompt = Router.opening(before, now: now, zone: zone) + wish.told + "\nThe list so far:\n"
+    public func request(_ course: Course, _ why: Course.Why, for wish: Planner.Wish, told: [Int: String] = [:], likes: [Like] = [], before: [Planner.Exchange] = [], now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
+        var prompt = Router.opening(before, likes: likes, now: now, zone: zone) + wish.told + "\nThe list so far:\n"
         for (job, line) in zip(course.jobs, course.lines) {
             let what = switch line.state {
             case .done: "done"

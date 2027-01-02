@@ -61,21 +61,25 @@ public struct Router: Sendable {
     /// Your words, the date, and what you and Friday said in the last minutes. Not your list of apps, and nothing from the screen.
     /// `isAboutEarlier`: you said "that" or "the first one".
     /// `offered`: what the AI offered to do, instead of doing it.
-    public func request(_ said: String, exchanges: [Planner.Exchange] = [], facts: [Fact] = [], before: [Planner.Exchange] = [], isAboutEarlier: Bool = false, offered: String? = nil, now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
-        var prompt = Self.opening(before, now: now, zone: zone) + Planner.Wish(said, exchanges, facts: facts).told
+    public func request(_ said: String, exchanges: [Planner.Exchange] = [], facts: [Fact] = [], likes: [Like] = [], before: [Planner.Exchange] = [], isAboutEarlier: Bool = false, offered: String? = nil, now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
+        var prompt = Self.opening(before, likes: likes, now: now, zone: zone) + Planner.Wish(said, exchanges, facts: facts).told
         if isAboutEarlier { prompt += "This speaks of something from earlier in this talk. An app doesn't hear that. So for an app, reply with the full line, app \"NAME\" \"ONE THING TO DO THERE\", and write out in it what is meant: names, places, dates, times and prices.\n" }
         if exchanges.count >= Self.mostQuestions { prompt += "You asked enough. Don't ask for anything else, and do what can be done with this.\n" }
         if let offered { prompt += "You answered: \(quoted(offered))\nDon't offer it. The user wants to know it, so reply with the site and look lines, or the list, that find it out.\n" }
         return Planner.Sent(system: Self.instructions, prompt: prompt)
     }
 
-    /// The date, and what you two said in the last minutes.
-    static func opening(_ before: [Planner.Exchange], now: Date, zone: TimeZone) -> String {
+    /// The date, what you like, and what you two said in this talk.
+    static func opening(_ before: [Planner.Exchange], likes: [Like] = [], now: Date, zone: TimeZone) -> String {
         let clock = DateFormatter()
         clock.locale = Locale(identifier: "en_US_POSIX")
         clock.timeZone = zone
         clock.dateFormat = "EEEE d MMMM yyyy, HH:mm"
         var prompt = "It is \(clock.string(from: now)).\n"
+        if !likes.isEmpty {
+            prompt += "\nWhat the user told Friday about themselves, some other day:\n" + likes.map { "\(quoted($0.words))\n" }.joined()
+            prompt += "Go by it in what you look for and suggest, unless they say otherwise now. Where it has nothing to do with it, don't bring it up.\n"
+        }
         if !before.isEmpty {
             prompt += "\nEarlier in this talk:\n" + WhatWasRead.note(for: before.map(\.answer).joined())
             for one in before { prompt += "The user said: \(quoted(one.question))\nYou answered: \(quoted(one.answer))\n" }
