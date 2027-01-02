@@ -127,7 +127,7 @@ More of them, for the Mac and the iPhone: [What you can say](say.md).
 | Esc twice | Stops it, always |
 | A click in another app | Ends listening and speaking. A task goes on |
 
-With "Hey Friday" on, you can go on for 10 seconds after a spoken answer without saying its name. If you are still talking when they are over, it hears you out. It works after something you said, not after something you typed, and not with **Speak answers** on **Never**.
+With "Hey Friday" on, you can go on for 10 seconds after a spoken answer without saying its name. If you are still talking when they are over, it hears you out. After that, call it again: it knows what you two said until it was quiet for 20 minutes. It works after something you said, not after something you typed, and not with **Speak answers** on **Never**.
 
 **When something is missing, it asks you.** "Plan a trip to France" gets "Where are you flying from?", out loud. The pill shows the question, and "I'm listening" when it is your turn. Just say the answer: there is nothing to press, and Friday's window stays closed. If it hears nothing it asks once more, and then leaves it. "Never mind" ends it. Later you can still say "Hey Friday, from Mumbai".
 
@@ -204,9 +204,21 @@ The AI writes the plan each time. Friday doesn't repeat these without it yet.
 | "what should I fill here?" | With a form in front of you. It looks at that window once, and answers. It needs **Screen Recording** | Only in parts: each worked, but not from start to end |
 | "what does this error mean?" | The same, for whatever is on your screen | Only in parts: each worked, but not from start to end |
 
+## A talk that goes on
+
+Friday knows what you two said until it was quiet for 20 minutes, at most 20 sentences. So you can call it again and go on. Each line below was tried with the real AI, on made-up pages and in pretend apps, not in real ones.
+
+| Say or type | What happens |
+|---|---|
+| "I want to go to Paris, search me some flights" | It asks where from and on which days, before it looks |
+| "from third January to seventh January, from Mumbai to France" | It knows you mean Paris. It asks if it may look, and tells you the best two or three |
+| "what are the nice places around there?" | It looks for Paris |
+| "where can I stay? I don't like hostels" | Hotels for the same days, and no hostel. It says that it will remember this |
+| "put the cheapest flight in my calendar", "remind me to check in for it the day before", "note both hotels" | The AI writes out what you mean, and the app gets that |
+
 ## What it remembers about you
 
-Kept on your Mac, and never with AI. It works when you type it or say it with the key held, not in live talk.
+Kept on your Mac, and found without AI. It works when you type it or say it, not in live talk. **Privacy** shows all of it, each with its own **Forget**.
 
 | Say or type | What happens | Tried? |
 |---|---|---|
@@ -214,6 +226,8 @@ Kept on your Mac, and never with AI. It works when you type it or say it with th
 | "what do you know about my sister?" | It tells you. "What do you know about me?" tells everything, the newest five aloud | Only in tests |
 | "remember my sister" | Something is missing, so it keeps nothing and tells you which words to say | Only in tests |
 | "forget my sister" | It is gone | Only in tests |
+| "I don't like hostels", "I'm vegetarian", "I always fly from Mumbai" | Said along the way, it is kept, and Friday tells you so. The next time your AI gets it with your question | In tests, and with the real AI on made-up pages |
+| "forget that I don't like hostels" | It is gone | Only in tests |
 
 "Remember to call Mum" is a reminder, as before.
 
@@ -920,16 +934,16 @@ Friday has no server and no account, and it reports nothing to us. Things go out
 
 | When | Who gets it | What |
 |---|---|---|
-| A new task or a question | your brain (Anthropic, OpenAI, Google or OpenRouter) | Your words, the date, names of the app's own buttons and boxes, and what you two said in the last 10 minutes. If you told Friday that your sister is called Maya, "message my sister" goes out as "message Maya" |
+| A new task or a question | your brain (Anthropic, OpenAI, Google or OpenRouter) | Your words, the date, names of the app's own buttons and boxes, and what you two said in this talk: at most 20 sentences, until it was quiet for 20 minutes. What you like and don't, such as "I don't like hostels", goes along when your brain works out what you want, not when it works inside an app. If you told Friday that your sister is called Maya, "message my sister" goes out as "message Maya" |
 | A repeat of a saved task | nobody | |
 | It is stuck on a button with no name, and Screen Recording is on | your brain | One picture of that window, with private things covered |
 | **You ask about your screen:** "what should I fill here?" | your brain | One picture of the window in front, **with everything you can see in it,** and the name of the app. Only password boxes and card numbers are covered |
-| You ask for something that is written on a website: "what's the cheapest train to Jaipur?" | that website, in your browser. Then your brain, **after your yes** | The address. Then one picture of that window, as above, for each page that is read. Your brain writes the address before any page is read, from your words and what you two said in the last 10 minutes |
+| You ask for something that is written on a website: "what's the cheapest train to Jaipur?" | that website, in your browser. Then your brain, **after your yes** | The address. Then one picture of that window, as above, for each page that is read. Your brain writes the address before any page is read, from your words, what you two said in this talk, and what you like and don't |
 | A task needs to know what stands in a box, such as "change the handle in my banner" | your brain, and the live company if you picked one, **after your yes** | The words in that one box. Never of a box for a password or a key, or one with a card number in it |
 | A step of a bigger task didn't work, or the next one depends on what was found | your brain | Your words again, the steps so far, and what was found or read for this task, whole |
 | Your words name something you told Friday to remember: "put my Twitch handle there" | your brain | That one thing, and no other |
 | Live line on, in an unknown app | OpenAI or Google | The same words and names as above. No picture |
-| **Live talk** on | OpenAI or Google | **Your voice,** what was said in the last 10 minutes, and how each task ended, with the names in it |
+| **Live talk** on | OpenAI or Google | **Your voice,** what was said in this talk (until it was quiet for 20 minutes), and how each task ended, with the names in it |
 | A voice from ElevenLabs or Hugging Face | ElevenLabs, or Hugging Face and fal.ai | What Friday says. Not your voice |
 | "Tell Claude Code to..." | Claude Code in the Claude app, so Anthropic | Your message, which may stay there as a session |
 | "Open YouTube", "search for..." | that website, in your browser | As if you had typed it |
@@ -988,6 +1002,7 @@ In `~/Library/Application Support/Friday`:
 | Saved tasks | The steps, with blanks. In Notes and Calculator no name and no message is kept. In any other app, and for a request with several apps, your sentence can stay as you said it, **with names and messages in it** | **Learned** to delete, **Privacy** to turn off |
 | History | What you asked and how it went, **with the names in it** | **Privacy** |
 | What you told it to remember | Only what you said yourself, such as "remember that my sister is called Maya", at most 100 of them, in `facts.json`. Friday tells you again when you ask "what do you know about me?", or "what do you know about my sister?". In "message my sister I'm late" it puts "Maya" where you said "my sister", shows you "my sister = Maya", and your brain gets that sentence: **the one that is used, never the others and never the list.** If two fit, or a message would go out, you are asked first. What you say to have something remembered, told or forgotten goes to no AI and not into the history. Passwords, codes, card numbers and keys are refused, and so is what looks like one | **Privacy** to turn off; then none is used either. "Forget my sister" deletes one. "Forget everything" deletes all of them, after you press Delete |
+| What you like and don't | "I don't like hostels", "I'm vegetarian" or "I always fly from Mumbai", said along the way, in your own words, the newest 30, in `facts.json` too. Friday says so when it keeps one: "I'll remember that you don't like hostels". Not from a message or a note you dictate, not for a name alone, because that may be a person, and not in live talk, from your iPhone or for a voice that isn't yours. Unlike names, **your brain gets all of them** each time it works out what you want, so that it can go by them | **Privacy** shows each with its own **Forget**, and has the switch. Or say "forget that I don't like hostels". It leaves the talk then, too |
 | The last request | What was last sent to your brain, **word for word**. The next one takes its place. Deleting the history leaves it | Delete `last-sent-to-ai.txt` |
 | What it cost | How much each brain was used, and when. None of your words | Delete `spending.json` and `plan-use.json` |
 | Voice models | What hears and speaks. The two usual ones, Parakeet Redux and Kokoro, are in `~/Library/Application Support/FluidAudio` and `~/.cache/fluidaudio` instead, where other programs can share them | **Voice** |
@@ -1130,6 +1145,8 @@ Every number we have, and what it doesn't prove. All of it is from one Mac, in D
 | Plain questions | 15 of 15 handled well |
 
 **How long one question to the AI takes,** on 2 January 2027, with a Claude subscription: in the middle 5 seconds in 30 tries before, and 2.3 seconds in 24 tries now, because Claude Code no longer does its updates and reports before each answer. Five of the 24 still took 5 to 8 seconds. Sending 20 earlier sentences along, and not none, cost about 0.1 seconds.
+
+**A whole trip as a talk,** on 2 January 2027, with the real AI, made-up pages and eight sentences, one after the other: flights, dates, places, a hotel, calendar, reminder, note, message. It went right in the last of two whole runs. The first found two mistakes, fixed since: "remind me to check in for it" didn't know what "it" was, and half an answer counted as none. Another day, with nothing of the talk left, it looked for hotels in Rome and left the hostel out by itself. Seven such sentences then went through the real checks in pretend apps: five ended right, one of them only after a fix. With "tell Nora which flight I took" it asked which one, because nobody had said. And one flight got into the calendar with a made-up end, because its arrival was never mentioned; Friday said so. With a real microphone and real pages it isn't tried yet.
 
 ## Memory
 

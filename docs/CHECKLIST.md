@@ -223,6 +223,7 @@ Asked for on 30 December 2026, after real use: "What should I fill here?" in a b
 - [ ] **13.3 Your files.** Add a CV or another document. It is read on this Mac. *Done when: she answers "what was my last job?" from it.*
 - [ ] **13.4 Fill in a form.** Plain boxes such as name and email are filled by plain code, with no AI. Open questions are written from your CV, and shown to you before they are typed. She never invents a fact about you, leaves open what she doesn't know, and never presses Submit: you read it and press it. *Done when: 10 forms on practice pages are right, with no invented fact. Then one real one, by you.*
 - [ ] **13.5 One wish, several apps.** "Plan my trip to Paris from 3 to 7 March and tell Maya" becomes one list: look up, ask you, calendar, reminders, message. The pill and the card show a star for each step, and first what needs you. A message counts as done only when it is sent. *Built for the Mac and the iPhone. With the real AI: 12 of 12 lists right on the Mac, 5 of 5 on the iPhone, and 2 of 2 done whole in made-up apps. In the simulator from the wish to the end, with made-up apps. Not tried in real apps yet.*
+- [ ] **13.6 A talk that goes on.** It asks for what is missing before it looks, knows the talk until it was quiet for 20 minutes, knows what "that" is, and keeps what you like, which you can see and delete. Built, and tried with the real AI on made-up pages. *Done when: one trip, from the first wish to the reminder, worked with a real voice and real pages.*
 
 ## Before showing it to people
 

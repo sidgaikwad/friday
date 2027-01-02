@@ -33,9 +33,21 @@ The AI writes the plan each time. Friday doesn't repeat these without it yet.
 | "what should I fill here?" | With a form in front of you. It looks at that window once, and answers. It needs **Screen Recording** | Only in parts: each worked, but not from start to end |
 | "what does this error mean?" | The same, for whatever is on your screen | Only in parts: each worked, but not from start to end |
 
+## A talk that goes on
+
+Friday knows what you two said until it was quiet for 20 minutes, at most 20 sentences. So you can call it again and go on. Each line below was tried with the real AI, on made-up pages and in pretend apps, not in real ones.
+
+| Say or type | What happens |
+|---|---|
+| "I want to go to Paris, search me some flights" | It asks where from and on which days, before it looks |
+| "from third January to seventh January, from Mumbai to France" | It knows you mean Paris. It asks if it may look, and tells you the best two or three |
+| "what are the nice places around there?" | It looks for Paris |
+| "where can I stay? I don't like hostels" | Hotels for the same days, and no hostel. It says that it will remember this |
+| "put the cheapest flight in my calendar", "remind me to check in for it the day before", "note both hotels" | The AI writes out what you mean, and the app gets that |
+
 ## What it remembers about you
 
-Kept on your Mac, and never with AI. It works when you type it or say it with the key held, not in live talk.
+Kept on your Mac, and found without AI. It works when you type it or say it, not in live talk. **Privacy** shows all of it, each with its own **Forget**.
 
 | Say or type | What happens | Tried? |
 |---|---|---|
@@ -43,6 +55,8 @@ Kept on your Mac, and never with AI. It works when you type it or say it with th
 | "what do you know about my sister?" | It tells you. "What do you know about me?" tells everything, the newest five aloud | Only in tests |
 | "remember my sister" | Something is missing, so it keeps nothing and tells you which words to say | Only in tests |
 | "forget my sister" | It is gone | Only in tests |
+| "I don't like hostels", "I'm vegetarian", "I always fly from Mumbai" | Said along the way, it is kept, and Friday tells you so. The next time your AI gets it with your question | In tests, and with the real AI on made-up pages |
+| "forget that I don't like hostels" | It is gone | Only in tests |
 
 "Remember to call Mum" is a reminder, as before.
 
