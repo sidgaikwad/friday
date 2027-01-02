@@ -75,7 +75,7 @@ public struct Router: Sendable {
         clock.dateFormat = "EEEE d MMMM yyyy, HH:mm"
         var prompt = "It is \(clock.string(from: now)).\n"
         if !before.isEmpty {
-            prompt += "\nEarlier in this talk:\n"
+            prompt += "\nEarlier in this talk:\n" + WhatWasRead.note(for: before.map(\.answer).joined())
             for one in before { prompt += "The user said: \(quoted(one.question))\nYou answered: \(quoted(one.answer))\n" }
             prompt += "\n"
         }

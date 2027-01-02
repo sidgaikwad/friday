@@ -216,6 +216,9 @@ public struct Course: Sendable {
 
     // MARK: The end
 
+    /// Everything that was found out on the way, without the lines that only did something.
+    public var found: String { zip(jobs, lines).filter { $0.0.finds }.compactMap { known[$0.1.id] }.filter(\.isRead).map(\.words).joined(separator: " ") }
+
     /// What is said at the end. `went`: nothing is wrong. `found`: what you wanted to know is in it. `isTold`: the AI wrote it, and what was read may be in it.
     public func ending(for said: String) -> (words: String, went: Bool, found: Bool, isTold: Bool) {
         let last = lines.lastIndex { $0.state == .failed }, isSettled = last.map { place in lines[(place + 1)...].contains { $0.state == .done } } ?? true

@@ -11,6 +11,8 @@ final class OneTask: Sendable {
         var calls = 0
         var brief: String?
         var stood: String?
+        var found = ""
+        var wants: String?
         var sent: [String: Int] = [:]
         var mayLook: Bool?
         var windows: Set<String> = []
@@ -63,6 +65,32 @@ final class OneTask: Sendable {
     var stood: String? {
         get { state.withLock { $0.stood } }
         set { state.withLock { $0.stood = newValue } }
+    }
+
+    /// What was read for you. The next sentence may be about it, also if something after it didn't work.
+    var found: String {
+        get { state.withLock { $0.found } }
+        set { state.withLock { $0.found = newValue } }
+    }
+    /// What the AI still wanted to know when it ended.
+    var wants: String? {
+        get { state.withLock { $0.wants } }
+        set { state.withLock { $0.wants = newValue } }
+    }
+
+    /// What the talk holds of it. Why something didn't work can have words from the screen in it, so the AI isn't told that.
+    func talk(_ outcome: Engine.Outcome, in app: String, _ keeps: Engine.Keeps) -> String? {
+        let holdsFacts = if case .without = keeps { true } else { keeps == .nothing }
+        let more = holdsFacts || found.isEmpty ? "" : ". What was found: \(WhatWasRead.marked(found))"
+        switch outcome {
+        case .answered(let words, _): return keeps.words(words, went: true)
+        case .done(let words, _): return keeps.words(words, went: true).map { "Done\(app.isEmpty ? "" : " in \(app)"): \($0)\(more)" }
+        case .unanswered(let question): return keeps.words(question, went: false)
+        case .cannot, .stopped:
+            if let wants { return keeps.words("I still don't know enough. \(wants)", went: false) }
+            if case .stopped = outcome { return "That was stopped before it was done\(more)" }
+            return "That didn't work\(more)"
+        }
     }
 
     func told(_ outcome: Engine.Outcome) -> Engine.Outcome {
