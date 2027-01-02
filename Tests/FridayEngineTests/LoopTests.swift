@@ -193,3 +193,19 @@ private let wish = "Find out what the lamp costs on lampland.example and make a 
     #expect(other.outcome == .cannot("I can't") || other.outcome == .stopped("I can't"))
     #expect(mac.notes.look().items.contains { $0.value == "Trip" })
 }
+
+/// An AI that gave no answer once is no reason for another app.
+@Test func aLineWithoutAnAnswerMayBeTriedAgain() async {
+    let tries = Mutex(0)
+    let brain = Planning(["app \"Evernote\" \"Make a note: x\"\napp \"Calendar\" \"Add an event: y\"", "app \"Notes\" \"Make a note: x\"\napp \"Calendar\" \"Add an event: y\"", "app \"Notes\" \"Make a note: x\"\napp \"Calendar\" \"Add an event: y\""])
+    let one = await tell("Note x in Evernote and put y into my calendar", brain, change: { engine in
+        let inside = engine.oneApp!
+        engine.oneApp = { words, app, yours, you in
+            let outcome = try await inside(words, app, yours, you)
+            if app.name == "Notes", tries.withLock({ $0 += 1; return $0 }) == 1 { throw CantSee() }
+            return outcome
+        }
+    })
+    #expect(one.jobs == ["Notes: Make a note: x", "Notes: Make a note: x", "Calendar: Add an event: y"])
+    #expect(await brain.plans.last?.contains("The same line may work the second time") == true)
+}

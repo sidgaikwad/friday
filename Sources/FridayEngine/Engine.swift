@@ -523,7 +523,12 @@ public struct Engine: Sendable {
                     let words = yours.withLock { $0 }
                     outcome = if let oneApp { try await oneApp(job.words, app, words, asking) } else { try await inner.run(.init(turn.marked, facts: facts), in: app, allowedBy: words, stop: stop, with: asking) }
                 }
-            } catch let why as PlanRefused { return failed("The AI's plan isn't one I can follow. \(why)") }
+            } catch let why as PlanRefused { return failed("The AI's plan isn't one I can follow. \(why)") } catch where !(error is CancellationError) {
+                // Before its first step. What the error says may hold words from the screen, so the AI gets only this.
+                trace.why("the app or the AI gave no answer, and nothing was done there. The same line may work the second time")
+                told[turn.number] = trace.told(didWork: false)
+                throw error
+            }
             // Esc and the mouse end everything, not only this one.
             if stop.why != nil { throw CancellationError() }
             switch outcome {
