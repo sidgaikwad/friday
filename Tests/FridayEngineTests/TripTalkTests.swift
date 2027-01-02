@@ -85,3 +85,18 @@ private struct Shut: Error, CustomStringConvertible { let description = "The win
         #expect(one.talk.count == 1 && one.talk[0].answer.hasPrefix(start) && one.talk[0].answer.contains("What was found: ⟦Nordwing at 13:15") && !one.talk[0].answer.contains("Private"), "\(one.talk)")
     }
 }
+
+@Test func thatIsWrittenOutBeforeTheAppHearsIt() async {
+    let before = [Planner.Exchange(question: "which flight is the cheapest", answer: "Nordwing on 3 January at 13:15.")], line = "app \"Calendar\" \"Add an event: Nordwing, 3 January 2027 at 13:15\""
+    let heard = Mutex<[String]>([])
+    func go(_ said: String, _ before: [Planner.Exchange]) async -> (outcome: Engine.Outcome, brain: Guide, questions: [String], talk: [Planner.Exchange]) {
+        await say(said, [line]) {
+            $0.before = before
+            $0.oneApp = { words, app, yours, _ in heard.withLock { $0.append("\(app.name): \(words) | \(yours)") }; return .done("Added it.", usedAI: true) }
+        }
+    }
+    let one = await go("put that in my calendar", before)
+    // What may be done there still comes from your words, and not from the AI's.
+    #expect(heard.withLock { $0 } == ["Calendar: Add an event: Nordwing, 3 January 2027 at 13:15 | put that in my calendar"])
+    #expect(one.outcome == .done("Added it.", usedAI: true) && one.brain.prompts.count == 1 && one.brain.prompts[0].contains("write out in it what is meant"))
+}

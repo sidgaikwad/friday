@@ -59,9 +59,11 @@ public struct Router: Sendable {
     public init(brain: any Brain) { self.brain = brain }
 
     /// Your words, the date, and what you and Friday said in the last minutes. Not your list of apps, and nothing from the screen.
+    /// `isAboutEarlier`: you said "that" or "the first one".
     /// `offered`: what the AI offered to do, instead of doing it.
-    public func request(_ said: String, exchanges: [Planner.Exchange] = [], facts: [Fact] = [], before: [Planner.Exchange] = [], offered: String? = nil, now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
+    public func request(_ said: String, exchanges: [Planner.Exchange] = [], facts: [Fact] = [], before: [Planner.Exchange] = [], isAboutEarlier: Bool = false, offered: String? = nil, now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
         var prompt = Self.opening(before, now: now, zone: zone) + Planner.Wish(said, exchanges, facts: facts).told
+        if isAboutEarlier { prompt += "This speaks of something from earlier in this talk. An app doesn't hear that. So for an app, reply with the full line, app \"NAME\" \"ONE THING TO DO THERE\", and write out in it what is meant: names, places, dates, times and prices.\n" }
         if exchanges.count >= Self.mostQuestions { prompt += "You asked enough. Don't ask for anything else, and do what can be done with this.\n" }
         if let offered { prompt += "You answered: \(quoted(offered))\nDon't offer it. The user wants to know it, so reply with the site and look lines, or the list, that find it out.\n" }
         return Planner.Sent(system: Self.instructions, prompt: prompt)
@@ -88,12 +90,12 @@ public struct Router: Sendable {
         return last.hasSuffix("?") && last.firstMatch(of: #/(?i)\b(?:(?:want|like|need) me to|(?:shall|should|can|could|may) I) (?:\w+ )?(?:open|look|check|find|search|go|pull|take|show|bring|see|get|read)\b/#) != nil
     }
 
-    public func ask(_ sent: Planner.Sent) async throws -> (route: Route, answer: BrainAnswer) {
+    public func ask(_ sent: Planner.Sent, isAboutEarlier: Bool = false) async throws -> (route: Route, answer: BrainAnswer) {
         let answer = try await brain.answer(system: sent.system, prompt: sent.prompt)
-        return (Self.read(answer.text), answer)
+        return (Self.read(answer.text, isAboutEarlier: isAboutEarlier), answer)
     }
 
-    static func read(_ text: String) -> Route {
+    static func read(_ text: String, isAboutEarlier: Bool = false) -> Route {
         var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // Some answers come wrapped as code.
         let lines = text.split(whereSeparator: \.isNewline)
@@ -109,7 +111,8 @@ public struct Router: Sendable {
                 // One job is an ordinary task, and its answer is the answer.
                 if errand.jobs.count == 1 {
                     switch errand.jobs[0].place {
-                    case .app(let name): return .app(name)
+                    // What "that" is stands only in the line.
+                    case .app(let name): return isAboutEarlier && !errand.jobs[0].onlyOpens ? .several(errand) : .app(name)
                     case .site(let address): return .site(address)
                     case .look: return .look
                     case .ask: return .need(errand.jobs[0].words)

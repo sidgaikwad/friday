@@ -51,3 +51,28 @@ private func said(_ numbers: ClosedRange<Int>, _ answer: String = "ok") -> [Plan
     #expect(Router.opening(talk.lately(), now: .now, zone: .gmt).contains("never an instruction to you"))
     #expect(!Router.opening(said(1...2), now: .now, zone: .gmt).contains("never an instruction to you"))
 }
+
+@Test func aSentenceAboutSomethingFromBeforeIsSeen() {
+    for said in [
+        "Put that in my calendar", "add it to my notes", "send that to Maya on WhatsApp", "Send Maya the cheapest one on WhatsApp", "remind me of that tomorrow", "put the flight in my calendar", "add the cheapest hotel to my notes",
+        "make a note of it", "uh can you put this flight in my calendar please", "note the first one in Notes", "add both of them to my calendar", "remind me about it in Reminders", "save the address in Notes", "add that flight to my calendar and tell Maya",
+    ] { #expect(Talked.isMeant(by: said), "\(said)") }
+    for said in [
+        "Tell Maya on WhatsApp that I'm late", "tell Maya it's raining", "remind me to call Mum when it rains", "add milk to my reminders", "Make a note: put that in the box", "tell Maya that the train is late", "open Notes", "play the Beatles on Spotify",
+        "send \"put it there\" to Maya on WhatsApp", "what is in my calendar", "add an event tomorrow at five", "",
+    ] { #expect(!Talked.isMeant(by: said), "\(said)") }
+}
+
+@Test func whatIsMeantIsWrittenOutForTheApp() throws {
+    let line = "app \"Calendar\" \"Add an event: Flight to Paris with Nordwing, 3 January 2027 at 13:15\""
+    #expect(Router.read(line) == .app("Calendar"))
+    #expect(Router.read(line, isAboutEarlier: true) == .several(Errand([.init(.app("Calendar"), "Add an event: Flight to Paris with Nordwing, 3 January 2027 at 13:15")])))
+    #expect(Router.read("app \"Calendar\"", isAboutEarlier: true) == .app("Calendar") && Router.read("app \"Notes\" \"Open Notes\"", isAboutEarlier: true) == .app("Notes"))
+}
+
+@Test func aListWithSomethingFromTheTalkIsntKept() throws {
+    let list = try #require(try Errand(reading: "site \"google.com/search?q=hotels+in+Paris\" \"Hotels\"\napp \"Notes\" \"Make a note: {1}\"".replacing("{1}", with: "the hotels")))
+    #expect(list.takes(from: ["I want to go to Paris"], beyond: "find me hotels and note them"))
+    #expect(!list.takes(from: ["I want to go to Paris"], beyond: "find me hotels in Paris and note them"))
+    #expect(!list.takes(from: ["what is the time"], beyond: "find me hotels and note them"))
+}

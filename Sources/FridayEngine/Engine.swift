@@ -238,8 +238,10 @@ public struct Engine: Sendable {
         let looks = quick == nil && Glance.asked(said)
         // If it may need several apps, the AI says which. A list that worked before is known already.
         let lists = quick == nil && !looks ? try? store.errands() : nil
-        let old = lists?.find(said)
-        let isSeveral = old != nil || quick == nil && !looks && Errand.maybe(said) { Self.app(for: $0, among: installed)?.name }
+        // "Put that in my calendar": only the talk says what that is, and no app hears the talk.
+        let isAboutEarlier = quick == nil && !looks && !before.isEmpty && Talked.isMeant(by: said)
+        let old = isAboutEarlier ? nil : lists?.find(said)
+        let isSeveral = old != nil || isAboutEarlier || quick == nil && !looks && Errand.maybe(said) { Self.app(for: $0, among: installed)?.name }
         let known = quick == nil && !looks && !isSeveral ? Self.app(for: said, among: installed) : nil
         if quick == nil, !isSeveral, known == nil, !looks, let reply = SmallTalk.reply(to: said) { return (.answered(reply, usedAI: false), "") }
 
@@ -279,12 +281,12 @@ public struct Engine: Sendable {
                 }
                 func several(_ errand: Errand, _ words: String) async throws -> Outcome {
                     used.withLock { $0 = errand.apps.joined(separator: ", ") }
-                    return try await perform(errand, for: words, knownAs: words == said ? said : nil, before: lists, usedAI: old == nil, among: installed, stop: stop, takeMouse: takeMouse, with: yours)
+                    return try await perform(errand, for: words, knownAs: words == said && !isAboutEarlier && !errand.takes(from: before.flatMap { [$0.question, $0.answer] }, beyond: words) ? said : nil, before: lists, usedAI: old == nil, among: installed, stop: stop, takeMouse: takeMouse, with: yours)
                 }
                 if let old { return try await several(old, said) }
                 var wish = Planner.Wish(said, facts: facts), app = known
                 if app == nil {
-                    switch try await route(said, among: installed, with: yours) {
+                    switch try await route(said, among: installed, isAboutEarlier: isAboutEarlier, with: yours) {
                     case .end(let outcome): return outcome
                     case .app(let found, let all): (app, wish) = (found, all)
                     case .several(let errand, let all): return try await several(errand, all)
@@ -405,15 +407,15 @@ public struct Engine: Sendable {
         case several(Errand, String)
     }
 
-    func route(_ said: String, among installed: [InstalledApp], with you: You) async throws -> Way {
+    func route(_ said: String, among installed: [InstalledApp], isAboutEarlier: Bool = false, with you: You) async throws -> Way {
         let router = Router(brain: try await limited())
         var exchanges: [Planner.Exchange] = [], offered: String?
         while true {
-            let sent = router.request(said, exchanges: exchanges, facts: facts, before: before, offered: offered)
+            let sent = router.request(said, exchanges: exchanges, facts: facts, before: before, isAboutEarlier: isAboutEarlier, offered: offered)
             try store.save(Data(sent.description.utf8), store.lastSent)
             you.tell(.thinking)
             you.tell(.way(.once))
-            let (route, answer) = try await router.ask(sent)
+            let (route, answer) = try await router.ask(sent, isAboutEarlier: isAboutEarlier)
             answered(router.brain.name, answer)
             try Task.checkCancellation()
             switch route {
