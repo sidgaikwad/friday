@@ -168,14 +168,14 @@ public struct Engine: Sendable {
         let facts = used.facts + once.facts.filter { !used.facts.contains($0) }
         guard !facts.isEmpty else {
             let (outcome, app) = await once.carryOut(said, stop: stop, with: you)
-            return (outcome, app, once.task.brief.map { .brief($0) } ?? .all)
+            return (once.task.told(outcome), app, once.task.brief.map { .brief($0) } ?? .all)
         }
         you.tell(.using(facts.map { "\($0.name) = \($0.thing)" }.joined(separator: ", ")))
         // What is learned would still hold it after you made Friday forget it.
         once.learns = false
         let (outcome, app) = await once.carryOut(words, stop: stop, with: you)
         // The app may be the fact: "my usual browser" is Firefox.
-        return (outcome, facts.contains { $0.isPart(of: app) } ? "" : app, once.task.brief.map { .brief($0) } ?? .without(facts))
+        return (once.task.told(outcome), facts.contains { $0.isPart(of: app) } ? "" : app, once.task.brief.map { .brief($0) } ?? .without(facts))
     }
 
     /// Your sentence with the real names in it. `words`: `nil` if you didn't say which of several you mean.
@@ -519,7 +519,8 @@ public struct Engine: Sendable {
                     guard let app = Self.called(name, among: installed) else { return failed("I can't find \(name) on this Mac") }
                     guard !blocked.contains(app.bundleID) else { return .refused("You told me to leave \(app.name) alone") }
                     takeMouse()
-                    task.opens(app.name)
+                    // An app that only came up along the way isn't what you said yes to.
+                    if !turn.isLater || errand.apps.contains(app.name) || mightBe(yours.withLock { $0 }, app.name) { task.opens(app.name) }
                     let words = yours.withLock { $0 }
                     outcome = if let oneApp { try await oneApp(job.words, app, words, asking) } else { try await inner.run(.init(turn.marked, facts: facts), in: app, allowedBy: words, stop: stop, with: asking) }
                 }
@@ -531,6 +532,13 @@ public struct Engine: Sendable {
             }
             // Esc and the mouse end everything, not only this one.
             if stop.why != nil { throw CancellationError() }
+            if trace.isUnsure {
+                switch outcome {
+                case .stopped(let why), .cannot(let why): return .unsure(why)
+                case .unanswered: return .unsure("No answer, and something may be there already")
+                case .done, .answered: break
+                }
+            }
             switch outcome {
             case .done(let words, _): return .done(words)
             case .answered(let words, _): return .got(words)
@@ -570,7 +578,9 @@ public struct Engine: Sendable {
     private func mayLook(at app: String, _ brain: String, isList: Bool, with you: You) async -> Bool {
         if let known = task.mayLook(at: app) { return known }
         let isFirst = isList && !task.looks
-        let question = isFirst ? "May I look at your windows for this task? The pictures and the words in them go to \(brain)" : "Look at \(app)? One picture of its window goes to \(brain)"
+        // Where nobody prepared the app, a live company may be asked first, and the usual one takes over. What is read now can get to both.
+        let usual = (try? await self.brain().name) ?? brain, other = (try? await live?())??.name ?? usual, all = other == usual ? usual : "\(usual) and \(other)"
+        let question = isFirst ? "May I look at your windows for this task? The pictures and the words in them go to \(all)" : isList ? "Look at \(app)? The pictures and the words in its window go to \(all)" : "Look at \(app)? One picture of its window goes to \(brain)"
         let yes = await you.agree(Question(risk: nil, description: question))
         task.agreed(toLook: yes, at: app)
         return yes
@@ -719,6 +729,7 @@ public struct Engine: Sendable {
             trace?.did("\(line.step)")
             you.tell(.step(plain, proven: proven, of: steps))
         }
+        if case .stopped(let stop) = result, stop.unproven != nil { trace?.unsure() }
         if case .stopped(let stop) = result { trace?.why("this step didn't work: \((stop.unproven ?? stop.line).step)" + (stop.unproven == nil ? "" : ". It may have happened")) }
         return result
     }
@@ -761,6 +772,8 @@ public struct Engine: Sendable {
             // After a question to you it goes on, and doesn't begin again.
             (explorer.before, explorer.notes) = (trace.steps, { trace.did($0) })
             (explorer.allowedBy, explorer.mayOpen) = (yours, mayOpen)
+            explorer.unsure = { trace.unsure() }
+            explorer.halfway = { self.task.stood = $0 }
             explorer.mayRead = {
                 guard await self.mayLook(at: app.name, brain.name, isList: true, with: you) else { return false }
                 you.tell(.looking(app.name))

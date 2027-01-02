@@ -10,6 +10,7 @@ final class OneTask: Sendable {
     private struct State {
         var calls = 0
         var brief: String?
+        var stood: String?
         var sent: [String: Int] = [:]
         var mayLook: Bool?
         var windows: Set<String> = []
@@ -58,6 +59,25 @@ final class OneTask: Sendable {
     func sent(_ question: Question) -> Int { state.withLock { $0.sent[folded(question), default: 0] } }
     private func folded(_ question: Question) -> String { (question.who ?? "").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
 
+    /// What a box of yours said before a change that stopped halfway. You hear it, and nobody else does.
+    var stood: String? {
+        get { state.withLock { $0.stood } }
+        set { state.withLock { $0.stood = newValue } }
+    }
+
+    func told(_ outcome: Engine.Outcome) -> Engine.Outcome {
+        guard let stood, !stood.isEmpty else { return outcome }
+        brief = "It stopped in the middle of a change"
+        let more = ". Before I changed it, the box said \"\(stood)\""
+        return switch outcome {
+        case .done(let words, let usedAI): .done(words + more, usedAI: usedAI)
+        case .answered(let words, let usedAI): .answered(words + more, usedAI: usedAI)
+        case .cannot(let words): .cannot(words + more)
+        case .stopped(let words): .stopped(words + more)
+        case .unanswered(let words): .unanswered(words + more)
+        }
+    }
+
     /// What History may hold of the end, if what was said may have something in it that was read.
     var brief: String? {
         get { state.withLock { $0.brief } }
@@ -97,19 +117,22 @@ struct LimitedLive: LiveSteps {
 
 /// What one line did, for the AI that writes the next ones. Why a step failed can hold words from the screen, so only what the AI may know gets in here.
 final class Trace: Sendable {
-    private let state = Mutex<(steps: [String], why: String?, isSure: Bool, isOver: Bool)>(([], nil, false, false))
+    private let state = Mutex<(steps: [String], why: String?, isSure: Bool, isOver: Bool, isUnsure: Bool)>(([], nil, false, false, false))
 
     func did(_ step: String) { state.withLock { $0.steps.append(step) } }
     /// `isSure`: the real reason, and what follows from it says less.
     func why(_ why: String, isSure: Bool = false) { state.withLock { if !$0.isSure { ($0.why, $0.isSure) = (why, isSure) } } }
     /// You said no, or something may have been sent. Then no other way is looked for.
     func agreed(_ question: Question, _ yes: Bool) { if !yes || question.risk != nil { state.withLock { $0.isOver = true } } }
+    /// Something may be there that nothing proves. Then it isn't written a second time, in other words or somewhere else.
+    func unsure() { state.withLock { ($0.isUnsure, $0.isOver) = (true, true) } }
+    var isUnsure: Bool { state.withLock { $0.isUnsure } }
     var isOver: Bool { state.withLock { $0.isOver } }
     var steps: [String] { state.withLock { $0.steps } }
 
     /// `didWork`: then only its steps are of use.
     func told(didWork: Bool) -> String? {
-        let (steps, why, _, _) = state.withLock { $0 }
+        let (steps, why, _, _, _) = state.withLock { $0 }
         if didWork { return nil }
         // The last ones say best how far it got, and what was kept is among them.
         let shown = steps.suffix(80).filter { !$0.hasPrefix("look ") && !$0.hasPrefix("see ") }

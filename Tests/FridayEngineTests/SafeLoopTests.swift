@@ -127,3 +127,92 @@ private func remembering(_ facts: Fact...) throws -> Store {
     let one = await tell("Message on WhatsApp that I am late, and note my climbing partner name", brain, store: store, change: { (engine: inout Engine) in (engine.hands, engine.installed) = ({ mac.hands($0) }, { mac.installed }) }, one: nil)
     #expect(mac.chat.sent.isEmpty && mac.chat.drafts.isEmpty && !one.questions.contains { $0.risk == .send })
 }
+
+// MARK: What may have happened already
+
+/// One box that loses its words when it is left, or a change that stops halfway.
+private final class Forgetful: TargetApp, Sendable {
+    let box = Mutex(""), typed = Mutex(0), failsAt: String?
+    init(_ says: String = "", failsAt: String? = nil) { box.withLock { $0 = says }; self.failsAt = failsAt }
+    func look() -> Screen { Screen([Item(.field, "Title", value: box.withLock { $0 }, id: 1)]) }
+    func open(_ name: String) {}
+    func press(_ id: Int) {}
+    func type(_ text: String, into id: Int) { typed.withLock { $0 += 1 }; box.withLock { $0 += text } }
+    func clear(_ id: Int) { box.withLock { $0 = "" } }
+    func change(_ old: String, to new: String, in id: Int) throws {
+        box.withLock { $0 = $0.replacing(old, with: new.prefix(2)) }
+        struct Halfway: Error {}
+        throw Halfway()
+    }
+    func leaveBox() -> Bool { box.withLock { $0 = "" }; return true }
+    func key(_ key: Step.Key) {}
+    func scroll(_ direction: ScrollDirection) {}
+    let clock = Mutex(Duration.zero)
+    var now: Duration { clock.withLock { $0 } }
+    func wait(_ time: Duration) { clock.withLock { $0 += time } }
+}
+
+@Test func whatMayBeThereIsNotWrittenASecondTime() async throws {
+    let note: @Sendable (String) -> String = { _ in "open \"Notes\"\nsee button \"New Note\"\npress button \"New Note\"\nsee field \"Note\" = \"\"\ntype field \"Note\" \"Buy milk\"\nsee field \"Note\" = \"Buy milk\"\ndone \"Made a new note.\"" }
+    func run(_ said: String, _ plans: [String]) async throws -> (told: Told, notes: Int, brain: Planning) {
+        let mac = try PretendMac(), brain = Planning(plans, does: note)
+        defer { mac.remove() }
+        // The Mac corrects a word, so what was typed can't be proven.
+        mac.notes.corrects = ("milk", "silk")
+        let told = await tell(said, brain, change: { (engine: inout Engine) in (engine.hands, engine.installed) = ({ mac.hands($0) }, { mac.installed }) }, one: nil)
+        return (told, mac.notes.notes.count, brain)
+    }
+    let one = try await run("In Notes, make a note: Buy milk", ["app \"Notes\" \"Make a note: Buy the milk\""])
+    #expect(one.notes == 2)
+    #expect(await one.brain.plans.isEmpty)
+    guard case .stopped(let words) = one.told.outcome else { Issue.record("\(one.told.outcome)"); return }
+    #expect(words.hasSuffix("may have happened, so please look"))
+    // In a list the others go on, and nobody plans it again.
+    let list = try await run("Note Buy milk and open WhatsApp and then Calculator", ["app \"Notes\" \"Make a note: Buy milk\"\napp \"Calculator\" \"Open Calculator\"\napp \"Evernote\" \"x\"", "app \"Notes\" \"Make a note: Buy the milk\""])
+    #expect(list.notes == 2 && list.told.events.contains { if case .list(let all) = $0 { all.contains { $0.place == "Calculator" && $0.state == .done } } else { false } })
+    #expect(await list.brain.plans.count == 1)
+}
+
+@Test func whatDidntStayInItsBoxIsNotAddedAgain() async {
+    let app = Forgetful(), brain = Planning(["app \"Reminders\" \"Add: tea\""], does: { _ in "type field \"Title\" \"tea\"\nsee field \"Title\" = \"tea\"\ndone \"ok\"" })
+    _ = await tell("In Reminders, add tea", brain, change: { (engine: inout Engine) in engine.hands = { _ in app } }, one: nil)
+    #expect(app.typed.withLock { $0 } == 1)
+    #expect(await brain.plans.isEmpty)
+}
+
+@Test func aChangeThatStopsHalfwaySaysWhatStoodThere() async {
+    let app = Forgetful("by quiet_otter"), brain = Planning(["finish \"no\""], does: { $0.contains("The words in field") ? "change field \"Title\" \"quiet_otter\" \"otterlive\"\nsee field \"Title\" = \"by otterlive\"\ndone \"ok\"" : "words field \"Title\"" })
+    let one = await tell("In Reminders, change the title to otterlive", brain, change: { (engine: inout Engine) in engine.hands = { _ in app } }, one: nil)
+    guard case .stopped(let words) = one.outcome else { Issue.record("\(one.outcome)"); return }
+    #expect(words.contains("\"by quiet_otter\""))
+    #expect(await brain.plans.isEmpty)
+    // And History doesn't get it.
+    #expect(one.keeps.words(words, went: false)?.contains("quiet_otter") == false)
+}
+
+// MARK: Who gets what your yes was for
+
+private struct LiveOne: LiveSteps {
+    let name = "Live Company"
+    func answer(system: String, prompt: String) async throws -> BrainAnswer { BrainAnswer(text: prompt.contains("The words in field") ? "nonsense" : "words field \"Title\"") }
+    func close() async -> BrainAnswer? { nil }
+}
+
+@Test func theYesNamesEveryCompanyThatMayGetIt() async {
+    let app = Forgetful("by quiet_otter"), brain = Planning(["finish \"no\""], does: { _ in "cannot \"no\"" })
+    let one = await tell("In Reminders, change the title to otterlive", brain, change: { (engine: inout Engine) in (engine.hands, engine.live) = ({ _ in app }, { LiveOne() }) }, one: nil)
+    #expect(one.questions.count == 1 && one.questions[0].description.contains("Live Company") && one.questions[0].description.contains("Planning"))
+    // It fell back, and that was named too. A look in a list names both as well.
+    #expect(await brain.inApps.contains { $0.contains("quiet_otter") })
+    let look = await tell("Find out what a.example and b.example cost and note it", Planning([twoPages]), change: { $0.live = { LiveOne() } })
+    #expect(look.questions.map(\.description) == ["May I look at your windows for this task? The pictures and the words in them go to Planning and Live Company"])
+}
+
+@Test func anAppThatOnlyALaterListAddedNeedsAYesOfItsOwn() async {
+    let first = "site \"a.example\" \"x\"\nlook \"One?\"\nthen \"more\"", later = "app \"WhatsApp\" \"Open WhatsApp\"\nlook \"Two?\"\nfinish \"ok\""
+    for (said, count) in [("Find out what a.example costs and note it", 2), ("Find out what a.example costs and what WhatsApp shows", 1)] {
+        let windows = Mutex(["Safari", "WhatsApp"])
+        let one = await tell(said, Planning([first, later, later]), change: { $0.frontWindow = { _ in FrontWindow(app: windows.withLock { $0.count > 1 ? $0.removeFirst() : $0[0] }) { Data() } } })
+        #expect(one.questions.count == count, "\(one.questions.map(\.short))")
+    }
+}
