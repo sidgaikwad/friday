@@ -29,6 +29,7 @@ app.setActivationPolicy(.prohibited)
         return entry
     }
     model.learned = [.init(id: "1", words: "make a note: ___", app: "Notes"), .init(id: "2", words: "what is ___", app: "Calculator"), .init(id: "3", words: "in Reminders, add ___", app: "Reminders"), .init(id: "4", words: "in Clock, show the stopwatch", app: "Clock")]
+    model.told = ["Your sister is Maya", "You don't like hostels", "You always fly from Mumbai"]
     model.spending = (0..<14).map { day in
         var spent = Spent(day: Calendar.current.date(byAdding: .day, value: day - 13, to: Calendar.current.startOfDay(for: .now))!, brain: "Claude, your key")
         spent.calls = [3, 5, 0, 2, 8, 12, 4, 6, 9, 1, 0, 7, 11, 6][day]; spent.tokensIn = spent.calls * 2100; spent.tokensOut = spent.calls * 160; spent.dollars = Double(spent.calls) * 0.012
@@ -360,7 +361,7 @@ for night in [true, false] {
         let model = made(night)
         model.page = page
         // Long pages are drawn whole.
-        shoot(MainWindow(model), page.rawValue, [.voice, .safety, .general].contains(page) ? CGSize(width: 800, height: 1000) : size, night: night)
+        shoot(MainWindow(model), page.rawValue, page == .privacy ? CGSize(width: 800, height: 1300) : [.voice, .safety, .general].contains(page) ? CGSize(width: 800, height: 1000) : size, night: night)
     }
     if only.isEmpty || only.contains("working") {
         let model = made(night)

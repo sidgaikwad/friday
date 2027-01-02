@@ -86,8 +86,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     var bySpeech = false
     /// How the task that runs now is being done.
     private var way: Approach?
-    /// Questions and answers of the last minutes. They are never written down here.
-    private var talked: [(date: Date, exchange: Planner.Exchange)] = []
+    private var talked = Talked()
     private var hiding: Task<Void, Never>?
     private var watching: Timer?
     private var elevenVoices: [VoiceAPI.Voice] = []
@@ -162,6 +161,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         let recipes = ((try? store.recipes()) ?? Recipes()).list.enumerated().map { Learned(id: "recipe \($0)", words: $1.shown, app: $1.app) }
         let lists = ((try? store.errands()) ?? Errands()).list.enumerated().map { Learned(id: "list \($0)", words: $1.words, app: "Several apps") }
         model.learned = lists + tasks + recipes
+        model.told = (try? store.facts())?.told ?? []
         (model.hasOldLearned, model.hasOldHistory) = (store.hasOldLearned, store.hasOldHistory)
     }
 
@@ -191,6 +191,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.act.reply = { [weak self] in self?.reply($0) }
         model.act.listen = { [weak self] in self?.listenOnce() }
         model.act.forget = { [weak self] in self?.forget($0) }
+        model.act.forgetTold = { [weak self] in self?.forgetTold($0) }
         model.act.forgetAll = { [weak self] in
             guard let self else { return }
             do { try store.forgetLearned() } catch { show(.stopped("I couldn't delete all of what I learned: \(error.localizedDescription)")); hideSoon() }
@@ -504,19 +505,18 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         setAwake()
         bySpeech = true
         model.speechTrouble = nil
-        talked.removeAll { $0.date.timeIntervalSinceNow < -600 }
         one.play = { [liveSound] in liveSound.play($0) }
         one.quiet = { [liveSound] in liveSound.quiet() }
         one.isPlaying = { [liveSound] in liveSound.isPlaying }
         one.ready = { [weak self] in self?.show(.listening("")) }
         one.heard = { [weak self] in if self?.work == nil { self?.show(.listening($0)) } }
         one.saying = { [weak self] in if self?.work == nil { self?.model.answer = $0; self?.show(.done($0)) } }
-        one.talked = { [weak self] in self?.talked.append((Date(), $0)) }
+        one.talked = { [weak self] in self?.talked.add([$0]) }
         one.used = { [weak self] in self?.count($1, from: $0) }
         one.work = { [weak self] in await self?.workLive($0) ?? "Friday was closed." }
         ring(.listen)
         show(first.isEmpty ? .listening("") : .thinking(first))
-        let before = talked.suffix(4).map(\.exchange)
+        let before = talked.lately()
         Task {
             var why: String?
             do {
@@ -601,8 +601,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         engine.memory = origin.memory(isOn: settings.remembers)
         engine.mouseStops = settings.mouseStops
         engine.asksForClaude = settings.asksForClaude
-        talked.removeAll { $0.date.timeIntervalSinceNow < -600 }
-        engine.before = talked.suffix(4).map(\.exchange)
+        engine.before = talked.lately()
         engine.answered = { name, answer in Task { @MainActor in self.count(answer, from: name) } }
         // The app lives as long as Friday runs.
         let you = Engine.You(
@@ -612,6 +611,9 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             choose: { question in await self.askWords(question, patience: 75) })
         let task = Task {
             let result = await engine.perform(said, stop: stop, with: you)
+            // What you corrected comes again, in the right words.
+            if self.redo == nil { self.talked.add(result.talk) }
+            if case .answered = result.outcome, let wish = Facts.read(said) { self.talked.forget(wish) }
             self.ended(result.outcome, app: result.app, keeps: result.keeps, said: said, seconds: Date().timeIntervalSince(began))
         }
         work = (task, stop)
@@ -735,15 +737,6 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         tellPhone { .ended(id: $0, words: ending == .unanswered ? "Nothing was done, because this question got no answer: \(words)" : words, went: ending == .done) }
         forPhone = nil
         if case .answered = outcome { model.answer = words }
-        // What you told Friday about you goes into no history, and along with no other request.
-        if let kept = keeps.words(words, went: ending == .done) {
-            if case .answered = outcome {
-                talked.append((Date(), .init(question: said, answer: kept)))
-            } else if ending == .done { talked.append((Date(), .init(question: said, answer: "Done\(app.isEmpty ? "" : " in \(app)"): \(kept)"))) } else if ending == .unanswered {
-                // "Hey Friday, from Mumbai", a minute later, still makes sense.
-                talked.append((Date(), .init(question: said, answer: kept)))
-            }
-        }
         let shown = ending == .unanswered ? "I got no answer, so I left it" : words
         if !model.list.isEmpty { model.listEnd = shown }
         // The voice says it in whole sentences. The pill needs fewer words.
@@ -1106,6 +1099,21 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     // MARK: Forgetting, keys and voices
+
+    /// Found by its words, because you may have told Friday something else in the meantime.
+    private func forgetTold(_ words: String) {
+        do {
+            let all = try store.facts()
+            if let fact = all.list.first(where: { $0.told == words }) {
+                try store.forget(fact)
+                talked.forget(.forget(name: fact.name, thing: fact.thing))
+            } else if let like = all.likes.first(where: { $0.told.capitalizedStart == words }) {
+                _ = try store.forget(like)
+                talked.forget(.unlike(like))
+            }
+        } catch { show(.stopped("I couldn't forget that: \(error.localizedDescription)")); hideSoon() }
+        refreshLearned()
+    }
 
     private func forget(_ one: Learned) {
         guard let place = Int(one.id.split(separator: " ").last ?? "") else { return }

@@ -83,7 +83,10 @@ public struct Store: Sendable {
     public func facts() throws -> Facts { try read(Facts.self, "facts.json") ?? Facts() }
     /// False if there are 100 already.
     func remember(_ fact: Fact) throws -> Bool { try change(Facts(), "facts.json") { $0.remember(fact) } }
-    func forget(_ fact: Fact) throws { try change(Facts(), "facts.json") { _ = $0.forget(fact) } }
+    public func forget(_ fact: Fact) throws { try change(Facts(), "facts.json") { _ = $0.forget(fact) } }
+    /// False if it was known already.
+    public func keep(_ like: Like) throws -> Bool { try change(Facts(), "facts.json") { $0.keep(like) } }
+    public func forget(_ like: Like) throws -> Like? { try change(Facts(), "facts.json") { $0.forget(like) } }
     /// With what was moved aside.
     func forgetFacts() throws { try forget(["facts.json"]) }
 

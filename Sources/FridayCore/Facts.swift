@@ -10,6 +10,8 @@ public struct Fact: Codable, Equatable, Sendable {
     /// Whether these words hold it, or a word of it.
     public func isPart(of words: String) -> Bool { mightBe(words, thing) || Words(thing).list.contains { $0.count > 2 && folded(words).contains($0) } }
 
+    public var told: String { "\(Self.yours(name).capitalizedStart) is \(thing)" }
+
     /// As Friday says it: "your wife".
     public static func yours(_ name: String) -> String { "your" + name.drop { $0 != " " } }
 }
@@ -18,7 +20,35 @@ public struct Fact: Codable, Equatable, Sendable {
 public struct Facts: Codable, Equatable, Sendable {
     public static let most = 100
     public private(set) var list: [Fact] = []
+    /// What you like and don't. The newest 30.
+    public private(set) var likes: [Like] = []
+    public static let mostLikes = 30
     public init() {}
+
+    /// A file from before Friday knew what you like has only the list.
+    public init(from decoder: any Decoder) throws {
+        let all = try decoder.container(keyedBy: CodingKeys.self)
+        list = try all.decode([Fact].self, forKey: .list)
+        likes = try all.decodeIfPresent([Like].self, forKey: .likes) ?? []
+    }
+
+    /// False if it was known already. What you said of the same thing before is gone.
+    public mutating func keep(_ like: Like) -> Bool {
+        if likes.contains(like) { return false }
+        likes.removeAll { $0.isSame(like) }
+        likes = (likes + [like]).suffix(Self.mostLikes)
+        return true
+    }
+
+    /// What was forgotten. `nil` if there was nothing of it.
+    public mutating func forget(_ like: Like) -> Like? {
+        guard let old = likes.first(where: { $0.isSame(like) }) else { return nil }
+        likes.removeAll { $0.isSame(like) }
+        return old
+    }
+
+    /// Every sentence of it, as Friday says it: "Your wife is Asha", "You don't like hostels".
+    public var told: [String] { list.map(\.told) + likes.map(\.told.capitalizedStart) }
 
     /// You may have two sisters, so a second one doesn't replace the first.
     public func named(_ name: String) -> [Fact] { list.filter { sameName($0.name, name) } }
@@ -53,8 +83,12 @@ public struct Facts: Codable, Equatable, Sendable {
 extension Facts {
     /// How you use it, and nothing of what is in it.
     public static let toldToTheAI = """
-        Friday has a memory of its own, and you have none. A plain program keeps what the user says with the words "remember that my ... is ...", and tells it to them when they ask "what do you know about me?". You never see what is in it. So never say that you remember, know, noted or have kept something about the user, nor that you will, and never say that Friday can't remember things. If they want something about them remembered, or ask what is remembered, say that nothing was kept just now, and tell them which of those words to say.
+        Friday has a memory of its own, and you have none. A plain program keeps what the user says with the words "remember that my ... is ...", and tells it to them when they ask "what do you know about me?". You only see of it what stands in this message. It also keeps by itself what they like and don't like, and tells them so: when they say something like that, just go by it, and don't speak of remembering. So never say that you remember, know, noted or have kept something about the user, nor that you will, and never say that Friday can't remember things. If they want something about them remembered, or ask what is remembered, say that nothing was kept just now, and tell them which of those words to say.
         """
+}
+
+extension String {
+    public var capitalizedStart: String { prefix(1).uppercased() + dropFirst() }
 }
 
 // MARK: Reading what you said
@@ -74,6 +108,9 @@ extension Facts {
         /// `thing`: only if you said it too.
         case forget(name: String, thing: String?)
         case forgetAll
+        /// "Remember that I don't like hostels".
+        case like(Like)
+        case unlike(Like)
     }
 
     /// `nil` for anything else, such as "remember to call Mum" and "forget it".
@@ -82,6 +119,7 @@ extension Facts {
         if lists.contains(words) { return .list }
         if forgetsAll.contains(words) { return .forgetAll }
         if let wish = asked(text, words) { return wish }
+        if let rest = text.firstMatch(of: /(?i)^forget (?:about |that )*(I\b.+)$/)?.output.1 { return Like.told(String(rest)).map { .unlike($0) } }
         if let rest = text.firstMatch(of: /(?i)^forget (?:about |that |what (?:I told you|you know|you remember) about )?((?:my|our) .+)$/)?.output.1 {
             if let fact = Self.told(String(rest))?.fact { return .forget(name: fact.name, thing: fact.thing) }
             let name = rest.replacing(/(?i)'s name$/, with: "")
@@ -95,6 +133,7 @@ extension Facts {
         guard rest.firstMatch(of: #/(?i)^(?:to|(?:I|we) (?:have to|need to|must|should|want to)) /#) == nil else { return nil }
         let told = Self.told(rest)
         if isSecret(rest, isTold: told != nil) { return .secret }
+        if let like = Like.told(rest) { return isSecret(rest, isTold: true) ? .secret : .like(like) }
         guard let told, let fact = told.fact else { return near(rest) }
         if isNumber(fact) || fact.thing.contains(where: { !$0.isLetter && !$0.isNumber && !" '-.,&@_+/".contains($0) }) { return .secret }
         if told.isSure { return .remember(fact) }

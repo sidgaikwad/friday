@@ -33,6 +33,8 @@ Every number we have, and what it doesn't prove. All of it is from one Mac, in D
 
 **How long one question to the AI takes,** on 2 January 2027, with a Claude subscription: in the middle 5 seconds in 30 tries before, and 2.3 seconds in 24 tries now, because Claude Code no longer does its updates and reports before each answer. Five of the 24 still took 5 to 8 seconds. Sending 20 earlier sentences along, and not none, cost about 0.1 seconds.
 
+**A whole trip as a talk,** on 2 January 2027, with the real AI, made-up pages and eight sentences, one after the other: flights, dates, places, a hotel, calendar, reminder, note, message. It went right in the last of two whole runs. The first found two mistakes, fixed since: "remind me to check in for it" didn't know what "it" was, and half an answer counted as none. Another day, with nothing of the talk left, it looked for hotels in Rome and left the hostel out by itself. Seven such sentences then went through the real checks in pretend apps: five ended right, one of them only after a fix. With "tell Nora which flight I took" it asked which one, because nobody had said. And one flight got into the calendar with a made-up end, because its arrival was never mentioned; Friday said so. With a real microphone and real pages it isn't tried yet.
+
 ## Memory
 
 | What | Result |

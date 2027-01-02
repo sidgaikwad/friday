@@ -37,7 +37,7 @@ public enum Glance {
 
     public static func request(_ said: String, of app: String, for use: Use? = nil, before: [Planner.Exchange] = [], now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
         let words = Router.opening(before, now: now, zone: zone) + "The picture is the window of \(quoted(app)) on the user's Mac, as it is now.\nThe user said: \(quoted(said))\n"
-        let list = use == nil ? "" : "If that isn't in the picture, answer only with one line: missing \"WHAT YOU SEE INSTEAD\".\n"
+        let list = use == nil ? "" : "If that isn't in the picture, answer only with one line: missing \"WHAT YOU SEE INSTEAD\".\n" + (use == .aloud ? "But if a part of it is there, that is your answer: say the part, and in a few words what isn't there.\n" : "")
         let whole = use == .passedOn ? "The next step needs your answer, and it isn't read out loud. So give all of it, word for word, with nothing before or after it. Several things are one line each, and what belongs together, such as a task and its date, stands in the same line.\n" : ""
         return Planner.Sent(system: instructions, prompt: words + WhatWasRead.note(for: said) + list + whole)
     }

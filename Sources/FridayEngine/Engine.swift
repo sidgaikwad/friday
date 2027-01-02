@@ -52,6 +52,15 @@ public struct Engine: Sendable {
         /// Your own sentence, and how it ended only if none of these facts is in it.
         case without([Fact])
 
+        /// For what you two said on the way. `nil` if something in it has to stay out.
+        func yours(_ words: String) -> String? {
+            switch self {
+            case .all, .brief: words
+            case .nothing: nil
+            case .without(let facts): facts.contains { $0.isPart(of: words) } ? nil : words
+            }
+        }
+
         /// `nil`: nothing at all.
         public func words(_ words: String, went: Bool) -> String? {
             switch self {
@@ -93,7 +102,7 @@ public struct Engine: Sendable {
     public var mouseStops = true
     /// Whether a message to Claude Code waits for your yes. Delicate ones always do.
     public var asksForClaude = true
-    /// What you two said in the last minutes, so that "and in French?" makes sense.
+    /// What you two said in this talk, so that "and in French?" makes sense.
     public var before: [Planner.Exchange] = []
 
     /// A test puts its own here, so that no browser opens.
@@ -122,6 +131,8 @@ public struct Engine: Sendable {
     private var mayOpen: (@Sendable (String) -> Bool)?
     /// What you told Friday before, and named in this sentence.
     private var facts: [Fact] = []
+    /// What you like, as you said it some other day.
+    private var likes: [Like] = []
     /// A test puts its own clock here.
     var makeTask: @Sendable () -> OneTask = { OneTask() }
 
@@ -155,27 +166,66 @@ public struct Engine: Sendable {
 
     // MARK: Doing it
 
-    /// `stop` can be set from anywhere, at any time.
-    public func perform(_ said: String, stop: StopSignal, with you: You) async -> (outcome: Outcome, app: String, keeps: Keeps) {
+    /// `stop` can be set from anywhere, at any time. `talk`: what your next sentence may be about, with everything you were asked in between.
+    public func perform(_ said: String, stop: StopSignal, with you: You) async -> (outcome: Outcome, app: String, keeps: Keeps, talk: [Planner.Exchange]) {
         let said = said.trimmingCharacters(in: .whitespacesAndNewlines)
         // Before all else, so that no AI hears it.
-        if let wish = Facts.read(said), !isElsewhere(wish) { return (await perform(wish, with: you), "", .nothing) }
-        let used = await use(said, with: you)
-        guard let words = used.words else { return (.unanswered(used.question), "", .without(used.facts)) }
+        if let wish = Facts.read(said), !isElsewhere(wish) { return (await perform(wish, with: you), "", .nothing, []) }
+        let used = await use(said, with: you), task = makeTask(), asked = Mutex<[Planner.Exchange]>([])
+        func ended(_ outcome: Outcome, _ app: String, _ keeps: Keeps) -> (Outcome, String, Keeps, [Planner.Exchange]) {
+            guard let end = task.talk(outcome, in: app, keeps) else { return (outcome, app, keeps, []) }
+            let all = asked.withLock { $0 }
+            var talk: [Planner.Exchange] = []
+            for (words, answer) in zip([said] + all.map(\.answer), all.map(\.question) + [end]) {
+                if let words = keeps.yours(words), let answer = keeps.yours(answer) { talk.append(.init(question: words, answer: answer)) }
+            }
+            return (outcome, app, keeps, talk)
+        }
+        guard let words = used.words else { return ended(.unanswered(used.question), "", .without(used.facts)) }
+        var you = you
+        let (answer, choose) = (you.answer, you.choose)
+        func noting(_ ask: @escaping @Sendable (String) async -> String?) -> @Sendable (String) async -> String? {
+            { question in
+                let words = await ask(question)
+                if let words { asked.withLock { $0.append(.init(question: question, answer: words)) } }
+                return words
+            }
+        }
+        (you.answer, you.choose) = (noting(answer), noting(choose))
         var once = self
-        once.task = makeTask()
+        once.task = task
         once.facts = spoken(in: words)
+        once.likes = memory == .on ? (try? store.facts().likes) ?? [] : []
         let facts = used.facts + once.facts.filter { !used.facts.contains($0) }
         guard !facts.isEmpty else {
             let (outcome, app) = await once.carryOut(said, stop: stop, with: you)
-            return (once.task.told(outcome), app, once.task.brief.map { .brief($0) } ?? .all)
+            return keep(said, asked.withLock { $0 }, ended(task.told(outcome), app, task.brief.map { .brief($0) } ?? .all))
         }
         you.tell(.using(facts.map { "\($0.name) = \($0.thing)" }.joined(separator: ", ")))
         // What is learned would still hold it after you made Friday forget it.
         once.learns = false
         let (outcome, app) = await once.carryOut(words, stop: stop, with: you)
         // The app may be the fact: "my usual browser" is Firefox.
-        return (once.task.told(outcome), facts.contains { $0.isPart(of: app) } ? "" : app, once.task.brief.map { .brief($0) } ?? .without(facts))
+        return ended(task.told(outcome), facts.contains { $0.isPart(of: app) } ? "" : app, task.brief.map { .brief($0) } ?? .without(facts))
+    }
+
+    /// "I don't like hostels" is kept from your own words, and you hear it at the end. So nothing is kept behind your back.
+    private func keep(_ said: String, _ asked: [Planner.Exchange], _ end: (outcome: Outcome, app: String, keeps: Keeps, talk: [Planner.Exchange])) -> (outcome: Outcome, app: String, keeps: Keeps, talk: [Planner.Exchange]) {
+        guard memory == .on, !isQuick(said) else { return end }
+        let (words, build): (String, (String) -> Outcome)
+        switch end.outcome {
+        case .answered(let said, let usedAI): (words, build) = (said, { .answered($0, usedAI: usedAI) })
+        case .done(let said, let usedAI): (words, build) = (said, { .done($0, usedAI: usedAI) })
+        case .cannot(let said): (words, build) = (said, { .cannot($0) })
+        // You stopped it, or it asked and heard nothing. It may have heard you wrong, and you wouldn't hear this.
+        case .stopped, .unanswered: return end
+        }
+        let new = (Like.read(in: said) + asked.flatMap { Like.read(in: $0.answer, isAnswer: true) }).filter { (try? store.keep($0)) == true }
+        guard !new.isEmpty else { return end }
+        // Your own sentence stands in History anyway. That it was kept doesn't.
+        let keeps: Keeps = if case .all = end.keeps { .brief(words) } else { end.keeps }
+        let start = words.last.map { ".!?…".contains($0) } == true ? words : words + "."
+        return (build("\(start) I'll remember that \(new.map(\.told).joined(separator: ", and that "))."), end.app, keeps, end.talk)
     }
 
     /// Your sentence with the real names in it. `words`: `nil` if you didn't say which of several you mean.
@@ -210,8 +260,10 @@ public struct Engine: Sendable {
         let looks = quick == nil && Glance.asked(said)
         // If it may need several apps, the AI says which. A list that worked before is known already.
         let lists = quick == nil && !looks ? try? store.errands() : nil
-        let old = lists?.find(said)
-        let isSeveral = old != nil || quick == nil && !looks && Errand.maybe(said) { Self.app(for: $0, among: installed)?.name }
+        // "Put that in my calendar": only the talk says what that is, and no app hears the talk.
+        let isAboutEarlier = quick == nil && !looks && !before.isEmpty && Talked.isMeant(by: said)
+        let old = isAboutEarlier ? nil : lists?.find(said)
+        let isSeveral = old != nil || isAboutEarlier || quick == nil && !looks && Errand.maybe(said) { Self.app(for: $0, among: installed)?.name }
         let known = quick == nil && !looks && !isSeveral ? Self.app(for: said, among: installed) : nil
         if quick == nil, !isSeveral, known == nil, !looks, let reply = SmallTalk.reply(to: said) { return (.answered(reply, usedAI: false), "") }
 
@@ -251,12 +303,12 @@ public struct Engine: Sendable {
                 }
                 func several(_ errand: Errand, _ words: String) async throws -> Outcome {
                     used.withLock { $0 = errand.apps.joined(separator: ", ") }
-                    return try await perform(errand, for: words, knownAs: words == said ? said : nil, before: lists, usedAI: old == nil, among: installed, stop: stop, takeMouse: takeMouse, with: yours)
+                    return try await perform(errand, for: words, knownAs: words == said && !isAboutEarlier && !errand.takes(from: before.flatMap { [$0.question, $0.answer] } + likes.map(\.words), beyond: words) ? said : nil, before: lists, usedAI: old == nil, among: installed, stop: stop, takeMouse: takeMouse, with: yours)
                 }
                 if let old { return try await several(old, said) }
                 var wish = Planner.Wish(said, facts: facts), app = known
                 if app == nil {
-                    switch try await route(said, among: installed, with: yours) {
+                    switch try await route(said, among: installed, isAboutEarlier: isAboutEarlier, with: yours) {
                     case .end(let outcome): return outcome
                     case .app(let found, let all): (app, wish) = (found, all)
                     case .several(let errand, let all): return try await several(errand, all)
@@ -328,10 +380,17 @@ public struct Engine: Sendable {
                 guard all.isEmpty else { return .answered(all.map { "\(Fact.yours($0.name).capitalizedStart) is \($0.thing)." }.joined(separator: " "), usedAI: false) }
                 return .answered("You haven't told me that. Say: “remember that \(name) is called …”. To hear everything I know, ask “what do you know about me?”", usedAI: false)
             case .list:
-                let all = try store.facts().list
-                guard !all.isEmpty else { return .answered("You haven't told me anything to remember", usedAI: false) }
-                let more = all.count > 5 ? " And \(all.count - 5) more, in facts.json in my folder." : ""
-                return .answered(all.suffix(5).reversed().map { "\(Fact.yours($0.name).capitalizedStart) is \($0.thing)." }.joined(separator: " ") + more, usedAI: false)
+                let all = try store.facts(), told = all.list.suffix(5).reversed().map(\.told) + all.likes.suffix(5).reversed().map(\.told.capitalizedStart), count = all.told.count
+                guard count > 0 else { return .answered("You haven't told me anything to remember", usedAI: false) }
+                let more = count > told.count ? " And \(count - told.count) more, under Privacy in my window." : ""
+                return .answered(told.map { $0 + "." }.joined(separator: " ") + more, usedAI: false)
+            case .like(let like):
+                guard memory == .on else { return .cannot("I kept nothing, because remembering is off. You can turn it on in Privacy") }
+                _ = try store.keep(like)
+                return .answered("I'll remember that \(like.told)", usedAI: false)
+            case .unlike(let like):
+                guard let old = try store.forget(like) else { return .answered("I didn't know that \(like.told), so there is nothing to forget", usedAI: false) }
+                return .answered("I forgot that \(old.told)", usedAI: false)
             case .forget(let name, let thing):
                 let all = try store.facts().named(name).filter { thing == nil || sameName($0.thing, thing!) }
                 guard !all.isEmpty else { return .answered("I know nothing about \(Fact.yours(name))\(thing.map { " being \($0)" } ?? ""), so there is nothing to forget", usedAI: false) }
@@ -377,15 +436,15 @@ public struct Engine: Sendable {
         case several(Errand, String)
     }
 
-    func route(_ said: String, among installed: [InstalledApp], with you: You) async throws -> Way {
+    func route(_ said: String, among installed: [InstalledApp], isAboutEarlier: Bool = false, with you: You) async throws -> Way {
         let router = Router(brain: try await limited())
         var exchanges: [Planner.Exchange] = [], offered: String?
         while true {
-            let sent = router.request(said, exchanges: exchanges, facts: facts, before: before, offered: offered)
+            let sent = router.request(said, exchanges: exchanges, facts: facts, likes: likes, before: before, isAboutEarlier: isAboutEarlier, offered: offered)
             try store.save(Data(sent.description.utf8), store.lastSent)
             you.tell(.thinking)
             you.tell(.way(.once))
-            let (route, answer) = try await router.ask(sent)
+            let (route, answer) = try await router.ask(sent, isAboutEarlier: isAboutEarlier)
             answered(router.brain.name, answer)
             try Task.checkCancellation()
             switch route {
@@ -405,7 +464,12 @@ public struct Engine: Sendable {
             case .several(let errand): return .several(errand, Planner.Wish(said, exchanges).words)
             case .muddled(let why): return .end(.cannot("Nothing was done: \(why)"))
             case .need(let missing):
-                guard exchanges.count < 2, let more = await you.answer(missing) else { return .end(.unanswered(missing)) }
+                // You hear what it still wants to know, and can just go on.
+                guard exchanges.count < Router.mostQuestions else {
+                    task.wants = missing
+                    return .end(.cannot("I still don't know enough. \(missing)"))
+                }
+                guard let more = await you.answer(missing) else { return .end(.unanswered(missing)) }
                 // Often only the app was missing, and then there is no need to ask the AI again.
                 if let app = Self.answered(more, to: missing, among: installed) { return .app(app, .init(said, exchanges + [.init(question: missing, answer: "in " + app.name)], facts: facts)) }
                 exchanges.append(.init(question: missing, answer: more))
@@ -552,7 +616,7 @@ public struct Engine: Sendable {
             if stop.why != nil { throw CancellationError() }
             if case .failed = why { you.tell(.planning("Finding another way")) } else { you.tell(.planning("Working out what comes next")) }
             let brain = try await limited(), all = Planner.Wish(wish?.said ?? said, (wish?.answers ?? []) + answers.withLock { $0 }, facts: facts)
-            let request = NextLines(brain: brain).request(course, why, for: all, told: told, before: self.before)
+            let request = NextLines(brain: brain).request(course, why, for: all, told: told, likes: likes, before: self.before)
             try store.save(Data(request.description.utf8), store.lastSent)
             defer { keepWhatWasSent() }
             let answer = try await brain.answer(system: request.system, prompt: request.prompt)
@@ -562,6 +626,7 @@ public struct Engine: Sendable {
         }
         if let failed, !course.isReplanned, !Task.isCancelled, stop.why == nil { return failed.outcome }
         let (words, went, found, isTold) = course.ending(for: said), hasRead = course.known.values.contains { $0.isRead }
+        task.found = course.found
         if isTold, !found, hasRead { task.brief = "\(course.lines.count { $0.state == .done }) of \(course.lines.count) steps are done" }
         if Task.isCancelled || stop.why != nil { return .stopped(Self.stopped + words) }
         guard went else { return isTold && !course.lines.contains { $0.state == .done } ? .cannot(words) : .stopped(words) }
@@ -842,6 +907,5 @@ extension Step {
 }
 
 extension String {
-    fileprivate var capitalizedStart: String { prefix(1).uppercased() + dropFirst() }
     fileprivate var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

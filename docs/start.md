@@ -59,7 +59,7 @@ More of them, for the Mac and the iPhone: [What you can say](say.md).
 | Esc twice | Stops it, always |
 | A click in another app | Ends listening and speaking. A task goes on |
 
-With "Hey Friday" on, you can go on for 10 seconds after a spoken answer without saying its name. If you are still talking when they are over, it hears you out. It works after something you said, not after something you typed, and not with **Speak answers** on **Never**.
+With "Hey Friday" on, you can go on for 10 seconds after a spoken answer without saying its name. If you are still talking when they are over, it hears you out. After that, call it again: it knows what you two said until it was quiet for 20 minutes. It works after something you said, not after something you typed, and not with **Speak answers** on **Never**.
 
 **When something is missing, it asks you.** "Plan a trip to France" gets "Where are you flying from?", out loud. The pill shows the question, and "I'm listening" when it is your turn. Just say the answer: there is nothing to press, and Friday's window stays closed. If it hears nothing it asks once more, and then leaves it. "Never mind" ends it. Later you can still say "Hey Friday, from Mumbai".
 

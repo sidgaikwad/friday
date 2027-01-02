@@ -298,6 +298,7 @@ public final class AppModel {
         public var listen: () -> Void = {}
         public var forget: (Learned) -> Void = { _ in }
         public var forgetAll: () -> Void = {}
+        public var forgetTold: (String) -> Void = { _ in }
         public var clearHistory: () -> Void = {}
         public var allow: (Permission) -> Void = { _ in }
         public var saveKey: (String, String) -> Void = { _, _ in }
@@ -356,6 +357,8 @@ public final class AppModel {
     public var iPhone = PairedPhone()
     public var history: [Entry] = []
     public var learned: [Learned] = []
+    /// What you told Friday about you, each as a sentence: "You don't like hostels".
+    public var told: [String] = []
     /// Files that couldn't be read are still kept next to the new ones, so there is something to delete.
     public var hasOldLearned = false
     public var hasOldHistory = false

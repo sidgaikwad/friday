@@ -266,7 +266,9 @@ extension Errand {
     /// What is said at the end. `went`: nothing went wrong. What you said no to isn't wrong.
     public static func ending(_ lines: [Line]) -> (words: String, went: Bool) {
         let done = lines.count { $0.state == .done }
-        guard let missing = missing(lines) else { return ("All \(lines.count) steps are done", true) }
+        // One wish and no answer, or your no.
+        if lines.count == 1, lines[0].state == .left { return ("\((lines[0].proof ?? "I left it out").bare). Nothing was done", false) }
+        guard let missing = missing(lines) else { return (lines.count == 1 ? lines[0].proof ?? "Done" : "All \(lines.count) steps are done", true) }
         return ((done == 0 && lines.contains { $0.state == .failed } ? "That didn't work" : "\(done) of \(lines.count) steps are done") + ". " + missing, went(lines))
     }
 
@@ -289,7 +291,8 @@ extension Errand {
     /// `found`: it is in there.
     public func ending(_ lines: [Line], for said: String) -> (words: String, went: Bool, found: Bool) {
         let plain = Self.ending(lines), asked = Asked(said), used = Set(jobs.flatMap(\.needs))
-        let finders = asked == .no ? [] : zip(jobs, lines).filter { $0.0.finds }.map(\.1)
+        // "Search me some flights" asks nothing. But a look that no later line needs was made for you, so you hear what it found.
+        let finders = zip(jobs, lines).filter { asked == .no ? $0.0.place == .look && $0.1.state == .done && !used.contains($0.1.id) : $0.0.finds }.map(\.1)
         let all = finders.filter { $0.state == .done && $0.proof?.bare.isEmpty == false }, unused = all.filter { !used.contains($0.id) }
         // What a later line used was only on the way, unless there is nothing else.
         let answers = (unused.isEmpty ? all.suffix(1) : unused[...]).compactMap(\.proof)

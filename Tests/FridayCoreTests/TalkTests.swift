@@ -64,3 +64,15 @@ import Testing
 @Test func theAIIsToldToGoAndLook() {
     #expect(Router.instructions.contains("never ask whether to open it") && !Router.instructions.contains("offer to open a website"))
 }
+
+@Test func aTripIsAskedAboutBeforeAnythingIsLookedUp() {
+    #expect(Router.instructions.contains("Where do you fly from, and on which days?") && Router.instructions.contains("A country alone is no city"))
+    // It never goes round in circles.
+    let asked = (1...Router.mostQuestions).map { Planner.Exchange(question: "Where to? \($0)", answer: "hm") }
+    struct Never: Brain {
+        let name = "x"
+        func answer(system: String, prompt: String) async throws -> BrainAnswer { BrainAnswer(text: "") }
+    }
+    #expect(Router(brain: Never()).request("trip", exchanges: asked).prompt.contains("You asked enough"))
+    #expect(!Router(brain: Never()).request("trip", exchanges: Array(asked.dropLast())).prompt.contains("You asked enough"))
+}

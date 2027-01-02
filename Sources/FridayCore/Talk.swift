@@ -52,26 +52,39 @@ public struct Router: Sendable {
         case muddled(String)
     }
 
+    /// How often it may ask you something before it begins.
+    public static let mostQuestions = 3
+
     public let brain: any Brain
     public init(brain: any Brain) { self.brain = brain }
 
     /// Your words, the date, and what you and Friday said in the last minutes. Not your list of apps, and nothing from the screen.
+    /// `isAboutEarlier`: you said "that" or "the first one".
     /// `offered`: what the AI offered to do, instead of doing it.
-    public func request(_ said: String, exchanges: [Planner.Exchange] = [], facts: [Fact] = [], before: [Planner.Exchange] = [], offered: String? = nil, now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
-        var prompt = Self.opening(before, now: now, zone: zone) + Planner.Wish(said, exchanges, facts: facts).told
+    public func request(_ said: String, exchanges: [Planner.Exchange] = [], facts: [Fact] = [], likes: [Like] = [], before: [Planner.Exchange] = [], isAboutEarlier: Bool = false, offered: String? = nil, now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
+        var prompt = Self.opening(before, likes: likes, now: now, zone: zone) + Planner.Wish(said, exchanges, facts: facts).told
+        if isAboutEarlier {
+            prompt += "This speaks of something from earlier in this talk. An app doesn't hear that. So for an app, reply with the full line, app \"NAME\" \"ONE THING TO DO THERE\", and write out in it what is meant, short and with the times as they were said. "
+            prompt += "For example: app \"Calendar\" \"Add an event: Flight to Rome with Skyline, 5 May 2027 from 13:15 to 18:40\".\n"
+        }
+        if exchanges.count >= Self.mostQuestions { prompt += "You asked enough. Don't ask for anything else, and do what can be done with this.\n" }
         if let offered { prompt += "You answered: \(quoted(offered))\nDon't offer it. The user wants to know it, so reply with the site and look lines, or the list, that find it out.\n" }
         return Planner.Sent(system: Self.instructions, prompt: prompt)
     }
 
-    /// The date, and what you two said in the last minutes.
-    static func opening(_ before: [Planner.Exchange], now: Date, zone: TimeZone) -> String {
+    /// The date, what you like, and what you two said in this talk.
+    static func opening(_ before: [Planner.Exchange], likes: [Like] = [], now: Date, zone: TimeZone) -> String {
         let clock = DateFormatter()
         clock.locale = Locale(identifier: "en_US_POSIX")
         clock.timeZone = zone
         clock.dateFormat = "EEEE d MMMM yyyy, HH:mm"
         var prompt = "It is \(clock.string(from: now)).\n"
+        if !likes.isEmpty {
+            prompt += "\nWhat the user told Friday about themselves, some other day:\n" + likes.map { "\(quoted($0.words))\n" }.joined()
+            prompt += "Go by it in what you look for and suggest, unless they say otherwise now. Where it has nothing to do with it, don't bring it up.\n"
+        }
         if !before.isEmpty {
-            prompt += "\nEarlier in this talk:\n"
+            prompt += "\nEarlier in this talk:\n" + WhatWasRead.note(for: before.map(\.answer).joined())
             for one in before { prompt += "The user said: \(quoted(one.question))\nYou answered: \(quoted(one.answer))\n" }
             prompt += "\n"
         }
@@ -84,12 +97,12 @@ public struct Router: Sendable {
         return last.hasSuffix("?") && last.firstMatch(of: #/(?i)\b(?:(?:want|like|need) me to|(?:shall|should|can|could|may) I) (?:\w+ )?(?:open|look|check|find|search|go|pull|take|show|bring|see|get|read)\b/#) != nil
     }
 
-    public func ask(_ sent: Planner.Sent) async throws -> (route: Route, answer: BrainAnswer) {
+    public func ask(_ sent: Planner.Sent, isAboutEarlier: Bool = false) async throws -> (route: Route, answer: BrainAnswer) {
         let answer = try await brain.answer(system: sent.system, prompt: sent.prompt)
-        return (Self.read(answer.text), answer)
+        return (Self.read(answer.text, isAboutEarlier: isAboutEarlier), answer)
     }
 
-    static func read(_ text: String) -> Route {
+    static func read(_ text: String, isAboutEarlier: Bool = false) -> Route {
         var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // Some answers come wrapped as code.
         let lines = text.split(whereSeparator: \.isNewline)
@@ -105,7 +118,8 @@ public struct Router: Sendable {
                 // One job is an ordinary task, and its answer is the answer.
                 if errand.jobs.count == 1 {
                     switch errand.jobs[0].place {
-                    case .app(let name): return .app(name)
+                    // What "that" is stands only in the line.
+                    case .app(let name): return isAboutEarlier && !errand.jobs[0].onlyOpens ? .several(errand) : .app(name)
                     case .site(let address): return .site(address)
                     case .look: return .look
                     case .ask: return .need(errand.jobs[0].words)
@@ -124,8 +138,9 @@ public struct Router: Sendable {
 
         1. A question or small talk you can answer yourself: reply with only the answer. It is read out loud, so use plain sentences: no lists, no headings, no Markdown, no links. Write a handle, an address, a price or a code exactly as it is written, such as @quiet_otter: the voice says it in words by itself. One or two short sentences, or up to five if they ask you to explain or write something. Use the user's language.
         2. Something to do in an app on the Mac: reply with one line, app "NAME", with the app's usual English name on a Mac. For example: app "Music". A reminder is app "Reminders", an event is app "Calendar", a note is app "Notes", a setting of the Mac is app "System Settings".
-        3. Something to do, but one thing is missing that you can't know: reply with one line, need "QUESTION". If the user named the two or three answers themselves, end it with them, so that each gets a button: need "Which day: Monday or Tuesday?". If they want to send a message and didn't say in which app, reply need "In which app?".
-        4. A website to open, or something to look for on the web: reply with one line, site "ADDRESS". For example: site "github.com", or site "google.com/search?q=cheap+flights". That only opens the page. If they want to know something that is written there, reply with two lines, as in 6: the site, and a look.
+        3. Something to do, but something is missing that you can't know: reply with one line, need "QUESTION", and ask for all of it in one short question. If the user named the two or three answers themselves, end it with them, so that each gets a button: need "Which day: Monday or Tuesday?". If they want to send a message and didn't say in which app, reply need "In which app?".
+           A trip needs it before you look anything up. A flight, a train or a bus: from where, to which city, and on which days. A place to stay: which city, and which days. So for "I want to go to Paris, find me flights", reply need "Where do you fly from, and on which days?". A country alone is no city: ask which one. Take what was said earlier in this talk, and ask only for the rest: if it was about Paris, "to France" is Paris, and a place to stay is for the same days. If they don't know or don't mind, or don't say when they go back, look it up without that. Never ask how many people, for which price or with which airline.
+        4. A website to open, or something to look for on the web: reply with one line, site "ADDRESS". For example: site "github.com", or site "google.com/search?q=cheap+flights". That only opens the page. If they want to know something that is written there, reply with two lines, as in 6: the site, and a look. So it is always two lines for flights, trains, places to stay and places to go: they want to hear the best two or three, and not only see a page.
         5. A question about what is on their screen right now, which you can't answer without seeing it: reply with one word, look. The user is then asked, and you get a picture. Not for something you two just talked about.
         6. Something that needs more than one app, or several separate things to do: reply with a list, one job per line, in the order they should happen. Nothing else, no code marks. These lines exist:
         \(NextLines.lines)
