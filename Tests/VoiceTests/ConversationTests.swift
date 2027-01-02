@@ -101,3 +101,31 @@ private struct Hears: Ears {
     (talk.ears, talk.mine, talk.behind) = (Hears(words: "Yes, send it"), [], [0])
     #expect(await talk.answer(for: 5)?.isYours == false)
 }
+
+// MARK: The seconds after an answer
+
+/// You began in time and talk longer than the time lasts: it waits for the end of it, and until it knows the words.
+@Test(.timeLimit(.minutes(1))) @MainActor func whoeverBeganInTimeMayFinish() async throws {
+    let talk = Conversation(volume: 0, room: NoMicrophone())
+    // The microphone goes on, however busy the Mac is.
+    (talk.isHearing, talk.hearingSince, talk.listened) = (true, .now, (1, .now.addingTimeInterval(50)))
+    var isOver = false
+    Task {
+        try await Task.sleep(for: .seconds(0.5))
+        (talk.isHearing, talk.isUnderstanding) = (false, true)
+        try await Task.sleep(for: .seconds(0.3))
+        (talk.isUnderstanding, isOver) = (false, true)
+    }
+    await talk.quiet(until: .now.addingTimeInterval(0.1))
+    #expect(isOver)
+}
+
+/// Silence, a voice that came too late, such as a television, and a microphone that went away in the middle of a word: none of them keeps it open.
+@Test(.timeLimit(.minutes(1))) @MainActor func nothingElseKeepsItOpen() async throws {
+    for (since, heard) in [(nil, 0.0), (0.4, 0.0), (0, -5)] as [(Double?, Double)] {
+        let talk = Conversation(volume: 0, room: NoMicrophone()), began = Date(), end = began.addingTimeInterval(0.2)
+        if let since { (talk.isHearing, talk.hearingSince, talk.listened) = (true, began.addingTimeInterval(since), (1, .now.addingTimeInterval(heard))) }
+        await talk.quiet(until: end)
+        #expect(Date().timeIntervalSince(began) < 2)
+    }
+}

@@ -19,6 +19,8 @@ public final class Conversation {
     public var isAwake = false { didSet { if isAwake != oldValue { update() } } }
     /// Your voice, if only yours counts.
     public var mine: [Float]?
+    /// The next sentence is for Friday without its name, so the star moves with your voice.
+    public var expects = false { didSet { if oldValue, !expects { level(0) } } }
 
     // What happens.
     /// "Hey Friday" and what came after it, or what you said while you held the key.
@@ -180,7 +182,16 @@ public final class Conversation {
     }
 
     var isHearing = false
-    private var hearingSince = Date.distantPast
+    var hearingSince = Date.distantPast
+    /// A sentence has ended, and it is still being turned into words.
+    var isUnderstanding = false
+
+    /// Waits until then, and longer for whoever began to talk in time: until the sentence is over and understood.
+    public func quiet(until end: Date) async {
+        try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
+        // A microphone that went away ends no sentence, so this one isn't waited for.
+        while !Task.isCancelled, hearingSince <= end, isUnderstanding || isHearing && listened.at.timeIntervalSinceNow > -1.5 { try? await Task.sleep(for: .milliseconds(100)) }
+    }
 
     func finishWait(_ sound: [Float]?) {
         guard let one = waiting else { return }
@@ -292,7 +303,7 @@ public final class Conversation {
             isHearing = false
             return await listener.reset()
         }
-        if waiting != nil { level(loudness(samples)) }
+        if waiting != nil || expects { level(loudness(samples)) }
         do {
             let all = try await listener.add(samples)
             listened = (listened.seconds + Double(samples.count) / 16000, .now)
@@ -301,7 +312,11 @@ public final class Conversation {
                 case .began: (isHearing, hearingSince) = (true, .now)
                 case .sentence(let sound):
                     isHearing = false
-                    if waiting != nil { finishWait(sound) } else if stays { behind = sound } else if isAwake { await wake(sound, since: hearingSince) }
+                    if waiting != nil { finishWait(sound) } else if stays { behind = sound } else if isAwake {
+                        isUnderstanding = true
+                        defer { isUnderstanding = false }
+                        await wake(sound, since: hearingSince)
+                    }
                 }
             }
         } catch {

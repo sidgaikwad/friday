@@ -44,7 +44,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     private var ripening: Task<Void, Never>?
     private var isLocked = false
     /// Until then, a sentence without "Hey Friday" counts too.
-    private var goesOnUntil: Date?
+    private var goesOnUntil: Date? { didSet { talk.expects = goesOnUntil != nil } }
     private var goneOn = 0
     /// How often you cut it off, so that nothing goes on by itself after that.
     private var cuts = 0
@@ -266,15 +266,16 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         }
     }
 
-    /// For 10 seconds after an answer, the next sentence is for Friday. After 10 in a row it wants its name once.
+    /// For 10 seconds after an answer, the next sentence is for Friday, however long it gets. After 10 in a row it wants its name once.
     private func goOn() {
         guard model.settings.talksOn, talk.isAwake, bySpeech, goneOn < 10, work == nil else { return }
-        goesOnUntil = .now.addingTimeInterval(10)
+        let end = Date.now.addingTimeInterval(10)
+        goesOnUntil = end
         hiding?.cancel()
         bar.show(.listening(""))
         model.bar = .listening("")
         hiding = Task {
-            try? await Task.sleep(for: .seconds(10))
+            await talk.quiet(until: end)
             if !Task.isCancelled, work == nil { endTalk() }
         }
     }

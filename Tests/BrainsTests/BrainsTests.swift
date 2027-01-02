@@ -80,3 +80,19 @@ private func code(_ stop: String, error: Bool = false) -> Data {
     #expect(try body(ChatAPI(.google, key: "k", model: "other").request(system: "S", prompt: "P"))["model"] as? String == "other")
     #expect(BrainModel.claude[0].id == plannerModel)
 }
+
+#if os(macOS)
+/// Each question starts Claude Code anew. Its own updates and reports would make you wait every time.
+@Test func claudeCodeOnlyAnswers() async throws {
+    let program = FileManager.default.temporaryDirectory.appending(path: "claude-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: program) }
+    try Data("""
+        #!/bin/sh
+        if [ "$1" = auth ]; then echo '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"max"}'; exit; fi
+        echo "{\\"type\\":\\"result\\",\\"is_error\\":false,\\"stop_reason\\":\\"end_turn\\",\\"result\\":\\"quiet: $CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, key: $ANTHROPIC_API_KEY\\"}"
+        """.utf8).write(to: program)
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: program.path)
+    let brain = try await ClaudeCode(at: program.path)
+    #expect(try await brain.answer(system: "", prompt: "Hello").text == "quiet: 1, key: ")
+}
+#endif
