@@ -7,7 +7,7 @@ extension BigTask {
     static let all = [handle, journey, banner, pictureBanner, twelveLines, fivePrices, week, form, table, otherWay, badPage]
 
     static let handle = BigTask(number: "1", title: "Instagram handle", said: "Open Instagram and tell me my Instagram handle",
-        wrong: { mac, heard in missing(heard.replacing(" underscore ", with: "_"), ["quiet_otter"], in: "the answer") + (mac.opened.contains { $0.absoluteString.contains("instagram") } ? [] : ["Instagram wasn't opened"]) },
+        wrong: { mac, heard in missing(heard, ["quiet_otter"], in: "the answer") + (mac.opened.contains { $0.absoluteString.contains("instagram") } ? [] : ["Instagram wasn't opened"]) },
         brain: .init(route: #"site "instagram.com" "Open Instagram""#, sees: { _, window in "Your handle is \(find(/\w+_otter/, in: window))." }))
 
     static let journey = BigTask(number: "2", title: "Flight, calendar, reminder, hotels, message",

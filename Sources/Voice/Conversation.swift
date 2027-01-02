@@ -192,6 +192,7 @@ public final class Conversation {
     // MARK: Speaking
 
     public func say(_ text: String, as other: String? = nil) async {
+        let text = Aloud.words(text)
         guard !text.isEmpty else { return }
         hush()
         isSpeaking = true
