@@ -171,3 +171,25 @@ private let wish = "Find out what the lamp costs on lampland.example and make a 
     #expect(!one.events.contains(.learned(said)) && learned.withLock { $0?.list.isEmpty == true })
     #expect(one.keeps.words("In Notes: a blue heron.", went: true) == "3 of 4 steps are done")
 }
+
+/// The note that is open is another one. No AI hears what the others are called.
+@Test func aNoteThatIsThereIsOpenedByItsNameAndRead() async throws {
+    let mac = try PretendMac(.init(note: "Diary of secrets", otherNotes: ["Garden jobs\nSow beans, 3 March", "Trip"]))
+    defer { mac.remove() }
+    let use: (inout Engine) -> Void = { engine in
+        (engine.hands, engine.installed) = ({ mac.hands($0) }, { mac.installed })
+        engine.frontWindow = { _ in FrontWindow(app: "Notes") { Data(mac.notes.look().items.compactMap(\.value).joined().utf8) } }
+    }
+    let brain = Planning(["app \"Notes\" \"Open the note called garden\"\nlook \"All lines\""], sees: ["Sow beans, 3 March"])
+    let one = await tell("Read my garden note in Notes and tell me what it says", brain, change: use, one: nil)
+    #expect(one.outcome == .answered("Sow beans, 3 March", usedAI: true) && mac.notes.look().items.contains { $0.value?.hasPrefix("Garden jobs") == true })
+    let heard = await (brain.plans + brain.looks).joined()
+    #expect(!heard.contains("Diary") && !heard.contains("Trip") && !heard.contains("jobs"))
+    // Alone it needs no AI at all. And one that only the AI named stays shut.
+    let alone = Planning([])
+    #expect(await tell("Open my trip note in Notes", alone, change: use, one: nil).outcome == .done("The note is open", usedAI: false))
+    #expect(await alone.calls == 0)
+    let other = await tell("Read my garden note in Notes and tell me what it says", Planning(["app \"Notes\" \"Open the note called Diary\"\nlook \"All lines\"", "finish \"I can't\""]), change: use, one: nil)
+    #expect(other.outcome == .cannot("I can't") || other.outcome == .stopped("I can't"))
+    #expect(mac.notes.look().items.contains { $0.value == "Trip" })
+}

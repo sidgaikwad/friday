@@ -24,7 +24,7 @@ public struct Errand: Codable, Equatable, Sendable {
         public var needs: [Int] { words.matches(of: /\{(\d{1,2})\}/).compactMap { Int($0.output.1) } }
 
         /// "Open Notes" and nothing more, which may be done as often as needed.
-        public var onlyOpens: Bool { if case .app(let name) = place { Self.onlyOpens(words, name) } else { false } }
+        public var onlyOpens: Bool { if case .app(let name) = place { Self.onlyOpens(words, name) || name == AppGuide.notes.app && NoteName.asked(words) != nil } else { false } }
 
         /// "Open Safari" and nothing more needs no AI.
         public static func onlyOpens(_ said: String, _ app: String) -> Bool {

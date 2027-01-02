@@ -228,6 +228,25 @@ public final class AppHands {
         }
     }
 
+    /// The title is the first line of a note, so the box proves that the right one is open.
+    public func openNote(_ name: String) async throws -> String? {
+        guard case .app(let app, _) = home, app.bundleID == AllowedApp.notes.bundleID else { return "I can't look for a note here" }
+        try stop.check()
+        var left = 3000
+        let rows = NotesWindow.rows(try window().node(&left)), (place, why) = NoteName.find(name, among: rows.map(\.title))
+        guard let place else { return why }
+        guard isInFront() else { throw NothingDone("the app isn't in front any more") }
+        try rows[place].handle.set("AXSelected", kCFBooleanTrue)
+        for _ in 0..<30 {
+            try stop.check()
+            var left = 3000
+            let note = WindowReader.read(NotesWindow.onlyWhatIsNeeded(try window().node(&left))).first { $0.item.kind == .field }?.item.value
+            if let note, mightBe(String(note.drop(while: \.isWhitespace).prefix { !$0.isNewline }), name) { return nil }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        return "I picked the note called \(name), and it didn't open"
+    }
+
     /// Call this when you said yes to a question. Without it, nothing is sent in a strict app.
     public func approve(_ question: Question) {
         approved = question.who.flatMap { who in question.what.map { (who, $0) } }

@@ -60,7 +60,7 @@ public func sameName(_ a: String, _ b: String) -> Bool {
 }
 
 /// Whether `name` holds `wanted` as whole words, ignoring capitals and accents.
-func mightBe(_ name: String, _ wanted: String) -> Bool {
+public func mightBe(_ name: String, _ wanted: String) -> Bool {
     func endsWord(_ next: Character?) -> Bool { next.map { !$0.isLetter && !$0.isNumber } ?? true }
 
     let name = folded(name)

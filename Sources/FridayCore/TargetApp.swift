@@ -30,6 +30,9 @@ public protocol TargetApp {
     /// Moves the cursor out of a one-line box, so that the app keeps what was typed. False if there was none.
     func leaveBox() async throws -> Bool
 
+    /// Opens the note that you named, and no other. Says why not, or `nil` once it is open.
+    func openNote(_ name: String) async throws -> String?
+
     /// One picture of the window, for finding out what its buttons without a name are. Each has its number on it, and
     /// everything that `mayShow` says no to is covered. `nil` if there are no such buttons.
     func picture(_ mayShow: @escaping @Sendable (String) -> Bool) async throws -> Data?
@@ -46,6 +49,7 @@ public protocol TargetApp {
 
 extension TargetApp {
     public func change(_ old: String, to new: String, in id: Int) async throws { throw NothingDone("words that are there already can't be changed here") }
+    public func openNote(_ name: String) async throws -> String? { "I can't look for a note here" }
     public func leaveBox() async throws -> Bool { false }
     public func picture(_ mayShow: @escaping @Sendable (String) -> Bool) async throws -> Data? { nil }
     public func call(_ names: [Int: String]) {}

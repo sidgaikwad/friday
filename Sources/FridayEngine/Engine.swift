@@ -620,6 +620,14 @@ public struct Engine: Sendable {
                 if let hands { try await hands(app).open(app.name) } else { try await AppHands(known.app, at: app.url, stop: stop).bringUp(app.name) }
                 return .done("\(app.name) is open", usedAI: false)
             }
+            if app.name == AppGuide.notes.app, let name = NoteName.asked(wish.said) {
+                // What was read somewhere can't say which of your notes to open.
+                guard NoteName.isYours(name, in: yours ?? wish.words) else { return cannot("The user didn't name that note") }
+                let hands = reach(app, known.app, stop: stop)
+                try await hands.open(app.name)
+                if let why = try await hands.openNote(name) { return cannot(why) }
+                return .done("The note is open", usedAI: false)
+            }
             return try await runPrepared(wish, known, in: app, allowedBy: yours, stop: stop, with: you)
         }
         guard let allowed = AllowedApp.other(app) else { return cannot("I never touch \(app.name)") }

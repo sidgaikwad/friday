@@ -72,7 +72,7 @@ public struct NextLines: Sendable {
         - Another program does each app line, and it sees only that line. So write it as a full request with everything it needs: names, exact words, times, and dates as day, month and year.
         - {2} stands for what came of line 2, and the whole of it. Use it for what the user chose or what was found, such as "Add an event: Flight to Rome, 5 May 2027 at {2}". Only for a look, ask or app line above it.
         - One line for each thing: two events are two lines, two reminders are two lines, one message to one person is one line. But many of the same kind, from one look or one sentence, are one line: app "Reminders" "Add a reminder for each of these, with its own date: {2}".
-        - In Notes only a new note can be made. To read the note that is open there, write two lines: app "Notes" "Open Notes", and a look.
+        - In Notes only a new note can be made. To read one that is there, write two lines: app "Notes" "Open the note called NAME", with the words the user named it with, and a look. Without a name: app "Notes" "Open Notes", and a look at the one that is open.
         - look only right after a site or app line, when the user wants to know what is written there, or a later line needs it. Say exactly what is needed. The user has to agree before the first one.
         - ask only for a choice that is the user's, or for what can't be found anywhere, and only if a later line needs it.
         """

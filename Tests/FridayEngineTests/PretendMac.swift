@@ -16,6 +16,8 @@ final class PretendMac: @unchecked Sendable {
         var bannerIsAPicture = false
         /// Reminders has a button that would send its list to everybody.
         var shares = false
+        /// Notes that are there and not open.
+        var otherNotes: [String] = []
         /// What is in Calendar already.
         var events: [String] = []
     }
@@ -30,7 +32,7 @@ final class PretendMac: @unchecked Sendable {
     private(set) var looks = 0
 
     init(_ setup: Setup = Setup()) throws {
-        notes = PretendNotes(old: setup.note)
+        notes = PretendNotes(old: setup.note, others: setup.otherNotes)
         chat = PretendChat(["Ben", "Ada", "Choir", "Nora", "Football", "Lena", "Omar"])
         chat.appName = "WhatsApp"
         strange = Dictionary(uniqueKeysWithValues: [Self.reminders(setup), Self.calendar(setup), Self.sheet(), Self.studio(setup), Self.browser()].map { ($0.name, $0) })

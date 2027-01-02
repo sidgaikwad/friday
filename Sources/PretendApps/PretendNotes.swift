@@ -10,10 +10,17 @@ public final class PretendNotes: TargetApp {
     public var corrects: (from: String, to: String)?
     public private(set) var now: Duration = .zero
 
-    public init(old: String = "My old note") { notes = [old] }
+    /// The last one is open at first.
+    public init(old: String = "My old note", others: [String] = []) { (notes, open) = (others + [old], others.count) }
 
     public func look() -> Screen { Screen([Item(.button, "New Note", id: 1), Item(.field, "Note", value: notes[open], id: 2)]) }
     public func open(_ name: String) throws { guard name == "Notes" else { throw NothingDone("no such app") } }
+
+    public func openNote(_ name: String) -> String? {
+        let (place, why) = NoteName.find(name, among: notes.map { String($0.prefix { !$0.isNewline }) })
+        if let place { open = place }
+        return place == nil ? why : nil
+    }
 
     public func press(_ id: Int) {
         guard id == 1, !newIsDead else { return }

@@ -72,6 +72,14 @@ private func notes(_ boxes: Int = 1, value: String? = "") -> Node<Int> {
     #expect(!outline.contains("Secret") && !outline.contains("secret") && outline.contains("Delete"))
 }
 
+@Test func theNoteYouNamedIsFoundByItsTitleAlone() {
+    func row(_ texts: String...) -> Node<Int> { node("AXRow", [node("AXCell", texts.map { node("AXStaticText", value: $0) })]) }
+    let window = node("AXWindow", "Notes", [node("AXOutline", [row("Garden")]), node("AXScrollArea", [node("AXTable", [row("Garden jobs", "Monday", "Sow beans"), row("Trip", "Sunday", "Ask about the garden")])])])
+    let titles = NotesWindow.rows(window).map(\.title)
+    #expect(titles == ["Garden jobs", "Trip"] && NoteName.find("garden", among: titles).place == 0)
+    #expect(NotesWindow.rows(notes()).map(\.title) == ["Secret plan"])
+}
+
 @Test func aPasswordIsNeverRead() {
     var box = node("AXTextField", "Password", value: "hunter2")
     box.subrole = "AXSecureTextField"
