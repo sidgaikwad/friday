@@ -204,3 +204,13 @@ private let handle = "site \"chirp.example\" \"Your profile\"\nlook \"Which hand
         #expect(errand.reading(for: said) == errand)
     }
 }
+
+@Test func whichNoteYouMeanIsReadByPlainCode() {
+    for (said, name) in [
+        ("Open the note called garden jobs", "garden jobs"), ("open my garden note", "garden"), ("Open the note \"Trip\" in Notes", "Trip"), ("Friday, please open the packing list note in my Notes app.", "packing list"), ("Show me the note about bees", "bees"),
+    ] { #expect(NoteName.asked(said) == name, "\(said)") }
+    for said in ["Open Notes", "open a new note", "Open my last note", "Make a note called bees", "Open the garden note and read it", "open note", "Delete the garden note"] { #expect(NoteName.asked(said) == nil, "\(said)") }
+    #expect(NoteName.find("trip", among: ["Trip", "Trip to Oslo"]).place == 0)
+    let (none, why) = NoteName.find("garden", among: ["Garden jobs", "Garden tools", "Diary"])
+    #expect(none == nil && !why.contains("jobs") && NoteName.find("bees", among: ["Diary"]).why == "I don't see a note called bees in the list")
+}

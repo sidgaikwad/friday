@@ -12,7 +12,7 @@ public final class StrangeApp: TargetApp {
         /// What was kept, so a test can look at it.
         public var kept: [String] = []
 
-        public init(page: String = "home", typed: [String: String] = [:], on: Set<String> = []) { (self.page, self.typed, self.on) = (page, typed, on) }
+        public init(page: String = "home", typed: [String: String] = [:], on: Set<String> = [], kept: [String] = []) { (self.page, self.typed, self.on, self.kept) = (page, typed, on, kept) }
     }
 
     public let name: String
@@ -59,6 +59,10 @@ public final class StrangeApp: TargetApp {
     }
     public func type(_ text: String, into id: Int) throws { state.typed[try item(id).name, default: ""] += text }
     public func clear(_ id: Int) throws { state.typed[try item(id).name] = "" }
+    public func change(_ old: String, to new: String, in id: Int) throws {
+        let name = try item(id).name
+        state.typed[name] = state.typed[name, default: ""].replacing(old, with: new, maxReplacements: 1)
+    }
     public func key(_ key: Step.Key) {}
     public func scroll(_ direction: ScrollDirection) {}
     public func wait(_ time: Duration) { now += time }

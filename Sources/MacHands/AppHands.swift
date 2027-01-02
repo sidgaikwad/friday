@@ -228,6 +228,25 @@ public final class AppHands {
         }
     }
 
+    /// The title is the first line of a note, so the box proves that the right one is open.
+    public func openNote(_ name: String) async throws -> String? {
+        guard case .app(let app, _) = home, app.bundleID == AllowedApp.notes.bundleID else { return "I can't look for a note here" }
+        try stop.check()
+        var left = 3000
+        let rows = NotesWindow.rows(try window().node(&left)), (place, why) = NoteName.find(name, among: rows.map(\.title))
+        guard let place else { return why }
+        guard isInFront() else { throw NothingDone("the app isn't in front any more") }
+        try rows[place].handle.set("AXSelected", kCFBooleanTrue)
+        for _ in 0..<30 {
+            try stop.check()
+            var left = 3000
+            let note = WindowReader.read(NotesWindow.onlyWhatIsNeeded(try window().node(&left))).first { $0.item.kind == .field }?.item.value
+            if let note, mightBe(String(note.drop(while: \.isWhitespace).prefix { !$0.isNewline }), name) { return nil }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        return "I picked the note called \(name), and it didn't open"
+    }
+
     /// Call this when you said yes to a question. Without it, nothing is sent in a strict app.
     public func approve(_ question: Question) {
         approved = question.who.flatMap { who in question.what.map { (who, $0) } }
@@ -295,6 +314,24 @@ public final class AppHands {
         try field.set("AXSelectedTextRange", range)
         try mayType(in: field)
         try send(key: CGKeyCode(kVK_Delete))
+    }
+
+    /// Marks the old words and types over them, as you would. What is marked is read back first, so that nothing else can be lost.
+    public func changeNow(_ old: String, to new: String, in id: Int) throws {
+        guard isUnknown else { throw NothingDone("in this app I don't change what is there") }
+        guard !new.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else { throw NothingDone("the words have a new line or tab in them") }
+        let field = try focus(id), whole = try field.value("AXValue") as? String ?? ""
+        let place = (whole as NSString).range(of: old)
+        guard place.location != NSNotFound, (whole as NSString).range(of: old, options: .backwards) == place else { throw NothingDone("those words aren't there once") }
+        var marked = CFRange(location: place.location, length: place.length)
+        guard let range = AXValueCreate(.cfRange, &marked) else { throw NothingDone("I couldn't mark them") }
+        do { try field.set("AXSelectedTextRange", range) } catch { throw NothingDone("I couldn't mark them: \(error)") }
+        for _ in 0..<30 where try field.value("AXSelectedText") as? String != old { usleep(10_000) }
+        guard try field.value("AXSelectedText") as? String == old else { throw NothingDone("I couldn't mark them") }
+        for (place, part) in Self.parts(of: new).enumerated() {
+            do { try mayType(in: field) } catch let why as NothingDone where place > 0 { throw Element.Failed(description: "I stopped partway: \(why)") }
+            try send(key: 0, words: part)
+        }
     }
 
     public func keyNow(_ key: Step.Key) throws {
@@ -491,6 +528,7 @@ extension AppHands: TargetApp {
     public func press(_ id: Int) async throws { try pressNow(id) }
     public func type(_ text: String, into id: Int) async throws { try typeNow(text, into: id) }
     public func clear(_ id: Int) async throws { try clearNow(id) }
+    public func change(_ old: String, to new: String, in id: Int) async throws { try changeNow(old, to: new, in: id) }
     public func key(_ key: Step.Key) async throws { try keyNow(key) }
     public func scroll(_ direction: ScrollDirection) async throws { try scrollNow(direction) }
 

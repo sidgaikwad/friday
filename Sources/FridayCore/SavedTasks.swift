@@ -67,7 +67,7 @@ extension Stop {
             switch line.step {
             case .press(let target), .maybePress(let target): target.kind != .row
             case .key: true
-            case .open, .type, .check, .read, .ask, .done, .look: false
+            case .open, .type, .change, .check, .read, .ask, .done, .look: false
             }
         }
     }
@@ -76,6 +76,7 @@ extension Stop {
     /// False if something else is there, or it can't tell.
     public func takeBackWhatWasTyped(for permit: Permit, in app: some TargetApp) async throws -> Bool {
         for line in proven + [unproven].compactMap({ $0 }) {
+            if case .change = line.step { return false }
             guard case .type(let field, let text) = line.step else { continue }
             func box() async throws -> Item? {
                 guard case .screen(let screen) = try await app.carefulLook(),
@@ -102,7 +103,7 @@ extension Step {
     fileprivate var control: Target? {
         switch self {
         case .press(let target), .check(.see(let target, _)): target.kind == .button || target.kind == .field ? target : nil
-        case .type(let field, _): Target(.field, field)
+        case .type(let field, _), .change(let field, _, _): Target(.field, field)
         case .read(let display): Target(.display, display)
         case .open, .maybePress, .key, .ask, .done, .look, .check(.gone): nil
         }

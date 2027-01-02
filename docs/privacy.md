@@ -11,6 +11,9 @@ Friday has no server and no account, and it reports nothing to us. Things go out
 | It is stuck on a button with no name, and Screen Recording is on | your brain | One picture of that window, with private things covered |
 | **You ask about your screen:** "what should I fill here?" | your brain | One picture of the window in front, **with everything you can see in it,** and the name of the app. Only password boxes and card numbers are covered |
 | You ask for something that is written on a website: "what's the cheapest train to Jaipur?" | that website, in your browser. Then your brain, **after your yes** | The address. Then one picture of that window, as above, for each page that is read. Your brain writes the address before any page is read, from your words and what you two said in the last 10 minutes |
+| A task needs to know what stands in a box, such as "change the handle in my banner" | your brain, and the live company if you picked one, **after your yes** | The words in that one box. Never of a box for a password or a key, or one with a card number in it |
+| A step of a bigger task didn't work, or the next one depends on what was found | your brain | Your words again, the steps so far, and what was found or read for this task, whole |
+| Your words name something you told Friday to remember: "put my Twitch handle there" | your brain | That one thing, and no other |
 | Live line on, in an unknown app | OpenAI or Google | The same words and names as above. No picture |
 | **Live talk** on | OpenAI or Google | **Your voice,** what was said in the last 10 minutes, and how each task ended, with the names in it |
 | A voice from ElevenLabs or Hugging Face | ElevenLabs, or Hugging Face and fal.ai | What Friday says. Not your voice |
@@ -47,13 +50,14 @@ Your voice becomes text on the iPhone. With "Hey Friday" on, the microphone stay
 
 - **Your voice,** unless live talk is on. It becomes text on your Mac.
 - **Names of people, notes and lists that you didn't say,** unless you ask about your screen. In an unknown app, a name Friday isn't sure about is hidden, and only counted.
-- **What is typed in a box,** unless you ask about your screen. Passwords always.
+- **What is typed in a box,** unless you ask about your screen, or say yes when a task asks. Passwords always.
 - **Your keys.** They are in the Keychain of your Mac or your iPhone, never in a file or a log. Zepto's key only ever goes back to Zepto. **Disconnect** deletes it, your address and the last order's page from the iPhone, and asks Zepto to end it. What is in the cart at Zepto stays there, and so does an order.
 
 ## When it looks at your screen
 
 - **Only when you ask.** "Look at this page", "what does this error mean?" and the like. If you didn't plainly ask but it needs to see something, it asks first and says which app. A page that Friday opened to answer your question is one of those.
-- **One window, one picture, one answer.** Not the whole screen, and not again by herself. The picture is never saved on your Mac.
+- **One yes for one task.** If a task has to look more than once, it asks: "May I look at your windows for this task? The pictures and the words in them go to" your brain, and to the live company too if you picked one; the question names both. The yes is for the windows of that task, and ends with it. The pill says each time what it looks at. A no counts for the whole task.
+- **One window, one picture, one answer.** Not the whole screen, and not again by herself, except in a task you said yes to. The picture is never saved on your Mac.
 - **Never** a password manager, or an app you told it to leave alone in **Safety**.
 - **What is covered:** password boxes it can find, and numbers that look like a bank card. A password you made visible, a code or a private message is not covered. Close it first, or don't ask.
 

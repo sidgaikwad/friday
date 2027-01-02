@@ -21,7 +21,41 @@ public struct Typer: Sendable {
         _ text: String, field: String, place: String?, in app: some TargetApp
     ) async throws -> Outcome {
         let target = Target(.field, field)
-        let ready: Ready = try await Patience(limit: limit, pause: pause).keepTrying(in: app) {
+        switch try await ready(target, place, in: app, for: { $0.isEmpty ? .yes(text) : .no("\(target) already says \(quoted($0))") }) {
+        case .no(let why): return .stopped(why, mayHaveHappened: false)
+        case .yes(let id, let words): return try await prove("typing in \(target)", target, words, place, in: app) { try await app.type(text, into: id) }
+        }
+    }
+
+    /// Changes one part of what stands in a field. The old words must stand there exactly once, and everything around them must still be there after it.
+    public func change(_ old: String, to new: String, field: String, place: String?, in app: some TargetApp) async throws -> Outcome {
+        let target = Target(.field, field)
+        let found = try await ready(target, place, in: app) { value in
+            let parts = value.components(separatedBy: old)
+            return switch parts.count {
+            case 1: .no("\(quoted(old)) isn't in \(target)")
+            case 2: .yes(parts.joined(separator: new))
+            default: .no("\(quoted(old)) is in \(target) \(parts.count - 1) times, so I can't tell which one is meant")
+            }
+        }
+        switch found {
+        case .no(let why): return .stopped(why, mayHaveHappened: false)
+        case .yes(let id, let words): return try await prove("changing \(target)", target, words, place, in: app) { try await app.change(old, to: new, in: id) }
+        }
+    }
+
+    private enum Ready {
+        case yes(id: Int, words: String)
+        case no(String)
+    }
+    private enum Judged {
+        /// With everything that the field should say afterwards.
+        case yes(String)
+        case no(String)
+    }
+
+    private func ready(_ target: Target, _ place: String?, in app: some TargetApp, for judge: (_ value: String) -> Judged) async throws -> Ready {
+        try await Patience(limit: limit, pause: pause).keepTrying(in: app) {
             let screen: Screen
             switch try await app.carefulLook() {
             case .screen(let seen): screen = seen
@@ -36,30 +70,21 @@ public struct Typer: Sendable {
                 guard let value = item.value else {
                     return .settled(.no("I can't read what is in \(target), so I couldn't prove what I typed"))
                 }
-                guard value.isEmpty else { return .settled(.no("\(target) already says \(quoted(value))")) }
-                return .settled(.yes(id: id))
+                return switch judge(value) {
+                case .yes(let words): .settled(.yes(id: id, words: words))
+                case .no(let why): .settled(.no(why))
+                }
             }
         }
-        switch ready {
-        case .no(let why): return .stopped(why, mayHaveHappened: false)
-        case .yes(let id): return try await type(text, id, target, place, in: app)
-        }
     }
 
-    private enum Ready {
-        case yes(id: Int)
-        case no(String)
-    }
-
-    private func type(
-        _ text: String, _ id: Int, _ target: Target, _ place: String?, in app: some TargetApp
-    ) async throws -> Outcome {
+    private func prove(_ doing: String, _ target: Target, _ text: String, _ place: String?, in app: some TargetApp, act: () async throws -> Void) async throws -> Outcome {
         do {
-            try await app.type(text, into: id)
+            try await act()
         } catch let stop as CancellationError {
             throw stop
         } catch {
-            return .stopped("typing in \(target) went wrong: \(error)", mayHaveHappened: !(error is NothingDone))
+            return .stopped("\(doing) went wrong: \(error)", mayHaveHappened: !(error is NothingDone))
         }
         // The place is read together with the words: the right words in the wrong chat are no proof.
         let problem: String? = try await Patience(limit: limit, pause: pause).keepTrying(in: app) {

@@ -38,6 +38,8 @@ public enum Step: Equatable, Sendable {
     /// Press it if it is there, such as a pop-up that only sometimes shows.
     case maybePress(Target)
     case type(field: String, text: String)
+    /// Puts other words in the place of some that stand in a box, and leaves the rest alone. Only in an app nobody prepared.
+    case change(field: String, old: String, new: String)
     case key(Key)
     /// Read what a display says, to tell you. Nobody knows the answer before.
     case read(display: String)
@@ -61,7 +63,7 @@ extension Step {
     /// Whether it does something to the app, so its result must be checked.
     var changesSomething: Bool {
         switch self {
-        case .open, .press, .maybePress, .type, .key: true
+        case .open, .press, .maybePress, .type, .change, .key: true
         case .read, .ask, .done, .check, .look: false
         }
     }
@@ -78,6 +80,7 @@ extension Step: CustomStringConvertible {
         case .open(let app): "open \(quoted(app))"
         case .press(let target): "press \(target)"
         case .maybePress(let target): "maybe press \(target)"
+        case .change(let field, let old, let new): "change field \(quoted(field)) \(quoted(old)) \(quoted(new))"
         case .type(let field, let text): "type field \(quoted(field)) \(quoted(text))"
         case .key(let key): "key \(quoted(key.rawValue))"
         case .read(let display): "read display \(quoted(display))"

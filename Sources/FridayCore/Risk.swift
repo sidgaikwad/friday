@@ -4,6 +4,8 @@ public enum Risk: String, CaseIterable, Sendable {
     case signIn = "sign in"
     /// Restart, log out, lock and the like.
     case system = "control the Mac"
+    /// Others are watching, and what was on air can't be taken back.
+    case live = "start or stop a stream, or end a recording"
 }
 
 /// What the screen says about one action. The plan has no say in it, because an AI wrote the plan.
@@ -176,6 +178,12 @@ enum RiskyWords {
             ],
             anywhere: ["anmelden", "einloggen", "autorisieren"],
             parts: ["ログイン", "サインイン", "登录", "登入", "로그인", "войти", "लॉग इन", "साइन इन"]),
+        List(
+            risk: .live,
+            starts: [
+                "go live", "end live", "stop live", "start live", "start stream", "stop stream", "end stream", "start streaming", "stop streaming", "end streaming",
+                "start broadcast", "stop broadcast", "end broadcast", "start broadcasting", "stop broadcasting", "stop recording", "end recording",
+            ]),
         List(
             risk: .system,
             starts: [

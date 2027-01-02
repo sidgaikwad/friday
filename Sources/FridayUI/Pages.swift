@@ -804,7 +804,7 @@ struct PrivacyPage: View {
         Scroller(name: "Privacy") {
             Card(padding: 20) {
                 VStack(alignment: .leading, spacing: 16) {
-                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words, and the date"] + (model.settings.remembers ? ["Of what you told Friday to remember, only what your sentence uses"] : []) + ["Names of an app's own buttons and boxes", "What you two said in the last 10 minutes"] + (model.permissions[.screen] == true ? ["When you ask about your screen, or for something on a website and you say yes: one picture of the window in front, with everything in it. Passwords and card numbers are covered", "One picture of a window when it is stuck, with private things covered"] : []))
+                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words, and the date"] + (model.settings.remembers ? ["Of what you told Friday to remember, only what your sentence uses"] : []) + ["Names of an app's own buttons and boxes", "What you two said in the last 10 minutes", "In a bigger task, what was found so far", "If you say yes for a task: the words in a box it has to change"] + (model.permissions[.screen] == true ? ["When you ask about your screen, or for something on a website and you say yes: one picture of the window in front, with everything in it. One yes is for all windows of that task. Passwords and card numbers are covered", "One picture of a window when it is stuck, with private things covered"] : []))
                     if let live = model.live {
                         Hairline().padding(.leading, -16)
                         side("Goes to \(live.name)", "arrow.up.right", theme.warn, ["The same as above, in an app Friday doesn't know"] + (model.settings.talksLive ? ["Your voice, while you talk live", "What you two said in the last 10 minutes", "How each task ended, with the names in it"] : []))
@@ -814,7 +814,7 @@ struct PrivacyPage: View {
                         side("Goes to your iPhone", "arrow.up.right", theme.warn, ["What I ask you, with the name and the message in it", "How a task went that you asked for there"])
                     }
                     Hairline().padding(.leading, -16)
-                    side("Stays on this Mac", "lock.fill", theme.good, (model.settings.talksLive && model.live != nil ? [] : ["Your voice"]) + ["Names of people, notes and lists that you didn't say, unless you ask about your screen", "What is typed in a box, unless you ask about your screen", "Passwords"] + ([.elevenLabs, .huggingFace].contains(model.settings.mouth) ? [] : ["What you told Friday to remember, until a sentence of yours uses it"]) + (model.settings.talksLive && model.live != nil ? [] : ["How full your memory, battery and disk are"]))
+                    side("Stays on this Mac", "lock.fill", theme.good, (model.settings.talksLive && model.live != nil ? [] : ["Your voice"]) + ["Names of people, notes and lists that you didn't say, unless you ask about your screen", "What is typed in a box, unless you ask about your screen or say yes to it", "Passwords"] + ([.elevenLabs, .huggingFace].contains(model.settings.mouth) ? [] : ["What you told Friday to remember, until a sentence of yours uses it"]) + (model.settings.talksLive && model.live != nil ? [] : ["How full your memory, battery and disk are"]))
                 }
             }
             Part("Last request", note: model.lastSent == nil ? nil : "Nothing else was sent with it.") {

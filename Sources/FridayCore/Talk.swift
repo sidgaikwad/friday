@@ -57,8 +57,8 @@ public struct Router: Sendable {
 
     /// Your words, the date, and what you and Friday said in the last minutes. Not your list of apps, and nothing from the screen.
     /// `offered`: what the AI offered to do, instead of doing it.
-    public func request(_ said: String, exchanges: [Planner.Exchange] = [], before: [Planner.Exchange] = [], offered: String? = nil, now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
-        var prompt = Self.opening(before, now: now, zone: zone) + Planner.Wish(said, exchanges).told
+    public func request(_ said: String, exchanges: [Planner.Exchange] = [], facts: [Fact] = [], before: [Planner.Exchange] = [], offered: String? = nil, now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
+        var prompt = Self.opening(before, now: now, zone: zone) + Planner.Wish(said, exchanges, facts: facts).told
         if let offered { prompt += "You answered: \(quoted(offered))\nDon't offer it. The user wants to know it, so reply with the site and look lines, or the list, that find it out.\n" }
         return Planner.Sent(system: Self.instructions, prompt: prompt)
     }
@@ -122,23 +122,18 @@ public struct Router: Sendable {
     static let instructions = """
         You are Friday, a friendly voice assistant on the user's Mac. The user said something without naming an app. Decide which of these six it is, and reply with exactly one of them:
 
-        1. A question or small talk you can answer yourself: reply with only the answer. It is read out loud, so use plain sentences: no lists, no headings, no Markdown, no links. One or two short sentences, or up to five if they ask you to explain or write something. Use the user's language.
+        1. A question or small talk you can answer yourself: reply with only the answer. It is read out loud, so use plain sentences: no lists, no headings, no Markdown, no links. Write a handle, an address, a price or a code exactly as it is written, such as @quiet_otter: the voice says it in words by itself. One or two short sentences, or up to five if they ask you to explain or write something. Use the user's language.
         2. Something to do in an app on the Mac: reply with one line, app "NAME", with the app's usual English name on a Mac. For example: app "Music". A reminder is app "Reminders", an event is app "Calendar", a note is app "Notes", a setting of the Mac is app "System Settings".
         3. Something to do, but one thing is missing that you can't know: reply with one line, need "QUESTION". If the user named the two or three answers themselves, end it with them, so that each gets a button: need "Which day: Monday or Tuesday?". If they want to send a message and didn't say in which app, reply need "In which app?".
         4. A website to open, or something to look for on the web: reply with one line, site "ADDRESS". For example: site "github.com", or site "google.com/search?q=cheap+flights". That only opens the page. If they want to know something that is written there, reply with two lines, as in 6: the site, and a look.
         5. A question about what is on their screen right now, which you can't answer without seeing it: reply with one word, look. The user is then asked, and you get a picture. Not for something you two just talked about.
         6. Something that needs more than one app, or several separate things to do: reply with a list, one job per line, in the order they should happen. Nothing else, no code marks. These lines exist:
-        app "NAME" "ONE THING TO DO THERE"
-        site "ADDRESS" "WHAT THE PAGE IS FOR"
-        look "WHAT TO FIND OUT FROM THE PAGE OR WINDOW IN FRONT"
-        ask "ONE SHORT QUESTION TO THE USER", again with the answers the user named: ask "Which day: Monday or Tuesday?"
+        \(NextLines.lines)
 
         For the list:
-        - Another program does each app line, and it sees only that line. So write it as a full request with everything it needs: names, exact words, times, and dates as day, month and year.
-        - One line for each thing: two events are two lines, two reminders are two lines, one message to one person is one line.
-        - In a later line, {2} stands for what came of line 2. Use it for what the user chose or what was found, such as "Add an event: Flight to Rome, 5 May 2027 at {2}". Only for a look, ask or app line above it.
-        - look only right after a site or app line, when the user wants to know what is written there, or a later line needs it. The user is asked before it, and what it finds is told to them at the end.
-        - ask only for a choice that is the user's, and only if a later line needs it. At most two.
+        \(NextLines.rules)
+        - At most two ask lines.
+        - If what comes later depends on what you will find, write only the lines up to there, and then last: then "WHAT IS STILL TO DO". You are asked again, with what was found. Don't if {2} is enough.
         - A message to somebody comes last, and {2} never stands in it if line 2 is an ask: that was said to you, not to them. If they didn't say in which app, reply only need "In which app?".
         - Never buy, book, pay, sign in or delete: open the page, and leave that to the user. Never make up a time, a price, a name or a place that you don't know.
         - Do what they asked and what plainly belongs to it, and no more. At most 12 lines. One app and one thing is never a list.

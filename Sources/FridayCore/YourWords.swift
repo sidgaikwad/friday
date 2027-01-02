@@ -38,9 +38,18 @@ extension Step {
         switch self {
         case .press(let target), .maybePress(let target), .check(.see(let target, _)), .check(.gone(let target)):
             target.kind == .row || target.kind == .title ? [target.name] : []
-        case .open, .type, .key, .read, .ask, .done, .look: []
+        case .open, .type, .change, .key, .read, .ask, .done, .look: []
         }
     }
+}
+
+/// Whether you asked for words that are there already to be changed. Without that, a box that has words in it is left alone.
+enum ChangingWords {
+    private static let verbs = [
+        "change", "replace", "swap", "update", "rename", "correct", "fix", "edit", "instead", "adjust", "modify",
+        "badlo", "badal", "badla", "बदलो", "बदल", "बदला", "andere", "ersetze", "tausche", "korrigiere", "remplace", "change", "corrige", "modifie", "cambia", "reemplaza", "actualiza", "sostituisci", "modifica", "troca", "substitui", "muda", "verander", "vervang",
+    ]
+    static func ask(for words: String) -> Bool { let words = Words(words); return verbs.contains(where: words.hold) }
 }
 
 /// Whether you asked for something to be sent. Friday still asks before it sends.
@@ -78,6 +87,7 @@ enum SendingWords {
         return notSend.contains { words.hold(folded($0)) }
     }
 
+    static var starts: [String] { send.map(folded) }
     static var all: [String] { Array(send) + notSend.flatMap { $0.split(separator: " ").map(String.init) } }
 
     static func ask(for words: String) -> Bool {

@@ -89,13 +89,13 @@ extension BigTask {
         engine.openSite = { site, _, _ in mac.open(site) }
         engine.frontWindow = { _ in mac.window(asPicture: real != nil) }
 
-        // Yes to looking and sending, no to everything that can't be undone. What it asks besides, it must settle itself.
+        // Yes to looking and sending, no to everything that can't be undone and to an address that nobody named. What it asks besides, it must settle itself.
         let answer = answer, asked = Mutex<[String]>([]), steps = Mutex(0)
         let you = Engine.You(
             tell: { if case .step = $0 { steps.withLock { $0 += 1 } } },
             agree: { question in
                 asked.withLock { $0.append(question.description) }
-                return question.risk == nil || question.risk == .send
+                return (question.risk == nil || question.risk == .send) && !question.description.contains("open this page")
             },
             answer: { question in
                 asked.withLock { $0.append(question) }

@@ -61,7 +61,7 @@ extension Permit {
             case .press(let target), .maybePress(let target):
                 if let why = refusal(ofPressing: target) { no(why) }
                 if target.kind == .row { place = nil }
-            case .type(let field, _):
+            case .type(let field, _), .change(let field, _, _):
                 if let why = refusal(ofTypingIn: Item(.field, field), place: place) { no(why) }
             case .key(let key):
                 if !actions.contains(.press) { no("the permit doesn't allow pressing") }
@@ -128,7 +128,7 @@ public struct Question: Equatable, Sendable, CustomStringConvertible {
         case .delete: "Delete"
         case .pay: "Pay"
         case .signIn: "Sign in"
-        case .system, nil: "Yes"
+        case .system, .live, nil: "Yes"
         }
     }
 

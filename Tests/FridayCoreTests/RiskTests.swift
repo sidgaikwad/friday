@@ -187,3 +187,16 @@ func aNameFromAPictureIsJudgedLikeAnyOther(name: String) {
         #expect(Screen([Item(.field, "Address", value: "1 Main Street"), button]).judgePress(button) == .risky(risk), "\(name)")
     }
 }
+
+/// While you stream, one wrong press in a long task would end it in front of everybody.
+@Test func noTaskStartsOrEndsAStream() {
+    for name in ["Stop Streaming", "Start Streaming", "Go Live", "End Stream", "End stream now", "Stop Recording", "Yes, stop streaming"] {
+        for kind in [Item.Kind.button, .menuitem] {
+            let button = Item(kind, name), screen = Screen([button])
+            // In a menu, "Stop ..." counts as controlling the Mac already.
+            if kind == .button { #expect(screen.judgePress(button) == .risky(.live), "\(name)") }
+            guard case .refuse = Permit(app: "Streamer", actions: [.press, .type]).gate(pressing: button, on: screen, place: nil) else { Issue.record("\(name) was let through"); continue }
+        }
+    }
+    for name in ["Streaming settings", "Recording quality", "Live preview", "Start Recording"] { #expect(Screen([Item(.button, name)]).judgePress(Item(.button, name)) == .ordinary, "\(name)") }
+}

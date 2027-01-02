@@ -8,14 +8,21 @@ struct ScriptedBrain: Brain {
     /// Its own way in an app: what was wanted there, and everything it was sent. `nil`: the usual way.
     typealias Does = @Sendable (_ app: String, _ wish: String, _ prompt: String) -> String?
 
+    /// How a list goes on, from everything it was sent. `nil`: it ends with why the last line didn't work.
+    typealias GoesOn = @Sendable (_ prompt: String) -> String?
+
     let name = "a script"
     let route: String
     var sees: Sees = { $1 }
     var does: Does = { _, _, _ in nil }
+    var goesOn: GoesOn = { _ in nil }
 
     func answer(system: String, prompt: String, picture: Data) async throws -> BrainAnswer { BrainAnswer(text: sees(prompt, String(decoding: picture, as: UTF8.self))) }
 
     func answer(system: String, prompt: String) async throws -> BrainAnswer {
+        if prompt.contains("\nThe list so far:\n") { return BrainAnswer(text: goesOn(prompt) ?? "finish \"\(prompt.matches(of: /Why: (.*)/).last.map { String($0.output.1) } ?? "That is all.")\"") }
+        // It leaves the marks out around what was read, as it is told to.
+        let prompt = WhatWasRead.bare(prompt)
         let wish = prompt.firstMatch(of: /The user said: "((?:[^"\\]|\\.)*)"/).map { String($0.output.1) } ?? ""
         guard let app = prompt.firstMatch(of: /The app is "([^"]*)"/).map({ String($0.output.1) }) else { return BrainAnswer(text: route) }
         return BrainAnswer(text: does(app, wish, prompt) ?? Self.usual(app, wish, prompt))
