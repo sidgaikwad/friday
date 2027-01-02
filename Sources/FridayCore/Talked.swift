@@ -69,15 +69,23 @@ extension Talked {
         let said = said.replacing("’", with: "'").replacing(/"[^"]*"|“[^”]*”/, with: "x")
         // What comes after "make a note:" is the note.
         let wish = said.prefix { $0 != ":" }
-        return wish.firstMatch(of: pointing) != nil || wish.firstMatch(of: naming) != nil
+        return wish.firstMatch(of: pointing) != nil || wish.firstMatch(of: naming) != nil || wish.firstMatch(of: reminding) != nil || wish.firstMatch(of: telling) != nil
     }
 
     nonisolated(unsafe) private static let pointing = #/
         (?i)\b(?:add|put|send|save|write|note|share|forward|remind|schedule|book|make|create|set|copy|paste|play|open|read|show|delete|remove|move|call|search|find|look|order|buy|pick|take|use|tell|message|text|e?mail|whatsapp|post|do|change|translate|compare)
         (?:\ (?:me|us|myself|him|her|down|up|\p{Lu}\p{L}+))?(?:\ (?:about|of|for|to|at))?(?:\ (?:all|both|one)(?:\ of)?)?
-        \ (?:(?:it|that|this|them|those|these|both)(?=$|[,.!?]|\ (?:in|on|to|into|as|with|for|from|at|by|via|down|up|there|too|also|and|then|now|today|tonight|tomorrow|next|before|after|every|again|please|instead|flight|train|bus|hotel|place|one|ones|address|price|number|date|time|name|list|answer|trip|plan|link)\b)
+        \ (?:(?:it|that|this|them|those|these|both)(?=$|[,.!?]|\ (?:in|on|to|into|as|with|for|from|at|by|via|down|up|there|too|also|and|then|now|today|tonight|tomorrow|next|before|after|every|again|please|instead|ones?|(?:flight|train|bus|hotel|place|address|price|number|date|time|name|list|answer|trip|plan|link|option|idea)s?)\b)
+        |(?:these|those|both)\ (?:of\ )?\p{L}+
         |the\ (?:same|first|second|third|fourth|last|other|cheapest|cheaper|fastest|quickest|best|nearest|closest|earliest|latest)\b)
         /#
+    /// "Remind me to check in for it the day before". Not "remind me to call Mum when it rains".
+    nonisolated(unsafe) private static let reminding = #/
+        (?i)\b(?:remind\ me|reminder)\b.*\ (?:it|that|this|them|those|these|there)
+        (?=$|[,.!?]|\ (?:in|on|at|by|before|after|today|tonight|tomorrow|next|every|again|first|one|two|an?\ (?:day|hour|week)|the\ (?:day|night|morning|evening|week|hour))\b)
+        /#
+    /// "Tell Maya which one I took, and when I land".
+    nonisolated(unsafe) private static let telling = /(?i)\b(?:tell|text|message|whatsapp|e?mail|send|let|write)\b.* (?:which (?:one|flight|train|bus|hotel|place)|(?:when|where|how much|how long) (?:I|I'm|we|we're|it))\b/
     /// "Put the flight in my calendar".
     nonisolated(unsafe) private static let naming = /(?i)\b(?:add|put|save|note|write|send|share|forward|schedule)(?: (?:me|down|\p{Lu}\p{L}+))? the(?: [\p{L}\p{N}'-]+){1,4} (?:in|into|to|on|as)\b/
 }

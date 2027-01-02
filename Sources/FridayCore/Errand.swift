@@ -266,6 +266,8 @@ extension Errand {
     /// What is said at the end. `went`: nothing went wrong. What you said no to isn't wrong.
     public static func ending(_ lines: [Line]) -> (words: String, went: Bool) {
         let done = lines.count { $0.state == .done }
+        // One wish and no answer, or your no.
+        if lines.count == 1, lines[0].state == .left { return ("\((lines[0].proof ?? "I left it out").bare). Nothing was done", false) }
         guard let missing = missing(lines) else { return (lines.count == 1 ? lines[0].proof ?? "Done" : "All \(lines.count) steps are done", true) }
         return ((done == 0 && lines.contains { $0.state == .failed } ? "That didn't work" : "\(done) of \(lines.count) steps are done") + ". " + missing, went(lines))
     }

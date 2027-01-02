@@ -123,3 +123,28 @@ private struct Shut: Error, CustomStringConvertible { let description = "The win
     #expect(await go("forget that I don't like hostels", [""]).outcome == .answered("I forgot that you don't like hostels", usedAI: false))
     #expect(await !go("find me a place in Rome", ["Here."]).brain.prompts[0].contains("hostels"))
 }
+
+/// One wish that waits for your answer isn't "done: 0 of 1 steps".
+@Test func aWishWithoutAnAnswerIsntDone() {
+    func end(_ proof: String) -> (words: String, went: Bool) { Errand.ending([.init(id: 1, place: "Calendar", words: "Add an event: Flight", state: .left, proof: proof)]) }
+    #expect(end("No answer") == ("No answer. Nothing was done", false) && end("You said no") == ("You said no. Nothing was done", false))
+}
+
+/// Through the real checks, on a pretend Mac: the words come from the talk, the person from you, and it asks before it sends.
+@Test func aMessageAboutSomethingFromTheTalkIsAskedAboutAndSent() async throws {
+    for (said, sends) in [("send Nora the cheapest one on WhatsApp", true), ("note the cheapest one on my list and tell me", false)] {
+        let mac = try PretendMac(), brain = ScriptedBrain(route: "app \"WhatsApp\" \"Tell Nora: Hotel Quai costs Rs 7,900 a night\"")
+        var engine = Engine { brain }
+        engine.store = Store(.temporaryDirectory.appending(path: "friday-test-\(UUID().uuidString)"))
+        let store = engine.store
+        defer { mac.remove(); try? FileManager.default.removeItem(at: store.folder) }
+        (engine.pageLoads, engine.mouseStops, engine.watchesForEsc) = (.zero, false, false)
+        engine.installed = { mac.installed }
+        engine.hands = { mac.hands($0) }
+        engine.before = [.init(question: "where can I stay in Paris", answer: "Hotel Quai is the cheapest at Rs 7,900 a night.")]
+        let asked = Mutex<[String]>([])
+        let result = await engine.perform(said, stop: StopSignal(), with: .init(tell: { _ in }, agree: { q in asked.withLock { $0.append(q.description) }; return true }, answer: { _ in nil }))
+        #expect(mac.chat.sent.map(\.to) == (sends ? ["Nora"] : []), "\(result.outcome)")
+        #expect(!sends || asked.withLock { $0 }.contains { $0.contains("7,900") } && mac.chat.sent.first?.text.contains("7,900") == true)
+    }
+}

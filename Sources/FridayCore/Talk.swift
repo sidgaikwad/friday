@@ -63,7 +63,10 @@ public struct Router: Sendable {
     /// `offered`: what the AI offered to do, instead of doing it.
     public func request(_ said: String, exchanges: [Planner.Exchange] = [], facts: [Fact] = [], likes: [Like] = [], before: [Planner.Exchange] = [], isAboutEarlier: Bool = false, offered: String? = nil, now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
         var prompt = Self.opening(before, likes: likes, now: now, zone: zone) + Planner.Wish(said, exchanges, facts: facts).told
-        if isAboutEarlier { prompt += "This speaks of something from earlier in this talk. An app doesn't hear that. So for an app, reply with the full line, app \"NAME\" \"ONE THING TO DO THERE\", and write out in it what is meant: names, places, dates, times and prices.\n" }
+        if isAboutEarlier {
+            prompt += "This speaks of something from earlier in this talk. An app doesn't hear that. So for an app, reply with the full line, app \"NAME\" \"ONE THING TO DO THERE\", and write out in it what is meant, short and with the times as they were said. "
+            prompt += "For example: app \"Calendar\" \"Add an event: Flight to Rome with Skyline, 5 May 2027 from 13:15 to 18:40\".\n"
+        }
         if exchanges.count >= Self.mostQuestions { prompt += "You asked enough. Don't ask for anything else, and do what can be done with this.\n" }
         if let offered { prompt += "You answered: \(quoted(offered))\nDon't offer it. The user wants to know it, so reply with the site and look lines, or the list, that find it out.\n" }
         return Planner.Sent(system: Self.instructions, prompt: prompt)

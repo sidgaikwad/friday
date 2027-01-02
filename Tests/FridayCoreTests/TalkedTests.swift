@@ -55,10 +55,10 @@ private func said(_ numbers: ClosedRange<Int>, _ answer: String = "ok") -> [Plan
 @Test func aSentenceAboutSomethingFromBeforeIsSeen() {
     for said in [
         "Put that in my calendar", "add it to my notes", "send that to Maya on WhatsApp", "Send Maya the cheapest one on WhatsApp", "remind me of that tomorrow", "put the flight in my calendar", "add the cheapest hotel to my notes",
-        "make a note of it", "uh can you put this flight in my calendar please", "note the first one in Notes", "add both of them to my calendar", "remind me about it in Reminders", "save the address in Notes", "add that flight to my calendar and tell Maya",
+        "make a note of it", "uh can you put this flight in my calendar please", "note the first one in Notes", "add both of them to my calendar", "remind me about it in Reminders", "save the address in Notes", "add that flight to my calendar and tell Maya", "remind me to check in for it the day before", "remind me to book that tomorrow", "set a reminder to pay for them on Friday", "remind me to call there at nine", "note both flights in my notes", "add those two hotels to my notes", "send these places to Maya on WhatsApp", "tell Maya on WhatsApp which one I took", "message Maya when I land",
     ] { #expect(Talked.isMeant(by: said), "\(said)") }
     for said in [
-        "Tell Maya on WhatsApp that I'm late", "tell Maya it's raining", "remind me to call Mum when it rains", "add milk to my reminders", "Make a note: put that in the box", "tell Maya that the train is late", "open Notes", "play the Beatles on Spotify",
+        "Tell Maya on WhatsApp that I'm late", "tell Maya it's raining", "remind me to call Mum when it rains", "remind me that the rent is due", "remind me to call Mum tomorrow", "remind me to buy milk before the shop closes", "tell Maya to call me when she lands", "text Maya happy birthday", "add milk to my reminders", "Make a note: put that in the box", "tell Maya that the train is late", "open Notes", "play the Beatles on Spotify",
         "send \"put it there\" to Maya on WhatsApp", "what is in my calendar", "add an event tomorrow at five", "",
     ] { #expect(!Talked.isMeant(by: said), "\(said)") }
 }
