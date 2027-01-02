@@ -43,7 +43,7 @@ A task that has to look at several windows asks once: "May I look at your window
 
 Terminals, code editors, password managers, System Settings and a few of the Mac's own tools. You can add apps in **Safety**. It never types into a password box, and never answers the Mac's own permission questions.
 
-In WhatsApp it goes to your chats, opens one and sends messages, and nothing else. Words inside messages can't be searched. In an app it wasn't prepared for, it doesn't send, delete, pay or sign in at all.
+In WhatsApp it goes to your chats, opens one and sends messages, and nothing else. Words inside messages can't be searched. In an app it wasn't prepared for, it doesn't send, delete, pay or sign in at all, and it doesn't go live, end a stream or stop a recording.
 
 ## What this doesn't cover
 

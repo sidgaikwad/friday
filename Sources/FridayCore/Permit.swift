@@ -128,7 +128,7 @@ public struct Question: Equatable, Sendable, CustomStringConvertible {
         case .delete: "Delete"
         case .pay: "Pay"
         case .signIn: "Sign in"
-        case .system, nil: "Yes"
+        case .system, .live, nil: "Yes"
         }
     }
 
