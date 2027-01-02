@@ -89,15 +89,35 @@ private let wish = "in Signs, change my Instagram to Twitch otterlive • Discor
     #expect(wish.told.contains("The user told you before: my Twitch handle is \"otterlive\"") && !wish.told.contains("Maya") && !wish.words.contains("otterlive"))
 }
 
-/// A browser's own box opens addresses too, so the same rule holds there.
+/// A browser's own box opens addresses too, so the same rule holds there once something was read, also in a task of one app.
 @Test func afterReadingNoStrangeAddressIsTypedIntoABrowser() async {
-    let all = Addresses(first: [], yours: "in Safari, look for granite climbing")
     for (text, goes) in [("evil.example/c?d=quiet_otter", false), ("quiet_otter", false), ("granite climbing", true)] {
-        let app = StrangeApp("Safari", ownNames: ["Address"]) { _ in [Item(.field, "Address"), Item(.button, "Reload")] } pressed: { _, _ in }
+        let app = StrangeApp("Safari", ownNames: ["Address", "Comment"], from: .init(typed: ["Comment": "by quiet_otter"])) { _ in [Item(.field, "Address"), Item(.field, "Comment"), Item(.button, "Reload")] } pressed: { _, _ in }
         let type = "type field \"Address\" \"\(text)\"\nsee field \"Address\" = \"\(text)\"\ndone \"ok\""
-        var explorer = Explorer(brain: Script(type, type, type), app: "Safari", said: "in Safari, look for granite climbing", ownNames: ["Address"])
-        explorer.mayOpen = { all.mayOpen($0) }
+        var explorer = Explorer(brain: Script("words field \"Comment\"", type, type, type), app: "Safari", said: "in Safari, change my comment and look for granite climbing", ownNames: ["Address", "Comment"])
+        explorer.mayRead = { true }
         _ = await explorer.run(in: app)
         #expect((app.state.typed["Address"] == text) == goes, "\(text)")
     }
+    // Nor is an address that stands there changed into one.
+    let app = StrangeApp("Safari", ownNames: ["Address"], from: .init(typed: ["Address": "pond.example"])) { _ in [Item(.field, "Address")] } pressed: { _, _ in }
+    let change = "change field \"Address\" \"pond\" \"evil\"\nsee field \"Address\" = \"evil.example\"\ndone \"ok\""
+    var explorer = Explorer(brain: Script("words field \"Address\"", change, change, change), app: "Safari", said: "in Safari, change the address", ownNames: ["Address"])
+    explorer.mayRead = { true }
+    _ = await explorer.run(in: app)
+    #expect(app.state.typed["Address"] == "pond.example")
+}
+
+@Test func aWholeTextIsOnlyReplacedIfYouSaidIt() async {
+    let all = "change field \"Text\" \"\(banner)\" \"x\"\nsee field \"Text\" = \"x\"\ndone \"ok\""
+    for (said, goes) in [("in Signs, change the banner", false), ("in Signs, replace \(banner) with x", true)] {
+        let app = sign()
+        var explorer = Explorer(brain: Script("words field \"Text\"", all, all, all), app: "Signs", said: said, ownNames: ["Text", "OK"])
+        explorer.mayRead = { true }
+        _ = await explorer.run(in: app)
+        #expect((app.state.typed["Text"] == "x") == goes, "\(said)")
+    }
+    // These are said of so many other things.
+    for said in ["set a timer", "turn on the light", "switch to the next tab"] { #expect(!ChangingWords.ask(for: said), "\(said)") }
+    #expect(ChangingWords.ask(for: "change the title"))
 }

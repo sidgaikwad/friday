@@ -46,7 +46,7 @@ extension Step {
 /// Whether you asked for words that are there already to be changed. Without that, a box that has words in it is left alone.
 enum ChangingWords {
     private static let verbs = [
-        "change", "replace", "swap", "switch", "update", "rename", "correct", "fix", "edit", "instead", "turn", "set", "adjust", "modify",
+        "change", "replace", "swap", "update", "rename", "correct", "fix", "edit", "instead", "adjust", "modify",
         "badlo", "badal", "badla", "बदलो", "बदल", "बदला", "andere", "ersetze", "tausche", "korrigiere", "remplace", "change", "corrige", "modifie", "cambia", "reemplaza", "actualiza", "sostituisci", "modifica", "troca", "substitui", "muda", "verander", "vervang",
     ]
     static func ask(for words: String) -> Bool { let words = Words(words); return verbs.contains(where: words.hold) }

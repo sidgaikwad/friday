@@ -40,7 +40,7 @@ public struct Course: Sendable {
     private var start = 0
     private var finish: String?, then: String?
     private var failures: [String: Int] = [:], finished: [String: Int] = [:]
-    private var futile = 0, brought = 0, broughtBefore = 0, hasSettled = false, isRefused = false
+    private var futile = 0, brought = 0, broughtBefore = 0, hasSettled = false, isRefused = false, isUnsure = false
     /// Why it ended before the wish was met.
     private var cut: String?
 
@@ -79,6 +79,7 @@ public struct Course: Sendable {
             if let enough = enough() ?? (place >= Self.most ? "I stop after \(Self.most) steps" : nil) { return end(enough, show) }
             guard await go(place, show, one) else { return leave("Stopped", show) }
             show(lines)
+            if isUnsure { plans = false }
             if lines[place].state == .failed, !isRefused { why = .failed(place + 1) }
         }
     }
@@ -130,6 +131,9 @@ public struct Course: Sendable {
                 end(place, .failed, why)
             case .refused(let why):
                 isRefused = true
+                end(place, .failed, why)
+            case .unsure(let why):
+                isUnsure = true
                 end(place, .failed, why)
             case .left(let why): end(place, .left, why)
             }

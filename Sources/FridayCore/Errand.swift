@@ -234,6 +234,8 @@ extension Errand {
         case failed(String)
         /// It may not be done, so no other way is looked for.
         case refused(String)
+        /// It may have happened all the same. So nothing more is planned, or it could be there twice, and the others go on.
+        case unsure(String)
         /// You said no, or didn't answer.
         case left(String)
     }

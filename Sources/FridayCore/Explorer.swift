@@ -27,7 +27,11 @@ public struct Explorer: Sendable {
     public var notes: @Sendable (String) -> Void = { _ in }
     /// Your own words, if `wish` is only the AI's cut of them.
     public var allowedBy: String?
-    /// Once something was read: whether this address may be opened without asking you. In a browser's own box, a search is an address too.
+    /// Hears that something it wrote may be there, although nothing proves it. Nobody should write it again then.
+    public var unsure: @Sendable () -> Void = {}
+    /// Hears what stood in a box whose change stopped halfway.
+    public var halfway: @Sendable (String) -> Void = { _ in }
+    /// Whether this address may be opened without asking you. Once something was read, and nobody said more, only one of your own words. In a browser's own box, a search is an address too.
     public var mayOpen: (@Sendable (String) -> Bool)?
     /// Asked before the words in one of your boxes go to the AI. Without a yes they never do.
     public var mayRead: @Sendable () async -> Bool = { false }
@@ -71,6 +75,13 @@ public struct Explorer: Sendable {
         var worked: [Plan] = [], wentWrong = false
         /// If words of yours were read, the steps aren't kept.
         var hasRead = before.contains { $0.contains("⟦") }
+        var hasWritten = false, mayBeThere = false
+        defer { if mayBeThere { unsure() } }
+        func stood(_ field: String) -> String? { done.last { $0.hasPrefix(Self.wordsIn(field)) }.map { WhatWasRead.bare(String($0.dropFirst(Self.wordsIn(field).count))) } }
+        func kept(_ plan: Plan) async throws -> Bool {
+            mayBeThere = try await !isKept(plan, in: target)
+            return !mayBeThere
+        }
         func setBack() {
             setbacks += 1
             wentWrong = true
@@ -101,7 +112,7 @@ public struct Explorer: Sendable {
                         report(line, proof)
                     })
                     if case .done(let summary) = result {
-                        guard try await isKept(plan, in: target) else { return .stopped(Self.notKept) }
+                        guard try await kept(plan) else { return .stopped(Self.notKept) }
                         return .done(summary, recipe: nil, usedAI: false)
                     }
                     guard case .paused = result else {
@@ -129,7 +140,7 @@ public struct Explorer: Sendable {
                         // The same box a second time would bring nothing new.
                         guard let said = try words(in: field, on: screen) else { return .stopped("the AI asked for words that it may not have") }
                         guard await mayRead() else { return .stopped("you didn't want me to read the words in \(field)") }
-                        let note = "The words in field \(quoted(field)): \(WhatWasRead.marked(said))"
+                        let note = Self.wordsIn(field) + WhatWasRead.marked(said)
                         guard !done.contains(note) else { throw PlanRefused(problems: [.init(line: 1, reason: "you have those words already")]) }
                         done.append(note)
                         notes(note)
@@ -148,18 +159,23 @@ public struct Explorer: Sendable {
                     rounds[round, default: 0] += 1
                     guard rounds[round]! < 3 else { return .stopped("it went in a circle") }
                     if let twice = plan.lines.first(where: { failures["\($0.step)", default: 0] > 1 }) { throw PlanRefused(problems: [.init(line: twice.number, reason: "that didn't work twice; take another way")]) }
+                    let mayOpen = mayOpen ?? (hasRead ? { Addresses(first: [], yours: allowedBy ?? said).mayOpen($0) } : nil)
+                    func mayGo(to text: String, in field: String) throws {
+                        guard let mayOpen, Site.browsers.values.contains(app), isForAddresses(field), !mayOpen(text), !mayOpen("google.com/search?q=" + text.split(separator: " ").joined(separator: "+")) else { return }
+                        throw PlanRefused(problems: [.init(line: 1, reason: "that address or search isn't the user's, and it could carry away what was read")])
+                    }
                     var guesses: [String] = [], written = screen.holdsWords
                     for line in plan.lines {
                         // Found whatever its capitals, like every name.
                         switch line.step {
-                        case .change(let field, let old, _):
+                        case .change(let field, let old, let new):
                             guard ChangingWords.ask(for: allowedBy ?? said) else { throw PlanRefused(problems: [.init(line: line.number, reason: "the user didn't ask to change words that are there")]) }
-                            guard hasRead, done.contains(where: { $0.hasPrefix("The words in field \(quoted(field)): ") && $0.contains(old) }) else { throw PlanRefused(problems: [.init(line: line.number, reason: "ask for the words in that box first")]) }
+                            guard hasRead, let now = stood(field), now.contains(old) else { throw PlanRefused(problems: [.init(line: line.number, reason: "ask for the words in that box first")]) }
+                            guard Words(old).list.count < 2 || Words(old).joined != Words(now).joined || mightBe(allowedBy ?? said, old) else { throw PlanRefused(problems: [.init(line: line.number, reason: "that would replace all of it; change only the part that the user means")]) }
+                            try mayGo(to: new, in: field)
                             written = true
                         case .type(let field, let text):
-                            if let mayOpen, Site.browsers.values.contains(app), isForAddresses(field), !mayOpen(text), !mayOpen("google.com/search?q=" + text.split(separator: " ").joined(separator: "+")) {
-                                throw PlanRefused(problems: [.init(line: line.number, reason: "that address or search isn't the user's, and it could carry away what was read")])
-                            }
+                            try mayGo(to: text, in: field)
                             if !text.isEmpty, !RiskyWords.isSearch(Words(field)) { written = true }
                         case .press(let target), .maybePress(let target):
                             guard folded(target.name).hasSuffix(Helper.mark) else { break }
@@ -181,17 +197,19 @@ public struct Explorer: Sendable {
                     note("Your last plan was refused and not started: \(why)")
                     continue
                 }
+                if plan.lines.contains(where: { if case .change = $0.step { true } else if case .type(let field, _) = $0.step { !RiskyWords.isSearch(Words(field)) } else { false } }) { hasWritten = true }
                 let result = await runner.run(plan, permit: permit(for: plan), alreadyOpen: true, in: target, agree: { _ in false }, report: { line, proof in
                     note("\(line.step)")
                     report(line, proof)
                 })
                 switch result {
                 case .done(let summary):
-                    guard try await isKept(plan, in: target) else { return .stopped(Self.notKept) }
+                    guard try await kept(plan) else { return .stopped(Self.notKept) }
                     worked.append(plan)
                     // After a wrong turn, the steps aren't worth repeating.
                     return .done(summary, recipe: !wentWrong && !hasRead ? Recipe(said: said, app: app, plans: worked) : nil, usedAI: true)
                 case .paused:
+                    mayBeThere = false
                     worked.append(plan)
                     setbacks = 0
                 case .refused(let why):
@@ -199,6 +217,11 @@ public struct Explorer: Sendable {
                     guard setbacks < 3 else { return .stopped("that isn't allowed in an app I don't know: \(why)") }
                     note("Your last plan was refused and not started: \(why)")
                 case .stopped(let stop):
+                    if stop.unproven != nil, hasWritten { mayBeThere = true }
+                    if case .change(let field, _, _)? = stop.unproven?.step {
+                        halfway(stood(field) ?? "")
+                        return .stopped(stop.why)
+                    }
                     try Task.checkCancellation()
                     if !stop.proven.isEmpty { setbacks = 0 }
                     setBack()
@@ -224,6 +247,7 @@ public struct Explorer: Sendable {
 
     private func isForAddresses(_ field: String) -> Bool { RiskyWords.isSearch(Words(field)) || ["address", "website", "location"].contains(where: Words(field).hold) }
 
+    private static func wordsIn(_ field: String) -> String { "The words in field \(quoted(field)): " }
     private static let notKept = "it looked done, but after I left the box it didn't show any more. Please check it"
 
     /// Many apps keep what was typed only when you leave the box. So Friday leaves it, and looks at the proof again.
