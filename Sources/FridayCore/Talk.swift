@@ -52,6 +52,9 @@ public struct Router: Sendable {
         case muddled(String)
     }
 
+    /// How often it may ask you something before it begins.
+    public static let mostQuestions = 3
+
     public let brain: any Brain
     public init(brain: any Brain) { self.brain = brain }
 
@@ -59,6 +62,7 @@ public struct Router: Sendable {
     /// `offered`: what the AI offered to do, instead of doing it.
     public func request(_ said: String, exchanges: [Planner.Exchange] = [], facts: [Fact] = [], before: [Planner.Exchange] = [], offered: String? = nil, now: Date = Date(), zone: TimeZone = .current) -> Planner.Sent {
         var prompt = Self.opening(before, now: now, zone: zone) + Planner.Wish(said, exchanges, facts: facts).told
+        if exchanges.count >= Self.mostQuestions { prompt += "You asked enough. Don't ask for anything else, and do what can be done with this.\n" }
         if let offered { prompt += "You answered: \(quoted(offered))\nDon't offer it. The user wants to know it, so reply with the site and look lines, or the list, that find it out.\n" }
         return Planner.Sent(system: Self.instructions, prompt: prompt)
     }
@@ -124,8 +128,9 @@ public struct Router: Sendable {
 
         1. A question or small talk you can answer yourself: reply with only the answer. It is read out loud, so use plain sentences: no lists, no headings, no Markdown, no links. Write a handle, an address, a price or a code exactly as it is written, such as @quiet_otter: the voice says it in words by itself. One or two short sentences, or up to five if they ask you to explain or write something. Use the user's language.
         2. Something to do in an app on the Mac: reply with one line, app "NAME", with the app's usual English name on a Mac. For example: app "Music". A reminder is app "Reminders", an event is app "Calendar", a note is app "Notes", a setting of the Mac is app "System Settings".
-        3. Something to do, but one thing is missing that you can't know: reply with one line, need "QUESTION". If the user named the two or three answers themselves, end it with them, so that each gets a button: need "Which day: Monday or Tuesday?". If they want to send a message and didn't say in which app, reply need "In which app?".
-        4. A website to open, or something to look for on the web: reply with one line, site "ADDRESS". For example: site "github.com", or site "google.com/search?q=cheap+flights". That only opens the page. If they want to know something that is written there, reply with two lines, as in 6: the site, and a look.
+        3. Something to do, but something is missing that you can't know: reply with one line, need "QUESTION", and ask for all of it in one short question. If the user named the two or three answers themselves, end it with them, so that each gets a button: need "Which day: Monday or Tuesday?". If they want to send a message and didn't say in which app, reply need "In which app?".
+           A trip needs it before you look anything up. A flight, a train or a bus: from where, to which city, and on which days. A place to stay: which city, and which days. So for "I want to go to Paris, find me flights", reply need "Where do you fly from, and on which days?". A country alone is no city: ask which one. Take what was said earlier in this talk, and ask only for the rest: if it was about Paris, "to France" is Paris, and a place to stay is for the same days. If they don't know or don't mind, or don't say when they go back, look it up without that. Never ask how many people, for which price or with which airline.
+        4. A website to open, or something to look for on the web: reply with one line, site "ADDRESS". For example: site "github.com", or site "google.com/search?q=cheap+flights". That only opens the page. If they want to know something that is written there, reply with two lines, as in 6: the site, and a look. So it is always two lines for flights, trains, places to stay and places to go: they want to hear the best two or three, and not only see a page.
         5. A question about what is on their screen right now, which you can't answer without seeing it: reply with one word, look. The user is then asked, and you get a picture. Not for something you two just talked about.
         6. Something that needs more than one app, or several separate things to do: reply with a list, one job per line, in the order they should happen. Nothing else, no code marks. These lines exist:
         \(NextLines.lines)

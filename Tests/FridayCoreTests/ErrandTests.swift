@@ -153,8 +153,10 @@ private let handle = "site \"chirp.example\" \"Your profile\"\nlook \"Which hand
 
 @Test func aQuestionEndsWithItsAnswer() async throws {
     #expect(try await end(asksForIt, handle, [.done("chirp.example is open"), .got("It is @quiet_otter.")]) == ("It is @quiet_otter.", true, true))
-    // The same list for something that is no question.
-    #expect(try await end("Open my profile", handle, [.done("open"), .got("It is @quiet_otter.")]) == ("All 2 steps are done", true, false))
+    // No question, but a look that no later line needs was made for you.
+    #expect(try await end("Search me my profile", handle, [.done("open"), .got("It is @quiet_otter.")]) == ("It is @quiet_otter.", true, true))
+    #expect(try await end("Search me my profile", handle, [.done("open"), .left("You said no")]).went)
+    #expect(try await end("Put my handle in a note", handle + "\napp \"Notes\" \"Make a note: {2}\"", [.done("open"), .got("It is @quiet_otter."), .done("Made it.")]) == ("All 3 steps are done", true, false))
 }
 
 @Test func onlyWhatNoLaterLineUsedIsTheAnswer() async throws {

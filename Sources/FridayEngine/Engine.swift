@@ -405,7 +405,9 @@ public struct Engine: Sendable {
             case .several(let errand): return .several(errand, Planner.Wish(said, exchanges).words)
             case .muddled(let why): return .end(.cannot("Nothing was done: \(why)"))
             case .need(let missing):
-                guard exchanges.count < 2, let more = await you.answer(missing) else { return .end(.unanswered(missing)) }
+                // You hear what it still wants to know, and can just go on.
+                guard exchanges.count < Router.mostQuestions else { return .end(.cannot("I still don't know enough. \(missing)")) }
+                guard let more = await you.answer(missing) else { return .end(.unanswered(missing)) }
                 // Often only the app was missing, and then there is no need to ask the AI again.
                 if let app = Self.answered(more, to: missing, among: installed) { return .app(app, .init(said, exchanges + [.init(question: missing, answer: "in " + app.name)], facts: facts)) }
                 exchanges.append(.init(question: missing, answer: more))
