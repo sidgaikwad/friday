@@ -804,17 +804,17 @@ struct PrivacyPage: View {
         Scroller(name: "Privacy") {
             Card(padding: 20) {
                 VStack(alignment: .leading, spacing: 16) {
-                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words, and the date"] + (model.settings.remembers ? ["Of what you told Friday to remember, only what your sentence uses"] : []) + ["Names of an app's own buttons and boxes", "What you two said in the last 10 minutes", "In a bigger task, what was found so far", "If you say yes for a task: the words in a box it has to change"] + (model.permissions[.screen] == true ? ["When you ask about your screen, or for something on a website and you say yes: one picture of the window in front, with everything in it. One yes is for all windows of that task. Passwords and card numbers are covered", "One picture of a window when it is stuck, with private things covered"] : []))
+                    side("Goes to \(brain?.name ?? "the AI")", "arrow.up.right", theme.warn, ["Your words, and the date"] + (model.settings.remembers ? ["What you like and don't, if you told Friday", "Of the rest you told it, only what your sentence uses"] : []) + ["Names of an app's own buttons and boxes", "What you two said in this talk. It ends when it was quiet for 20 minutes", "In a bigger task, what was found so far", "If you say yes for a task: the words in a box it has to change"] + (model.permissions[.screen] == true ? ["When you ask about your screen, or for something on a website and you say yes: one picture of the window in front, with everything in it. One yes is for all windows of that task. Passwords and card numbers are covered", "One picture of a window when it is stuck, with private things covered"] : []))
                     if let live = model.live {
                         Hairline().padding(.leading, -16)
-                        side("Goes to \(live.name)", "arrow.up.right", theme.warn, ["The same as above, in an app Friday doesn't know"] + (model.settings.talksLive ? ["Your voice, while you talk live", "What you two said in the last 10 minutes", "How each task ended, with the names in it"] : []))
+                        side("Goes to \(live.name)", "arrow.up.right", theme.warn, ["The same as above, in an app Friday doesn't know"] + (model.settings.talksLive ? ["Your voice, while you talk live", "What you two said in this talk. It ends when it was quiet for 20 minutes", "How each task ended, with the names in it"] : []))
                     }
                     if model.settings.iPhone {
                         Hairline().padding(.leading, -16)
                         side("Goes to your iPhone", "arrow.up.right", theme.warn, ["What I ask you, with the name and the message in it", "How a task went that you asked for there"])
                     }
                     Hairline().padding(.leading, -16)
-                    side("Stays on this Mac", "lock.fill", theme.good, (model.settings.talksLive && model.live != nil ? [] : ["Your voice"]) + ["Names of people, notes and lists that you didn't say, unless you ask about your screen", "What is typed in a box, unless you ask about your screen or say yes to it", "Passwords"] + ([.elevenLabs, .huggingFace].contains(model.settings.mouth) ? [] : ["What you told Friday to remember, until a sentence of yours uses it"]) + (model.settings.talksLive && model.live != nil ? [] : ["How full your memory, battery and disk are"]))
+                    side("Stays on this Mac", "lock.fill", theme.good, (model.settings.talksLive && model.live != nil ? [] : ["Your voice"]) + ["Names of people, notes and lists that you didn't say, unless you ask about your screen", "What is typed in a box, unless you ask about your screen or say yes to it", "Passwords"] + ([.elevenLabs, .huggingFace].contains(model.settings.mouth) ? [] : ["Names you told Friday to remember, until a sentence of yours uses one"]) + (model.settings.talksLive && model.live != nil ? [] : ["How full your memory, battery and disk are"]))
                 }
             }
             Part("Last request", note: model.lastSent == nil ? nil : "Nothing else was sent with it.") {
@@ -826,7 +826,13 @@ struct PrivacyPage: View {
             Part("What Friday remembers") {
                 SwitchRow("Learn what worked", "So it can be repeated without AI. Names and messages you said can stay in it.", isOn: $model.settings.learns)
                 SwitchRow("Keep a history", "What you asked for and how it went.", isOn: $model.settings.keepsHistory)
-                SwitchRow("Remember what you tell it", "Say \u{201C}Remember that my sister is called Maya\u{201D}. It is kept on this Mac. In \u{201C}Message my sister\u{201D} the real name then takes its place, and your AI gets that one name in your sentence, nothing else of it. Ask \u{201C}What do you know about me?\u{201D} to hear it, and say \u{201C}Forget my sister\u{201D} or \u{201C}Forget everything\u{201D} to delete it. Off: nothing new is kept, and nothing is used.", isOn: $model.settings.remembers)
+                SwitchRow("Remember what you tell it", "Say \u{201C}I don't like hostels\u{201D} along the way, or \u{201C}Remember that my sister is called Maya\u{201D}. It is kept on this Mac. What you like goes along to your AI with your questions. Of the rest, it only gets what your sentence uses: \u{201C}Message my sister\u{201D} becomes \u{201C}Message Maya\u{201D}. Off: nothing new is kept, and nothing is used.", isOn: $model.settings.remembers)
+            }
+            Part("What you told Friday", note: "Or ask \u{201C}What do you know about me?\u{201D}, and say \u{201C}Forget that I don't like hostels\u{201D} or \u{201C}Forget everything\u{201D}.") {
+                if model.told.isEmpty { Row("Nothing yet", "It appears here as soon as you tell Friday something about you.") { EmptyView() } }
+                ForEach(model.told, id: \.self) { words in
+                    Row(words) { Button("Forget") { model.act.forgetTold(words) }.buttonStyle(SoftButton()).accessibilityLabel("Forget: \(words)") }
+                }
             }
         }
     }

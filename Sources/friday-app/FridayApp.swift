@@ -161,6 +161,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         let recipes = ((try? store.recipes()) ?? Recipes()).list.enumerated().map { Learned(id: "recipe \($0)", words: $1.shown, app: $1.app) }
         let lists = ((try? store.errands()) ?? Errands()).list.enumerated().map { Learned(id: "list \($0)", words: $1.words, app: "Several apps") }
         model.learned = lists + tasks + recipes
+        model.told = (try? store.facts())?.told ?? []
         (model.hasOldLearned, model.hasOldHistory) = (store.hasOldLearned, store.hasOldHistory)
     }
 
@@ -190,6 +191,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
         model.act.reply = { [weak self] in self?.reply($0) }
         model.act.listen = { [weak self] in self?.listenOnce() }
         model.act.forget = { [weak self] in self?.forget($0) }
+        model.act.forgetTold = { [weak self] in self?.forgetTold($0) }
         model.act.forgetAll = { [weak self] in
             guard let self else { return }
             do { try store.forgetLearned() } catch { show(.stopped("I couldn't delete all of what I learned: \(error.localizedDescription)")); hideSoon() }
@@ -611,6 +613,7 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
             let result = await engine.perform(said, stop: stop, with: you)
             // What you corrected comes again, in the right words.
             if self.redo == nil { self.talked.add(result.talk) }
+            if case .answered = result.outcome, let wish = Facts.read(said) { self.talked.forget(wish) }
             self.ended(result.outcome, app: result.app, keeps: result.keeps, said: said, seconds: Date().timeIntervalSince(began))
         }
         work = (task, stop)
@@ -1096,6 +1099,21 @@ final class FridayApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopo
     }
 
     // MARK: Forgetting, keys and voices
+
+    /// Found by its words, because you may have told Friday something else in the meantime.
+    private func forgetTold(_ words: String) {
+        do {
+            let all = try store.facts()
+            if let fact = all.list.first(where: { $0.told == words }) {
+                try store.forget(fact)
+                talked.forget(.forget(name: fact.name, thing: fact.thing))
+            } else if let like = all.likes.first(where: { $0.told.capitalizedStart == words }) {
+                _ = try store.forget(like)
+                talked.forget(.unlike(like))
+            }
+        } catch { show(.stopped("I couldn't forget that: \(error.localizedDescription)")); hideSoon() }
+        refreshLearned()
+    }
 
     private func forget(_ one: Learned) {
         guard let place = Int(one.id.split(separator: " ").last ?? "") else { return }
