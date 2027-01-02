@@ -90,8 +90,11 @@ public struct ClaudeCode: Brain {
         return answer
     }
 
+    /// Without its updates, usage reports and other checks. It did them at every start, and each question waited 1 to 4 seconds for them.
+    private static let quiet = ["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"]
+
     private static func run(_ program: URL, _ arguments: [String], input: String) async throws -> Data {
-        try await SignedInTool.run(program, who: "Claude", input: input) { _ in arguments }
+        try await SignedInTool.run(program, who: "Claude", settings: quiet, input: input) { _ in arguments }
     }
 }
 #endif

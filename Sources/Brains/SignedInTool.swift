@@ -4,7 +4,7 @@ import Foundation
 /// Runs a company's own command-line tool, the one you are signed in to on this Mac. Friday never reads its login.
 enum SignedInTool {
     /// It starts in a new empty folder that holds only `files`, and that is gone afterwards.
-    static func run(_ program: URL, who: String, files: [String: Data] = [:], input: String, arguments: (URL) -> [String]) async throws -> Data {
+    static func run(_ program: URL, who: String, files: [String: Data] = [:], settings: [String: String] = [:], input: String, arguments: (URL) -> [String]) async throws -> Data {
         let process = Process()
         process.executableURL = program
         // A clean start. An API key lying around in the environment would be billed instead of your plan.
@@ -12,7 +12,7 @@ enum SignedInTool {
         process.environment = [
             "HOME": NSHomeDirectory(), "USER": mine["USER"] ?? NSUserName(),
             "PATH": program.deletingLastPathComponent().path + ":/usr/bin:/bin",
-        ]
+        ].merging(settings) { $1 }
         let folder = FileManager.default.temporaryDirectory.appending(path: "friday-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: folder) }
