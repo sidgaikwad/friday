@@ -31,6 +31,8 @@ Every number we have, and what it doesn't prove. All of it is from one Mac, in D
 | Apps it was never told about | 11 of 11 |
 | Plain questions | 15 of 15 handled well |
 
+**How long one question to the AI takes,** on 2 January 2027, with a Claude subscription: in the middle 5 seconds in 30 tries before, and 2.3 seconds in 24 tries now, because Claude Code no longer does its updates and reports before each answer. Five of the 24 still took 5 to 8 seconds. Sending 20 earlier sentences along, and not none, cost about 0.1 seconds.
+
 ## Memory
 
 | What | Result |
@@ -52,6 +54,8 @@ The gaps were then fixed, so there is no unseen number for the rules as they are
 ## Voice
 
 With sound made by a computer, not by a person: 7 of 7 sentences were heard right with Parakeet, and 12 of 12 could be understood from the newer models. With a real microphone it was used by one person so far, and nothing was measured.
+
+**Still talking when the 10 seconds after an answer are over,** on 2 January 2027: a made-up voice began in time and spoke for 7.4 seconds. Before, the whole sentence was lost. Now every word of it was heard. Once each, without a microphone.
 
 **Whose "send" was it?** On 31 December 2026, with seven computer voices, each taught to Friday once. Of 7 owners, it knew 7 by "Yes, send it", 6 by "Yes" and 4 by "Send". Of 126 tries by another voice, 1 passed, with "Yes". Not yet with real people.
 
