@@ -27,6 +27,8 @@ public struct Explorer: Sendable {
     public var notes: @Sendable (String) -> Void = { _ in }
     /// Your own words, if `wish` is only the AI's cut of them.
     public var allowedBy: String?
+    /// Once something was read: whether this address may be opened without asking you. In a browser's own box, a search is an address too.
+    public var mayOpen: (@Sendable (String) -> Bool)?
     /// Asked before the words in one of your boxes go to the AI. Without a yes they never do.
     public var mayRead: @Sendable () async -> Bool = { false }
 
@@ -154,7 +156,11 @@ public struct Explorer: Sendable {
                             guard ChangingWords.ask(for: allowedBy ?? said) else { throw PlanRefused(problems: [.init(line: line.number, reason: "the user didn't ask to change words that are there")]) }
                             guard hasRead, done.contains(where: { $0.hasPrefix("The words in field \(quoted(field)): ") && $0.contains(old) }) else { throw PlanRefused(problems: [.init(line: line.number, reason: "ask for the words in that box first")]) }
                             written = true
-                        case .type(let field, let text): if !text.isEmpty, !RiskyWords.isSearch(Words(field)) { written = true }
+                        case .type(let field, let text):
+                            if let mayOpen, Site.browsers.values.contains(app), isForAddresses(field), !mayOpen(text), !mayOpen("google.com/search?q=" + text.split(separator: " ").joined(separator: "+")) {
+                                throw PlanRefused(problems: [.init(line: line.number, reason: "that address or search isn't the user's, and it could carry away what was read")])
+                            }
+                            if !text.isEmpty, !RiskyWords.isSearch(Words(field)) { written = true }
                         case .press(let target), .maybePress(let target):
                             guard folded(target.name).hasSuffix(Helper.mark) else { break }
                             // Sending is never allowed here, so a yes couldn't help.
@@ -215,6 +221,8 @@ public struct Explorer: Sendable {
         else { return nil }
         return String(value.prefix(4000))
     }
+
+    private func isForAddresses(_ field: String) -> Bool { RiskyWords.isSearch(Words(field)) || ["address", "website", "location"].contains(where: Words(field).hold) }
 
     private static let notKept = "it looked done, but after I left the box it didn't show any more. Please check it"
 

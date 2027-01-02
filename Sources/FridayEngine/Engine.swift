@@ -118,6 +118,8 @@ public struct Engine: Sendable {
     private var trace: Trace?
     /// For a line that was written along the way: the sentences that say who may get a message.
     private var writesOnlyIn: [String]?
+    /// For a line after something was read.
+    private var mayOpen: (@Sendable (String) -> Bool)?
     /// What you told Friday before, and named in this sentence.
     private var facts: [Fact] = []
     /// A test puts its own clock here.
@@ -478,6 +480,10 @@ public struct Engine: Sendable {
                 keepWhatWasSent()
             }
             var asking = asking
+            if turn.isLater || turn.marked != job.words {
+                let all = Addresses(first: addresses, yours: yours.withLock { $0 })
+                inner.mayOpen = { all.mayOpen($0) }
+            }
             if turn.isLater {
                 inner.writesOnlyIn = [yours.withLock { $0 }] + messages
                 let agree = asking.agree
@@ -749,7 +755,7 @@ public struct Engine: Sendable {
             explorer.mostTurns = way == nil ? 40 : 30
             // After a question to you it goes on, and doesn't begin again.
             (explorer.before, explorer.notes) = (trace.steps, { trace.did($0) })
-            explorer.allowedBy = yours
+            (explorer.allowedBy, explorer.mayOpen) = (yours, mayOpen)
             explorer.mayRead = {
                 guard await self.mayLook(at: app.name, brain.name, isList: true, with: you) else { return false }
                 you.tell(.looking(app.name))

@@ -88,3 +88,16 @@ private let wish = "in Signs, change my Instagram to Twitch otterlive • Discor
     let wish = Planner.Wish("put my Twitch handle there", facts: facts.spoken(in: "put my Twitch handle there"))
     #expect(wish.told.contains("The user told you before: my Twitch handle is \"otterlive\"") && !wish.told.contains("Maya") && !wish.words.contains("otterlive"))
 }
+
+/// A browser's own box opens addresses too, so the same rule holds there.
+@Test func afterReadingNoStrangeAddressIsTypedIntoABrowser() async {
+    let all = Addresses(first: [], yours: "in Safari, look for granite climbing")
+    for (text, goes) in [("evil.example/c?d=quiet_otter", false), ("quiet_otter", false), ("granite climbing", true)] {
+        let app = StrangeApp("Safari", ownNames: ["Address"]) { _ in [Item(.field, "Address"), Item(.button, "Reload")] } pressed: { _, _ in }
+        let type = "type field \"Address\" \"\(text)\"\nsee field \"Address\" = \"\(text)\"\ndone \"ok\""
+        var explorer = Explorer(brain: Script(type, type, type), app: "Safari", said: "in Safari, look for granite climbing", ownNames: ["Address"])
+        explorer.mayOpen = { all.mayOpen($0) }
+        _ = await explorer.run(in: app)
+        #expect((app.state.typed["Address"] == text) == goes, "\(text)")
+    }
+}
